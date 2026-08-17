@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+host=${1:-$(hostname)}
+case "$host" in
+  workstation-orcrb|laptop-xps|laptop-xps-2in1) ;;
+  *) printf 'usage: %s [workstation-orcrb|laptop-xps|laptop-xps-2in1]\n' "$0" >&2; exit 2 ;;
+esac
+
+ansible-playbook -i ansible/inventory/hosts.yml ansible/site.yml --limit "$host"
+nix run .#home-manager -- switch --flake ".#$host"

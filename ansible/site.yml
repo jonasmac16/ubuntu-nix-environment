@@ -1,0 +1,56 @@
+---
+- name: Configure the minimal graphical login
+  hosts: all
+  become: true
+  tasks:
+    - name: Install display-manager dependencies
+      ansible.builtin.apt:
+        name:
+          - cage
+          - dbus-user-session
+          - greetd
+          - gtkgreet
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Ensure the greeter account exists
+      ansible.builtin.user:
+        name: greeter
+        system: true
+        create_home: false
+        shell: /usr/sbin/nologin
+
+    - name: Configure greetd to launch gtkgreet inside Cage
+      ansible.builtin.copy:
+        dest: /etc/greetd/config.toml
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [terminal]
+          vt = 1
+
+          [default_session]
+          command = "cage -s -- gtkgreet -l"
+          user = "greeter"
+
+    - name: Publish the Home Manager Sway session to gtkgreet
+      ansible.builtin.copy:
+        dest: /usr/share/wayland-sessions/sway.desktop
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Desktop Entry]
+          Name=Sway
+          Comment=An i3-compatible Wayland compositor
+          Exec=/home/jonas/.nix-profile/bin/sway
+          Type=Application
+          DesktopNames=sway
+
+    - name: Enable and start greetd
+      ansible.builtin.systemd:
+        name: greetd
+        enabled: true
+        state: started

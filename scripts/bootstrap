@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! command -v ansible-playbook >/dev/null 2>&1; then
+  printf '%s\n' "ansible-playbook is required; install Ansible before bootstrapping." >&2
+  exit 1
+fi
+
+if ! command -v nix >/dev/null 2>&1; then
+  curl --proto '=https' --tlsv1.2 --fail --silent --show-error \
+    https://nixos.org/nix/install | sh -s -- --daemon
+  printf '%s\n' "Nix was installed. Start a new shell before running scripts/apply." >&2
+fi
+
+ansible-playbook -i ansible/inventory/hosts.yml ansible/site.yml --limit "$(hostname)"

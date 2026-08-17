@@ -1,6 +1,6 @@
 # Repository Instructions
 
-This repository is a public, reproducible Ubuntu 26.04 workstation configuration. The current checkout contains no implementation files yet; do not invent commands or structure when adding the first implementation. Check new manifests, scripts, and CI for the authoritative workflow.
+This repository is a public, reproducible Ubuntu 26.04 workstation configuration. Check manifests, scripts, and CI for the authoritative workflow; do not invent commands or structure when those sources exist.
 
 ## Ownership
 
@@ -11,7 +11,7 @@ This repository is a public, reproducible Ubuntu 26.04 workstation configuration
 
 ## Nix And Deployment
 
-- Use flakes with the committed `flake.lock`; normal apply operations must not update the lock file. Dependency updates are explicit separate changes.
+- Use flakes with a committed `flake.lock`; normal apply operations must not update the lock file. Dependency updates are explicit separate changes. If the lockfile is not yet present, create it as setup work before relying on reproducibility.
 - Track the repository’s pinned `nixpkgs-unstable` input and keep `home.stateVersion` explicit. Changing a state version is a migration, not a routine update.
 - Ansible is run locally on the target host. Keep bootstrap and apply paths transparent, idempotent, and based on plain shell scripts rather than a new task-runner framework.
 - Verify version-sensitive Nix, Home Manager, Ansible, or application options against the pinned/current upstream behavior instead of relying on memory.
