@@ -1,11 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-host=${1:-$(hostname)}
+repo=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
+host=${1:-$(hostname -s)}
 case "$host" in
-  workstation-orcrb|laptop-xps|laptop-xps-2in1) ;;
-  *) printf 'usage: %s [workstation-orcrb|laptop-xps|laptop-xps-2in1]\n' "$0" >&2; exit 2 ;;
+  workstation-orcrb | laptop-xps | laptop-xps-2in1) ;;
+  *)
+    printf 'usage: %s [workstation-orcrb|laptop-xps|laptop-xps-2in1] [ansible options]\n' "$0" >&2
+    exit 2
+    ;;
 esac
-
-ansible-playbook -i ansible/inventory/hosts.yml ansible/site.yml --limit "$host"
-nix run .#home-manager -- switch --flake ".#$host"
+if (($#)); then shift; fi
+if [[ $(id -un) != jonas || $(hostname -s) != "$host" ]]; then
+  printf '%s\n' 'Run as jonas on the selected local host.' >&2
+  exit 1
+fi
+# shellcheck disable=SC1091
+source /etc/os-release
+if [[ $ID != ubuntu || $VERSION_ID != 26.04 ]]; then
+  printf '%s\n' 'Ubuntu 26.04 is required.' >&2
+  exit 1
+fi
+export NIX_CONFIG="${NIX_CONFIG:-}
+experimental-features = nix-command flakes"
+# Build from the working tree, including newly added files. Never update pins.
+generation=$(nix build --no-update-lock-file --no-link --print-out-paths \
+  "path:$repo#homeConfigurations.$host.activationPackage")
+"$generation/activate"
+nix develop --no-update-lock-file "path:$repo" --command \
+  ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" \
+  --limit "$host" --ask-become-pass "$@"
+printf '%s\n' 'Apply complete. Reboot and select Plasma (Nix Wayland) in SDDM.'

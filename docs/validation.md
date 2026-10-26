@@ -1,0 +1,129 @@
+# Validation and compatibility record
+
+Reviewed 2026-10-22. Exact source revisions and hashes live in `flake.lock`.
+The target remains Ubuntu 26.04 LTS (current installer: 26.04.1), with latest
+compatible packages from the refreshed `nixpkgs-unstable` branch.
+
+## Resolved versions
+
+| Component | Version / revision |
+| --- | --- |
+| Nixpkgs | `5adc50831c259f87faeb09ddf930d43597197473` |
+| Home Manager | `ab97a5d09e0f2aa7339cfd35ec5824fd6653e27c` |
+| plasma-manager | `a19a2a029fa180911bd89c554dca1616e10f4c1d` |
+| Plasma / KWin | 6.8.0 |
+| Qt | 6.12.0 |
+| Kröhnkite | 0.9.9.2, maintained Codeberg source |
+| Kara | upstream `64a843c82cfca7e278727aede3801a04dd95556c` |
+| Window Title Fork | harunkrl fork, `bd470d2f8b860b28795f9c8a73aec1b98924c5d0` |
+| Panel Colorizer | 8.0.0 |
+| PlasMusic Toolbar | 4.3.1 |
+| Wofi | 1.5.3 |
+| Validation Ansible core | 2.21.4 |
+| Validation Nix executable | 2.34.8 (stable documentation: 2.34.9) |
+
+The Ubuntu Resolute amd64 main/universe package indexes were checked directly:
+all packages named by the playbook exist. The base SDDM package is
+`0.21.0+git20250502.4fe234b-2ubuntu3`; updates/security pockets can supply newer
+revisions on the target. Apt package resolution/installation has not been run
+in an Ubuntu environment during development.
+
+## Compatibility corrections discovered during implementation
+
+- Nixpkgs' Kara 1.0.0 fails to compile against Plasma 6.8 because it includes the
+  removed `taskmanager/xwindowtasksmodel.h`. The pinned upstream revision removes
+  that API and includes current virtual-desktop support. The override applies to
+  both the assembled desktop and plasma-manager's automatic widget dependency.
+- The original Window Title Plasma 6 port imports a private appmenu module
+  removed in Plasma 6.6. The selected fork contains explicit compatibility fixes.
+- Panel Colorizer 8 uses JSON `globalSettings` with `panel.normal` and
+  `widgets.normal`. Its installed XML, defaults and UI code were inspected;
+  plasma-manager's older high-level colorizer settings are not used.
+- Runtime widget testing found a missing `org.kde.draganddrop` QML import.
+  Including KDE's declarative/framework integration in the desktop closure fixes it.
+- User systemd units and D-Bus activation files are installed through standard
+  Home Manager paths, rather than depending solely on late session environment changes.
+
+## Native test boundary
+
+### Home Manager correctness audit
+
+All modules under `home/`, the flake composition, generated activation code,
+KConfig output and desktop startup files were reviewed against the pinned
+Home Manager/plasma-manager definitions and KDE 6.8 sources. Evaluation reports
+no Home Manager warnings. The host modules intentionally contain only verified
+hardware comments; all three currently share the same user configuration.
+
+The audit corrected additional defects that successful package builds did not catch:
+
+- Added `qdbus` to the desktop profile: generated panel/wallpaper scripts call it,
+  but the original assembled profile only had it as a transitive dependency.
+- Replaced plasma-manager's top-level runner with a pinned Bash runner that also
+  invokes child scripts using Bash. The pinned upstream scripts declare `/bin/sh`
+  but use `trap ERR`, which Ubuntu's Dash does not support. The regression test
+  checks failure tracking, successful retry and avoiding a second application.
+- The SDDM session now loads Home Manager's session-variable script and preserves
+  its Ubuntu/Snap/default-profile search paths, locale and portal environment.
+  Those values are published to D-Bus as well as systemd. Sourcing is tested with
+  `TERM` unset, as in a graphical login, without executing a real session.
+- Kate now explicitly uses the installed Noto Sans Mono font instead of the
+  plasma-manager default, Hack, which was not installed.
+- D-Bus activation files are linked individually so unrelated applications can
+  retain their files in the same user directory.
+
+The new generated-configuration test invokes the actual pinned KConfig writer in
+a temporary home twice, verifies byte-for-byte idempotence, preserves an unrelated
+user setting and checks the resulting Kröhnkite, Wofi, shortcut and Kate settings.
+It also verifies installed theme names and startup commands. KWin 6.8's
+`PlacementCentered` is **5** (`src/options.h`); the existing rule value was correct.
+
+System-level integrations are outside Home Manager's scope. In particular, native
+KDE privileged helpers (for example PowerDevil backlight controls) need their
+system D-Bus/Polkit integration reviewed on Ubuntu; installing a user package alone
+does not register root services. The current playbook does not install Nix KDE
+privileged helper services. These controls are not certified by the user-package
+build or widget tests.
+
+`scripts/check` is the repeatable validation entry point. The graphical smoke
+check uses Xvfb, private D-Bus, temporary HOME/XDG paths and a software Qt Quick
+renderer in the Nix build sandbox. It loads the requested widgets in a panel
+containment using `plasmoidviewer`, checks for QML/import/runtime errors, and
+confirms Wofi stays running. Native plugin shared-library dependencies and the
+wallpaper's complete JPEG decoding are checked separately.
+
+A complete nested Plasma Wayland session was attempted, but could not be
+validated in this hardware-free sandbox:
+
+- KWin 6.8's `--virtual` backend segfaulted in
+  `KWin::RenderDevice::eglShareContext()` without a render device (confirmed by GDB).
+- The nested X11 backend rejects Xvfb because it requires DRI3 1.2+.
+- Running plasmashell alone on Xvfb also failed because current shell screen
+  management depends on KWin. Standalone widget loading is the supported test used here.
+
+The passing widget smoke test does **not** certify Wayland startup, actual
+panel geometry, tiling, rendering on Intel hardware, PAM, SDDM, PipeWire portals,
+NVIDIA compute, or Ansible runtime idempotence. Those checks must run on the
+actual Ubuntu machines, using the steps in the README. No VM, container,
+production vault, system apply or real Home Manager activation was used.
+
+Ansible lint passes its production profile; its pinned dependencies emit Python
+and Ansible API deprecation notices. These are tool dependency notices, not
+playbook lint failures.
+
+## Sources checked
+
+- [Ubuntu 26.04 releases](https://releases.ubuntu.com/26.04/)
+- [Ubuntu Resolute archive](https://archive.ubuntu.com/ubuntu/dists/resolute/)
+- [Nix flake update](https://nix.dev/manual/nix/stable/command-ref/new-cli/nix3-flake-update.html)
+- [Home Manager non-NixOS graphics integration](https://nix-community.github.io/home-manager/usage/gpu-non-nixos.html)
+- [plasma-manager](https://github.com/nix-community/plasma-manager), plus the pinned module implementations
+- [Nixpkgs Plasma integration reference](https://github.com/NixOS/nixpkgs/blob/5adc50831c259f87faeb09ddf930d43597197473/nixos/modules/services/desktop-managers/plasma6.nix)
+- [Kröhnkite](https://codeberg.org/anametologin/Krohnkite), plus packaged XML and shortcut definitions
+- [Kara](https://github.com/dhruv8sh/kara)
+- [Window Title Plasma 6.6+ fork](https://github.com/harunkrl/plasma6-window-title-applet)
+- [Panel Colorizer](https://github.com/luisbocanegra/plasma-panel-colorizer)
+- [PlasMusic Toolbar](https://github.com/ccatterina/plasmusic-toolbar)
+- [Wofi manual](https://man.archlinux.org/man/wofi.1.en)
+- [SDDM configuration reference](https://github.com/sddm/sddm/blob/develop/data/man/sddm.conf.rst.in)
+- [Ansible release/support matrix](https://docs.ansible.com/projects/ansible/latest/reference_appendices/release_and_maintenance.html)
+- Official [Dracula GTK/KDE](https://github.com/dracula/gtk) and [Konsole](https://github.com/dracula/konsole) sources

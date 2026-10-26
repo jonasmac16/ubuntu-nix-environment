@@ -1,16 +1,162 @@
 # Ubuntu Nix Environment
 
-Minimal graphical workstation configuration for user `jonas` on three local hosts:
+Ubuntu **26.04 LTS / amd64** workstation configuration for `jonas`:
 
-- `workstation-orcrb`: Intel CPU with NVIDIA RTX 5060 Ti
-- `laptop-xps`: XPS laptop with integrated graphics
-- `laptop-xps-2in1`: Dell XPS 13 7390 2-in-1 with integrated graphics
+- `workstation-orcrb`: Intel-driven displays; NVIDIA RTX 5060 Ti for compute.
+- `laptop-xps`: XPS laptop with integrated graphics.
+- `laptop-xps-2in1`: Dell XPS 13 7390 2-in-1 with integrated graphics.
 
-The first implementation uses Ansible for `greetd` + Cage + `gtkgreet`, and Home Manager for a minimal Sway session with Foot. Run commands on the target host:
+## Desktop
+
+**Ubuntu SDDM → Nix Plasma Wayland → KWin with Kröhnkite.** Home Manager and
+plasma-manager configure the desktop. Plasma, Qt, and compiled widgets share
+one Nixpkgs pin; do not install these plugins into an Ubuntu-provided Plasma.
+
+The floating top panel contains Kickoff, Kara, Window Title Fork, flexible
+spacing, PlasMusic Toolbar, system tray and clock. Panel Colorizer supplies
+Dracula panel colors. Plasma uses the official Dracula color scheme with
+Breeze components; Kate and Konsole also use Dracula. Wofi uses matching CSS.
+
+The default wallpaper is [347106.jpg from GetWallpapers](https://getwallpapers.com/wallpaper/full/4/3/9/347106.jpg),
+a hash-verified 3840×2160 JPEG downloaded during the build. No login-time download
+is needed. The repository references the image rather than redistributing it.
+
+| Shortcut | Action |
+| --- | --- |
+| Meta+Space | Wofi application launcher (`drun`) |
+| Meta+Shift+Return | Konsole |
+| Alt+F2 | KRunner |
+| Meta+Return | Kröhnkite: make master |
+| Meta+Alt+H / L | Kröhnkite: focus left / right |
+| Meta+J / K | Kröhnkite: focus down / up |
+| Meta+Alt+T / M | Kröhnkite: tile / monocle layout |
+| Meta+Alt+D | Kröhnkite: decrease |
+| Meta+Alt+R / Meta+Alt+Shift+R | Kröhnkite: rotate / rotate part |
+
+Wofi uses its documented normal-window mode, a KWin placement rule, and a
+Kröhnkite floating exception. Both Ubuntu and Nix desktop entries are visible.
+
+Firefox comes from Nixpkgs and is updated only through `flake.lock`; application
+self-updates are disabled by policy. The official signed [Zotero Connector](https://www.zotero.org/download/)
+is pinned by version and hash in `home/research.nix` and installed through
+Firefox's `ExtensionSettings` policy, so bump the version and hash together when
+updating it. Zotero itself is installed from Nixpkgs and keeps its profile,
+database, attachments and sync credentials under the user's home.
+
+Zotero 10.0.4 bundles Firefox ESR 140.17.0esr, which reached end of life on
+2026-10-13. `flake.nix` carries a single exact `permittedInsecurePackages`
+exception for that runtime; remove it once Zotero's package uses a supported ESR.
+
+## Install and apply
+
+Run locally as `jonas` on the selected host. Ubuntu's **Universe** repository
+must be enabled for SDDM. Start with an existing `jonas` account with sudo access.
 
 ```sh
 ./scripts/bootstrap
-./scripts/apply <hostname>
+# After a first Nix installation, start a new login shell.
+./scripts/check
+./scripts/apply laptop-xps
 ```
 
-The bootstrap script installs the official multi-user Nix installation when needed. It does not install NVIDIA drivers yet; the driver package must be selected from the target Ubuntu release. Touchscreen and tablet behavior remain isolated to the verified 2-in-1 host.
+Scripts work from any directory. Bootstrap installs Ubuntu prerequisites and,
+if missing, the official multi-user Nix installation. Apply builds the pinned
+Home Manager generation, activates it, then runs pinned Ansible locally with
+sudo password prompting. It checks the username, host and Ubuntu release.
+
+**Reboot after the initial apply**, then select **Plasma (Nix Wayland)** in SDDM.
+The playbook configures the next graphical boot without stopping your current
+display manager. Later Plasma/widget updates also require logout/login.
+
+Ansible owns SDDM, PAM, NetworkManager, PipeWire system packages, power/storage
+services, and `/run/opengl-driver` persistence. Home Manager owns the complete
+desktop environment, user units, D-Bus services, portals and applications. Its
+first activation may warn that GPU setup is needed; the following Ansible step
+installs the matching Mesa link and tmpfiles configuration.
+
+The Ubuntu SDDM greeter uses its distro default display backend/theme, independent
+of the Nix user's Wayland session. Screen-lock PAM uses Ubuntu's `pam_unix`
+module/helper via absolute paths so Nix's PAM library does not load a mismatched
+module. Fingerprint login and KWallet PAM auto-unlock are not configured.
+
+### NVIDIA compute and host-specific features
+
+Plasma uses Intel/Mesa on all three hosts. Before selecting an NVIDIA compute
+driver on the workstation, inspect `lspci -nnk`, `ubuntu-drivers list --gpgpu`
+(from Ubuntu's `ubuntu-drivers-common` package), and `nvidia-smi` if a driver is
+already installed. The repository does **not** guess the driver branch or add a
+CUDA toolkit without an identified compute workload. Ubuntu owns the kernel
+driver; Nix compute libraries may require explicit version-compatible integration.
+Touchscreen rotation, tablet switches, display names and GPU device paths also
+require target discovery before adding host-specific settings.
+
+## Updates and rollback
+
+Normal apply/check operations enforce the existing lockfile. To explicitly
+update all Nix sources:
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' flake update
+./scripts/check
+git diff -- flake.lock
+./scripts/apply laptop-xps
+```
+
+`home.stateVersion = "25.11"` remains unchanged: it controls migrations, not
+package freshness. Ubuntu security/package upgrades and Nix installer upgrades
+are separate system-maintenance operations; apply ensures required apt packages
+exist rather than silently performing a full OS upgrade.
+
+For a user configuration rollback, run `home-manager generations` and execute
+the desired generation's `activate` script. Then rerun the Ansible playbook
+against that host to synchronize the system's Mesa link, and log out/in. Keep
+the old generation until the new session has been verified. A Home Manager
+rollback does not revert apt packages, PAM or display-manager changes.
+
+## Validation (no VM or container)
+
+```sh
+./scripts/check
+```
+
+This runs shell syntax checks, ShellCheck, shfmt, nixfmt, YAML lint, Ansible syntax
+and lint, per-host inventory checks, deployment orchestration tests, and
+`nix flake check`. Flake checks build all three Home Manager profiles and verify
+desktop executables, widget metadata/configuration XML, native plugin linkage,
+user units, D-Bus files, desktop entries and wallpaper decoding. A sandboxed
+generated-configuration test also checks KConfig writer idempotence, the graphical
+login environment, and correct Bash execution/retry of plasma-manager scripts. A
+separate sandboxed
+Xvfb + private D-Bus test loads every requested widget using `plasmoidviewer`
+and starts Wofi in normal-window mode. It never activates the real home profile.
+
+CI runs the same checks. See [validation notes](docs/validation.md) for resolved
+versions, upstream references, observed failures and the boundary of testing.
+
+### Checks on the actual Ubuntu host
+
+After initial installation, inspect the system-only dry run:
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' develop --no-update-lock-file . --command \
+  ansible-playbook -i ansible/inventory/hosts.yml ansible/site.yml \
+  --limit laptop-xps --ask-become-pass --check --diff
+```
+
+Run the same playbook normally twice to verify Ansible convergence (`changed=0`
+on the second run, within the apt cache interval). Use the playbook directly for
+dry runs: `scripts/apply ... --check` still activates Home Manager first.
+
+After reboot, verify:
+
+- SDDM login and Plasma lock/unlock using the local password.
+- `echo "$XDG_SESSION_TYPE"` is `wayland`; `systemctl --user --failed` is empty.
+- Wofi opens, floats and launches both Ubuntu and Nix applications.
+- Kröhnkite tiles windows, and all four requested widgets render correctly.
+- Wallpaper on all outputs, panel layout, and panel reapplication without duplicates.
+- Audio, network changes, suspend/resume and external monitors.
+- KDE file dialogs and screen sharing with a real application.
+- `nvidia-smi` and the intended compute workload on the workstation.
+
+These hardware/login checks are separate from successful native builds and
+widget smoke tests.

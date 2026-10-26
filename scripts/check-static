@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+repo=$1
+python3 "$repo/scripts/test-deployment.py"
+shellcheck "$repo"/scripts/{apply,bootstrap,check,check-static}
+shfmt -d -i 2 -ci "$repo"/scripts/{apply,bootstrap,check,check-static}
+for script in "$repo"/scripts/{apply,bootstrap,check,check-static}; do bash -n "$script"; done
+nixfmt --check "$repo/flake.nix" "$repo"/home/*.nix "$repo"/home/hosts/*.nix
+yamllint -c "$repo/.yamllint" "$repo/ansible" "$repo/.github/workflows/check.yml"
+ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" --syntax-check
+ansible-lint --offline "$repo/ansible/site.yml"
+for host in workstation-orcrb laptop-xps laptop-xps-2in1; do
+  ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" --list-hosts --limit "$host"
+done

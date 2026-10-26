@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if ! command -v ansible-playbook >/dev/null 2>&1; then
-  printf '%s\n' "ansible-playbook is required; install Ansible before bootstrapping." >&2
+repo=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
+# shellcheck disable=SC1091
+source /etc/os-release
+if [[ $ID != ubuntu || $VERSION_ID != 26.04 || $(id -un) != jonas ]]; then
+  printf '%s\n' 'Run as jonas on Ubuntu 26.04.' >&2
   exit 1
 fi
-
+sudo apt-get update
+sudo apt-get install --yes ca-certificates curl git xz-utils python3 python3-apt
 if ! command -v nix >/dev/null 2>&1; then
   curl --proto '=https' --tlsv1.2 --fail --silent --show-error \
     https://nixos.org/nix/install | sh -s -- --daemon
-  printf '%s\n' "Nix was installed. Start a new shell before running scripts/apply." >&2
+  printf 'Nix installed. Start a new login shell, then run %s/scripts/apply.\n' "$repo"
+else
+  printf 'Prerequisites ready. Run %s/scripts/apply.\n' "$repo"
 fi
-
-ansible-playbook -i ansible/inventory/hosts.yml ansible/site.yml --limit "$(hostname)"

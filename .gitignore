@@ -1,0 +1,5 @@
+.ansible/
+.cache/
+result
+result-*
+__pycache__/

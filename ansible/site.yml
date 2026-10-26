@@ -1,56 +1,180 @@
 ---
-- name: Configure the minimal graphical login
+- name: Configure Ubuntu infrastructure for the Nix Plasma session
   hosts: all
   become: true
+  vars:
+    workstation_home: /home/jonas
+  pre_tasks:
+    - name: Verify the supported local target
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_version'] == '26.04'
+          - ansible_facts['architecture'] == 'x86_64'
+          - ansible_facts['hostname'] == inventory_hostname
+        fail_msg: Run this play locally on the selected Ubuntu 26.04 amd64 host.
+
+    - name: Check that Home Manager has installed the Plasma session
+      ansible.builtin.stat:
+        path: "{{ workstation_home }}/.nix-profile/bin/start-plasma-workstation"
+      register: plasma_session
+
+    - name: Require the built user session before configuring login
+      ansible.builtin.assert:
+        that: plasma_session.stat.exists
+        fail_msg: Run scripts/apply as jonas to install the Home Manager profile first.
+
   tasks:
-    - name: Install display-manager dependencies
+    - name: Install system integration packages
       ansible.builtin.apt:
         name:
-          - cage
+          - sddm
           - dbus-user-session
-          - greetd
-          - gtkgreet
+          - libpam-systemd
+          - libpam-modules
+          - polkitd
+          - network-manager
+          - udisks2
+          - upower
+          - power-profiles-daemon
+          - accountsservice
+          - pipewire-audio
+          - xwayland
         state: present
         update_cache: true
         cache_valid_time: 3600
+        # Do not start a second display manager inside a running desktop.
+        policy_rc_d: 101
 
-    - name: Ensure the greeter account exists
-      ansible.builtin.user:
-        name: greeter
-        system: true
-        create_home: false
-        shell: /usr/sbin/nologin
-
-    - name: Configure greetd to launch gtkgreet inside Cage
-      ansible.builtin.copy:
-        dest: /etc/greetd/config.toml
+    - name: Create system configuration directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
         owner: root
         group: root
-        mode: "0644"
-        content: |
-          [terminal]
-          vt = 1
+        mode: "0755"
+      loop:
+        - /etc/sddm.conf.d
+        - /usr/local/share/wayland-sessions
+        - /etc/tmpfiles.d
+        - /etc/X11
 
-          [default_session]
-          command = "cage -s -- gtkgreet -l"
-          user = "greeter"
-
-    - name: Publish the Home Manager Sway session to gtkgreet
+    - name: Publish the Nix Plasma session to SDDM
       ansible.builtin.copy:
-        dest: /usr/share/wayland-sessions/sway.desktop
+        dest: /usr/local/share/wayland-sessions/plasma-nix.desktop
         owner: root
         group: root
         mode: "0644"
         content: |
           [Desktop Entry]
-          Name=Sway
-          Comment=An i3-compatible Wayland compositor
-          Exec=/home/jonas/.nix-profile/bin/sway
+          Name=Plasma (Nix Wayland)
+          Comment=Plasma Wayland managed by Home Manager
+          Exec=/home/jonas/.nix-profile/bin/start-plasma-workstation
+          TryExec=/home/jonas/.nix-profile/bin/start-plasma-workstation
           Type=Application
-          DesktopNames=sway
+          DesktopNames=KDE
 
-    - name: Enable and start greetd
-      ansible.builtin.systemd:
-        name: greetd
+    - name: Configure SDDM session discovery
+      ansible.builtin.copy:
+        dest: /etc/sddm.conf.d/10-workstation.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Wayland]
+          SessionDir=/usr/local/share/wayland-sessions,/usr/share/wayland-sessions
+          [Users]
+          RememberLastSession=true
+
+    - name: Configure Plasma screen-lock authentication with Ubuntu PAM modules
+      ansible.builtin.copy:
+        dest: /etc/pam.d/kde
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # Nix libpam must load Ubuntu modules and Ubuntu's privileged helper.
+          auth required /usr/lib/x86_64-linux-gnu/security/pam_unix.so
+          account required /usr/lib/x86_64-linux-gnu/security/pam_unix.so
+
+    - name: Resolve the Home Manager graphics closure
+      ansible.builtin.stat:
+        path: "{{ workstation_home }}/.local/share/workstation/gpu-drivers"
+      register: gpu_drivers
+
+    - name: Require an immutable graphics closure
+      ansible.builtin.assert:
+        that:
+          - gpu_drivers.stat.islnk | default(false)
+          - gpu_drivers.stat.lnk_source is match('^/nix/store/')
+
+    - name: Persist Nix Mesa discovery across reboots
+      ansible.builtin.copy:
+        dest: /etc/tmpfiles.d/non-nixos-gpu.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: "L+ /run/opengl-driver - - - - {{ gpu_drivers.stat.lnk_source }}\n"
+
+    - name: Make the current Nix Mesa closure available
+      ansible.builtin.file:
+        src: "{{ gpu_drivers.stat.lnk_source }}"
+        dest: /run/opengl-driver
+        state: link
+
+    - name: Discover installed display-manager services
+      ansible.builtin.service_facts:
+
+    - name: Disable previous display managers for the next boot
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: false
+      when: item in ansible_facts.services
+      loop:
+        - greetd.service
+        - gdm3.service
+        - lightdm.service
+
+    - name: Select SDDM as the system display manager
+      ansible.builtin.file:
+        src: /usr/lib/systemd/system/sddm.service
+        dest: /etc/systemd/system/display-manager.service
+        state: link
+        force: true
+
+    - name: Record the Debian display-manager selection
+      ansible.builtin.copy:
+        dest: /etc/X11/default-display-manager
+        content: "/usr/bin/sddm\n"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Enable SDDM for next boot without interrupting the current session
+      ansible.builtin.systemd_service:
+        name: sddm.service
+        enabled: true
+        daemon_reload: true
+
+    - name: Select graphical boot
+      ansible.builtin.file:
+        src: /usr/lib/systemd/system/graphical.target
+        dest: /etc/systemd/system/default.target
+        state: link
+        force: true
+
+    - name: Remove the repository's obsolete Sway session entry
+      ansible.builtin.file:
+        path: /usr/share/wayland-sessions/sway.desktop
+        state: absent
+
+    - name: Enable supporting system services
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
         enabled: true
         state: started
+      loop:
+        - NetworkManager.service
+        - udisks2.service
+        - upower.service
+        - power-profiles-daemon.service

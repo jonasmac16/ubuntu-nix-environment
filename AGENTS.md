@@ -4,8 +4,8 @@ This repository is a public, reproducible Ubuntu 26.04 workstation configuration
 
 ## Ownership
 
-- Ansible owns system/root concerns: Ubuntu packages, users/groups, `/etc`, system services, PAM/login, greetd, hardware, networking, storage, and security policy.
-- Nix/Home Manager owns user-space packages and configuration: applications, shell, Git/SSH, editors, Sway, GTK/XDG settings, dotfiles, user services, and user environment variables.
+- Ansible owns system/root concerns: Ubuntu packages, users/groups, `/etc`, system services, PAM/login, SDDM, hardware, networking, storage, and security policy.
+- Nix/Home Manager owns user-space packages and configuration: applications, shell, Git/SSH, editors, Plasma/KWin, GTK/XDG settings, dotfiles, user services, and user environment variables.
 - Prefer a native Home Manager module, then `home.packages` or declarative files/services. Do not install the same application through both apt and Nix without a documented reason.
 - Keep common modules portable; isolate host-specific hardware, outputs, mounts, and workarounds in the relevant host/profile.
 
@@ -24,7 +24,7 @@ This repository is a public, reproducible Ubuntu 26.04 workstation configuration
 
 ## Desktop And Hardware
 
-- The graphical stack is greetd + Cage + gtkgreet, followed by a minimal Sway session. Ansible owns the login/greeter infrastructure; Home Manager owns normal Sway and desktop configuration.
+- The graphical stack is Ubuntu SDDM followed by Nix Plasma Wayland with Kröhnkite and Wofi. Ansible owns login/PAM infrastructure; Home Manager and plasma-manager own Plasma and desktop configuration. Keep Plasma, Qt and compiled widgets on one Nixpkgs pin; do not load Nix plugins into Ubuntu Plasma.
 - Prefer the official Dracula theme where available, configured declaratively. Do not sacrifice reliability, accessibility, or functionality for theming.
 - Confirm actual hardware before adding graphics, laptop, touchscreen, convertible, or Wayland workarounds. Never move a host-specific workaround into common configuration without evidence.
 

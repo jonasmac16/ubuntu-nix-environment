@@ -2,5 +2,6 @@
 
 {
   # Hardware: Intel CPU with an NVIDIA RTX 5060 Ti.
-  # Driver selection remains in the system layer until the Ubuntu package policy is verified.
+  # Displays connect to Intel; NVIDIA is compute-only. Mesa drives Plasma.
+  # Select the Ubuntu NVIDIA compute driver after inspecting the target hardware.
 }
