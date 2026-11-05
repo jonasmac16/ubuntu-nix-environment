@@ -12,6 +12,19 @@ Ubuntu **26.04 LTS / amd64** workstation configuration for `jonas`:
 plasma-manager configure the desktop. Plasma, Qt, and compiled widgets share
 one Nixpkgs pin; do not install these plugins into an Ubuntu-provided Plasma.
 
+### KDE/Plasma migration
+
+This configuration replaces the original `greetd` + Cage + `gtkgreet` login
+stack and the Sway/Foot desktop with SDDM and a Nix-managed KDE Plasma Wayland
+session. Ansible publishes the **Plasma (Nix Wayland)** SDDM entry, selects SDDM
+for the next graphical boot, and removes this repository's obsolete Sway session
+entry. Home Manager supplies Plasma, KWin, KDE applications, portals, widgets,
+and the user session environment.
+
+On an existing installation, run `./scripts/apply <host>`, reboot, then select
+**Plasma (Nix Wayland)** in SDDM. The migration does not remove unrelated
+system display-manager packages or a separately installed desktop environment.
+
 The floating top panel contains Kickoff, Kara, Window Title Fork, flexible
 spacing, PlasMusic Toolbar, system tray and clock. Panel Colorizer supplies
 Dracula panel colors. Plasma uses the official Dracula color scheme with
