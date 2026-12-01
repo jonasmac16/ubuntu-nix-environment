@@ -19,6 +19,7 @@ compatible packages from the refreshed `nixpkgs-unstable` branch.
 | Panel Colorizer | 8.0.0 |
 | PlasMusic Toolbar | 4.3.1 |
 | Wofi | 1.5.3 |
+| Nix linux-pam | 1.7.2 |
 | Validation Ansible core | 2.21.4 |
 | Validation Nix executable | 2.34.8 (stable documentation: 2.34.9) |
 
@@ -83,6 +84,45 @@ in an Ubuntu environment during development.
   start a display manager or probe private-home permissions, so the
   authoritative coverage for both remains the actual SDDM login steps in the
   README, and no additional hosts or full-login coverage are claimed.
+- Third host-observed failure, manually confirmed on an actual Ubuntu 26.04
+  boot: `/etc/pam.d/kde` pointed Nix libpam at Ubuntu's
+  `/usr/lib/x86_64-linux-gnu/security/pam_unix.so` by absolute path, and
+  lock-screen authentication failed with a `dlopen` error reporting that the
+  module's `libcrypt.so.1` dependency was unavailable inside the Nix Plasma
+  process. The short-name/helper fix was confirmed manually on the affected
+  host before being made permanent: the pinned nixpkgs supplies linux-pam
+  **1.7.2**, whose `pam_unix.so` resolves from
+  `/nix/store/<hash>-linux-pam-1.7.2/lib/security/`, links `libcrypt.so.2`, and
+  performs the privileged shadow check by executing
+  `/run/wrappers/bin/unix_chkpwd` (verified against the built module's
+  `NEEDED` entries and strings). `/etc/pam.d/kde` is therefore exactly
+  `auth required pam_unix.so` and `account required pam_unix.so`: Nix libpam
+  resolves the short module name in its own module directory, and the
+  separate Ubuntu helper process — already present as `/usr/sbin/unix_chkpwd`
+  (`root:shadow`, mode `2755`, from the `libpam-modules-bin` dependency of the
+  installed `libpam-modules`) — performs the shadow check without
+  cross-loading Ubuntu's `pam_unix.so` or its `libcrypt.so.1` dependency. This
+  is deliberately not a blanket claim that Linux-PAM cannot parse `@include`;
+  the flat two-line service simply sidesteps the problematic Ubuntu/Nix
+  include chains and unavailable module dependencies that the fuller services
+  would pull in. The playbook now validates the helper's ownership and exact
+  mode, links `/run/wrappers/bin/unix_chkpwd` to it for the running system, and
+  recreates that link through `/etc/tmpfiles.d/nix-pam.conf` after reboots; no
+  global PAM service, `/etc/shadow`, or home permissions are changed. Reboot,
+  suspend/resume and other hosts were not exercised for this fix: only the
+  immediate lock-screen authentication on the affected host was confirmed,
+  and the README's apply, idempotence and post-reboot verification steps
+  remain the authoritative coverage for the automated tasks.
+- Separate from PAM, Plasma 6.8.0 has a prompt-timing UI race: submitting a
+  password before the greeter's PAM worker is ready, or during the failure
+  delay after a rejected attempt, can drop the response so Enter and the
+  unlock button appear to do nothing. Upstream tracks this "authentication
+  attempt too soon" class as
+  [KDE bug 515299](https://bugs.kde.org/show_bug.cgi?id=515299), whose fix
+  series continued into the Plasma 6.8.4 kscreenlocker greeter changes. Wait
+  for a fresh prompt and submit the password once; this UI race is
+  independent of the helper fix and must not be read as the PAM
+  configuration failing again.
 
 ## Native test boundary
 
@@ -184,6 +224,7 @@ playbook lint failures.
 - [Wofi manual](https://man.archlinux.org/man/wofi.1.en)
 - [SDDM configuration reference](https://github.com/sddm/sddm/blob/develop/data/man/sddm.conf.rst.in)
 - [SDDM session model filtering](https://github.com/sddm/sddm/blob/develop/src/greeter/SessionModel.cpp)
+- [KDE bug 515299: prompt submissions dropped when authentication starts too soon](https://bugs.kde.org/show_bug.cgi?id=515299)
 - [freedesktop Desktop Entry specification: recognized keys](https://specifications.freedesktop.org/desktop-entry-spec/latest/recognized-keys.html)
 - [Ubuntu `xserver-xorg` package](https://packages.ubuntu.com/resolute/xserver-xorg)
 - [Ansible release/support matrix](https://docs.ansible.com/projects/ansible/latest/reference_appendices/release_and_maintenance.html)

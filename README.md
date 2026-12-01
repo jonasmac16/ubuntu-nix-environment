@@ -173,9 +173,23 @@ the unprivileged pre-login `sddm` user, which cannot access the launcher beneath
 `jonas`'s private home and would therefore hide the session before
 authentication. Home-directory permissions stay unchanged: the playbook's
 preflight assertion checks the launcher, and the authenticated `jonas` executes
-`Exec`. Screen-lock PAM uses Ubuntu's `pam_unix` module/helper via absolute paths
-so Nix's PAM library does not load a mismatched module. Fingerprint login and
-KWallet PAM auto-unlock are not configured.
+`Exec`. Screen-lock authentication uses a flat `kde` PAM service whose short
+`pam_unix.so` module names make Nix libpam load the matching Nix
+`pam_unix.so` from its own module directory. Nix's module performs the
+privileged shadow check through `/run/wrappers/bin/unix_chkpwd`, which the
+playbook links to Ubuntu's root:shadow setgid helper (`/usr/sbin/unix_chkpwd`,
+mode `2755`) both immediately and through a `systemd-tmpfiles` configuration
+that recreates the link on the volatile `/run` filesystem after reboot. The
+two-line service avoids distro/Nix include-chain and module dependencies, and
+no global PAM service is changed. Fingerprint login and KWallet PAM
+auto-unlock are not configured.
+
+Plasma 6.8.0 also has an independent prompt-timing bug: submitting a password
+before the lock screen's PAM worker is ready, or during the failure delay
+after a rejected attempt, can drop the response so nothing happens. Wait for
+a fresh prompt and submit the password once; this UI race ([KDE bug
+515299](https://bugs.kde.org/show_bug.cgi?id=515299)) is not evidence that
+the helper fix failed.
 
 ### NVIDIA compute and host-specific features
 

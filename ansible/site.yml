@@ -115,16 +115,91 @@
           [Users]
           RememberLastSession=true
 
-    - name: Configure Plasma screen-lock authentication with Ubuntu PAM modules
+    - name: Inspect Ubuntu's unix_chkpwd helper
+      # Deliberately placed after the apt task instead of in pre_tasks: on a
+      # minimized host the package task must first have the opportunity to
+      # install libpam-modules and its libpam-modules-bin dependency, which
+      # supplies /usr/sbin/unix_chkpwd.
+      ansible.builtin.stat:
+        path: /usr/sbin/unix_chkpwd
+      register: ubuntu_unix_chkpwd
+
+    - name: Require Ubuntu's setgid shadow helper for Nix pam_unix
+      # The exact mode check is intentional: it preserves Ubuntu's
+      # setgid-shadow helper and rejects a setuid-root variant or an
+      # unprivileged variant that could not read shadow entries for the user.
+      ansible.builtin.assert:
+        that:
+          - ubuntu_unix_chkpwd.stat.exists
+          - ubuntu_unix_chkpwd.stat.isreg
+          - ubuntu_unix_chkpwd.stat.executable
+          - ubuntu_unix_chkpwd.stat.pw_name == 'root'
+          - ubuntu_unix_chkpwd.stat.gr_name == 'shadow'
+          - ubuntu_unix_chkpwd.stat.mode == '2755'
+        fail_msg: >-
+          Ubuntu must keep /usr/sbin/unix_chkpwd as a root:shadow regular file
+          with mode 2755; Nix's pam_unix.so performs the privileged shadow
+          check through that helper contract. Restore the libpam-modules-bin
+          helper instead of relaxing the helper, /etc/shadow or
+          home-directory permissions.
+
+    - name: Create the Nix PAM wrapper runtime directory
+      # The non-root lock-screen process must be able to traverse this path.
+      ansible.builtin.file:
+        path: /run/wrappers/bin
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Expose Ubuntu's helper at the Nix wrapper path
+      # Nix's pam_unix.so executes /run/wrappers/bin/unix_chkpwd. The symlink
+      # itself carries no mode or setgid bits; executing it applies the
+      # target helper's own root:shadow 2755 ownership and mode.
+      ansible.builtin.file:
+        src: /usr/sbin/unix_chkpwd
+        dest: /run/wrappers/bin/unix_chkpwd
+        state: link
+        force: true
+
+    - name: Persist the Nix PAM helper path across reboots
+      # Independent of the graphics tmpfiles file. The explicit directory
+      # entries make traversal ownership and mode deterministic, and L+
+      # replaces a stale destination and recreates the link on the volatile
+      # /run filesystem after reboot.
+      ansible.builtin.copy:
+        dest: /etc/tmpfiles.d/nix-pam.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          d /run/wrappers 0755 root root -
+          d /run/wrappers/bin 0755 root root -
+          L+ /run/wrappers/bin/unix_chkpwd - - - - /usr/sbin/unix_chkpwd
+
+    - name: Validate and apply the persistent helper path now
+      # Validates the tmpfiles configuration on every apply and makes the
+      # directory ownership and mode deterministic. The Ansible symlink task
+      # above already produced the same immediate end state, so no change is
+      # reported.
+      ansible.builtin.command: /usr/bin/systemd-tmpfiles --create /etc/tmpfiles.d/nix-pam.conf
+      changed_when: false
+
+    - name: Configure Plasma screen-lock authentication with the matching Nix PAM module
+      # The short module name makes Nix libpam resolve pam_unix.so in its own
+      # module directory, whose libcrypt.so.2 dependency loads inside the Nix
+      # process. The privileged shadow check runs in the separate Ubuntu
+      # unix_chkpwd helper process reached through /run/wrappers/bin, so
+      # Ubuntu's pam_unix.so and its unavailable libcrypt.so.1 dependency are
+      # never cross-loaded inside the lock screen.
       ansible.builtin.copy:
         dest: /etc/pam.d/kde
         owner: root
         group: root
         mode: "0644"
         content: |
-          # Nix libpam must load Ubuntu modules and Ubuntu's privileged helper.
-          auth required /usr/lib/x86_64-linux-gnu/security/pam_unix.so
-          account required /usr/lib/x86_64-linux-gnu/security/pam_unix.so
+          auth required pam_unix.so
+          account required pam_unix.so
 
     - name: Resolve the Home Manager graphics closure
       ansible.builtin.stat:
