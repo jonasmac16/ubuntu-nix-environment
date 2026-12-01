@@ -124,6 +124,108 @@ in an Ubuntu environment during development.
   independent of the helper fix and must not be read as the PAM
   configuration failing again.
 
+## laptop-xps camera and OEM kernel evidence
+
+The `laptop-xps` (2024 Dell XPS 13 9350, Core Ultra 200V) Intel IPU7 camera
+migration is implemented in a second, host-scoped playbook play. The
+following upstream facts were verified directly against the archives and
+released sources rather than assumed:
+
+- Ubuntu Resolute `main`/`resolute-updates` publishes the OEM kernel series
+  the plan names: `linux-oem-26.04` (currently `7.0.0-1019.19`, depending on
+  `linux-image-oem-26.04` — which hard-depends on `linux-firmware` — and
+  `linux-headers-oem-26.04`) and the signed module metas
+  `linux-modules-ipu7-oem-26.04`, `linux-modules-vision-oem-26.04`,
+  `linux-modules-usbio-oem-26.04` and
+  `linux-modules-v4l2loopback-oem-26.04`, all from `linux-main-signed-oem-7.0`
+  at one ABI. Stale `*-oem-24.04*` series still exist in the same archive,
+  which is why the candidate guard rejects them explicitly.
+- Canonical's Dell archive serves `resolute/somerville`. The Resolute
+  `libcamhal-ipu7x` (`0~git202604141000.58e6f01-1~ubuntu26.04.1`) is the IPU7
+  Lunar Lake HAL and its `Modalias` is
+  `oem(pci:v00008086d0000645Dsv*sd*bc*sc*i*)` — exactly the `8086:645d`
+  controller the hardware preflight requires. The same archive also carries
+  `libcamhal-ipu75xa` for different silicon (intentionally not used),
+  `gstreamer1.0-icamera`, the IPU7 Lunar Lake sensor profiles, and
+  `libcamhal-common` with the ipu6/ipu7 udev rules that remove the `uaccess`
+  tag from the raw nodes.
+- Ubuntu Resolute `universe` publishes `v4l2-relayd` `0.2.0-0ubuntu1`, whose
+  `Depends` names `v4l2loopback-dkms`. That name is satisfied **virtually**
+  inside the playbook's single transaction:
+  `linux-main-modules-v4l2loopback-7.0.0-1019-oem` `Provides:
+  v4l2loopback-dkms, v4l2loopback-modules`, so naming the signed OEM loopback
+  module package next to `v4l2-relayd` keeps the real DKMS source package
+  out; the simulated-transaction guard asserts this on the target host.
+- v4l2-relayd 0.2.0 service semantics were read from the released tarball and
+  Debian packaging: `v4l2-relayd.service` is a `Type=oneshot`,
+  `RemainAfterExit=yes` group lead (`ExecStart=/bin/true`,
+  `WantedBy=multi-user.target`); the per-camera `v4l2-relayd@.service`
+  template declares `PartOf=v4l2-relayd.service` with hardened device access;
+  and `v4l2-relayd-generator` symlinks one instance per
+  `/etc/v4l2-relayd.d/*.conf` into `v4l2-relayd.service.wants/`. The package
+  postinst documents that relayd configuration historically came from
+  `libcamhal-common`. The playbook therefore only *enables* the group lead
+  and never starts it or creates units.
+- `ubuntu-oem-keyring` (Ubuntu main) installs
+  `/usr/share/keyrings/ubuntu-oem-keyring.gpg` referenced by the copied deb822
+  stanza; the Dell archive's `resolute` suite and `somerville` component were
+  confirmed to exist and to be actively updated.
+
+Design notes grounded in those facts:
+
+- The Dell source is written with `ansible.builtin.copy` instead of
+  `deb822_repository`: that module requires `python3-debian`, so a first-run
+  `--check` would fail on its unmet prerequisite exactly when the keyring
+  install was only simulated. The stanza is static, so a verbatim copy is
+  sufficient and dependency-free.
+- Package-dependent tasks — apt-cache candidate resolution, the
+  `apt-get --simulate` audit, the install, and the relay enablement — are
+  gated with `when: not ansible_check_mode` for the same first-run reason: a
+  simulated source file and refreshed indexes do not exist during `--check`.
+  The guards are the opposite: read-only discovery commands run with
+  `check_mode: false` so a dry run cannot skip them, and every guard
+  assertion still applies.
+- The TPM-FDE guard traces the root device chain (`findmnt`/`lsblk -s`,
+  LVM-on-LUKS included) and inspects the LUKS enrollment only for an
+  encrypted root: `cryptsetup luksDump` when `cryptsetup-bin` is installed,
+  otherwise `systemd-cryptenroll <device>`, which — invoked without an
+  operation, verified in the systemd source — only lists slot types and never
+  modifies the volume. A `systemd-tpm2` token or a `tpm2`/`tpm2-fido2` slot
+  fails the apply referencing
+  [LP #2175824](https://bugs.launchpad.net/canonical-kernel-snaps/+bug/2175824);
+  an unencrypted root, passphrase-only LUKS, or a TPM that is merely present
+  are all allowed. The luksDump token search is the primary detection and
+  covers every systemd TPM2 variant; the cryptenroll table pattern only
+  matches that tool's slot-type cells.
+- The transaction audit is convergence-aware: on a second apply every camera
+  package is already installed at its candidate version, so the simulated
+  transaction is a no-op with no `Inst` lines. The signed-OEM-v4l2loopback
+  requirement therefore only applies when the simulation installs something,
+  which keeps the audit green on the `changed=0` re-run the plan requires.
+  The stale-Noble candidate rejection is a deliberate version-string
+  heuristic (`24.04` in the candidate version — Dell Noble builds carry
+  `~ubuntu24.04.N`), not a source check; the ABI coherence and transaction
+  audits provide the second layer.
+
+### Camera static coverage and its boundary
+
+`scripts/check-static` now parses `ansible-playbook --list-tasks --limit
+<host>` per play section: each named camera task must be listed exactly once
+and only inside the play whose pattern is `laptop-xps`, and the limit-aware
+`--list-hosts` output must show that play matching exactly one host for
+`--limit laptop-xps` and zero hosts for the other two hosts. Plain
+`--list-tasks` alone cannot provide the reject direction — it lists every
+play regardless of `--limit` — which is why the camera tasks live in their
+own host-scoped play in the first place.
+
+CI and the development host can validate none of the following, and no such
+claim is made: the real `8086:645d` hardware and its sensor/media graph, the
+target machine's actual TPM/LUKS state, the real apt transaction against
+Canonical's servers, the OEM boot, suspend/resume, or a single frame of
+video capture. These must be exercised on `laptop-xps` following the README's
+apply, reboot and camera verification steps. The pre-flight guards are
+fail-closed by construction, but passing guards are not camera certification.
+
 ## Native test boundary
 
 ### Home Manager correctness audit
@@ -231,3 +333,7 @@ playbook lint failures.
 - [Ansible issue #85837: validate sudo become plugin against sudo-rs](https://github.com/ansible/ansible/issues/85837)
 - [Ansible issue #87423: become fails for Ubuntu 26.04 hosts](https://github.com/ansible/ansible/issues/87423)
 - Official [Dracula GTK/KDE](https://github.com/dracula/gtk) and [Konsole](https://github.com/dracula/konsole) sources
+- [Dell OEM vendor archive](http://dell.archive.canonical.com/) (`resolute/somerville`)
+- [v4l2-relayd upstream and 0.2.0 packaging](https://launchpad.net/v4l2-relayd)
+- [LP #2175824: TPM FDE missing components for Intel MIPI camera](https://bugs.launchpad.net/canonical-kernel-snaps/+bug/2175824)
+- [systemd-cryptenroll](https://www.freedesktop.org/software/systemd/man/latest/systemd-cryptenroll.html)

@@ -287,3 +287,377 @@
     - name: Apply Netplan configuration
       ansible.builtin.command: /usr/sbin/netplan apply
       changed_when: true
+
+- name: Configure the laptop-xps Intel IPU7 camera stack
+  # The second play is scoped by the laptop-xps inventory name so the camera
+  # tasks are never exposed to the other hosts; every task still requires the
+  # camera_profile variable rather than inferring support from gpu_profile.
+  hosts: laptop-xps
+  become: true
+  vars:
+    camera_packages:
+      - linux-oem-26.04
+      - linux-modules-ipu7-oem-26.04
+      - linux-modules-vision-oem-26.04
+      - linux-modules-usbio-oem-26.04
+      - linux-modules-v4l2loopback-oem-26.04
+      - libcamhal-ipu7x
+      - gstreamer1.0-icamera
+      - v4l2-relayd
+    camera_kernel_packages:
+      - linux-oem-26.04
+      - linux-modules-ipu7-oem-26.04
+      - linux-modules-vision-oem-26.04
+      - linux-modules-usbio-oem-26.04
+      - linux-modules-v4l2loopback-oem-26.04
+    # Camera DKMS modules conflict with the signed in-tree OEM modules. They
+    # must be removed in a separate, explicit step; this playbook never purges.
+    camera_rejected_dkms:
+      - intel-usbio-dkms
+      - intel-ipu6-dkms
+      - intel-ipu7-dkms
+      - intel-vision-dkms
+      - v4l2loopback-dkms
+  pre_tasks:
+    - name: Verify the XPS 13 9350 camera platform
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['product_name'] == 'XPS 13 9350'
+        fail_msg: >-
+          The intel-ipu7 camera profile is pinned to the 2024 Dell XPS 13 9350
+          (Core Ultra 200V, Intel IPU7, pci 8086:645d); this host reports
+          product_name '{{ ansible_facts['product_name'] }}'. Run on the intended
+          machine, or remove camera_profile from laptop-xps in the inventory,
+          instead of installing camera packages on another XPS generation.
+        when: camera_profile | default('') == 'intel-ipu7'
+
+    - name: Gather package facts for the camera guards
+      ansible.builtin.package_facts:
+      when: camera_profile | default('') == 'intel-ipu7'
+
+    - name: Detect the Intel IPU7 camera controller
+      # Read-only discovery: check_mode is disabled so a --check run cannot
+      # skip it, and the assertion below is therefore always evaluated.
+      ansible.builtin.command: lspci -nn
+      register: camera_lspci
+      changed_when: false
+      check_mode: false
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - "'pciutils' in ansible_facts.packages"
+
+    - name: Require the Intel IPU7 camera controller
+      ansible.builtin.assert:
+        that:
+          - "'pciutils' in ansible_facts.packages"
+          - "'8086:645d' in camera_lspci.stdout | default('')"
+        fail_msg: >-
+          The intel-ipu7 camera profile requires the Intel IPU7 MIPI camera
+          controller (lspci -nn device 8086:645d, matched by the Dell
+          libcamhal-ipu7x modalias). It was not found, or pciutils is not
+          installed to detect it; install pciutils or inspect lspci -nn
+          manually before re-running instead of installing OEM camera modules
+          for an unrecognized camera.
+        when: camera_profile | default('') == 'intel-ipu7'
+
+    - name: Read the root filesystem source device
+      ansible.builtin.command: findmnt -n -o SOURCE /
+      register: camera_root_source
+      changed_when: false
+      check_mode: false
+      when: camera_profile | default('') == 'intel-ipu7'
+
+    - name: Trace the root device dependency chain
+      # lsblk -s walks from the mounted root up through its slaves, so a
+      # direct-LUKS root and an LVM-on-LUKS root both expose their crypt
+      # device. The split strips btrfs subvolume suffixes like [/@].
+      ansible.builtin.command: >-
+        lsblk -s -n -l -o TYPE,NAME {{ camera_root_source.stdout.split('[') | first }}
+      register: camera_root_chain
+      changed_when: false
+      check_mode: false
+      when: camera_profile | default('') == 'intel-ipu7'
+
+    - name: Record the root encryption state
+      ansible.builtin.set_fact:
+        camera_root_encrypted: "{{ camera_root_chain.stdout is search('(?m)^crypt\\s') }}"
+        camera_luks_device: >-
+          {{ '/dev/' ~ (camera_root_chain.stdout | regex_findall('(?m)^crypt\\s+\\S+\\s*\\n\\S+\\s+(\\S+)') | first | default('')) }}
+      when: camera_profile | default('') == 'intel-ipu7'
+
+    - name: Inspect LUKS enrollment with cryptsetup
+      # Preferred inspection: luksDump is read-only and shows the systemd
+      # token area, including a systemd-tpm2 enrollment.
+      ansible.builtin.command: cryptsetup luksDump {{ camera_luks_device }}
+      register: camera_luks_dump
+      changed_when: false
+      check_mode: false
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - camera_root_encrypted
+        - "'cryptsetup-bin' in ansible_facts.packages"
+
+    - name: Inspect LUKS enrollment with systemd-cryptenroll
+      # Fallback when cryptsetup is absent: invoked with no operation, the
+      # tool only lists the enrolled slot types and never modifies the volume.
+      ansible.builtin.command: systemd-cryptenroll {{ camera_luks_device }}
+      register: camera_luks_enroll
+      changed_when: false
+      check_mode: false
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - camera_root_encrypted
+        - "'cryptsetup-bin' not in ansible_facts.packages"
+        - "'systemd-cryptsetup' in ansible_facts.packages"
+
+    - name: Record the root encryption enrollment evidence
+      # The luksDump path is the primary TPM2 detection: its literal
+      # 'systemd-tpm2' token covers every systemd TPM2 variant, including
+      # PIN- or FIDO2-combined enrollments. The cryptenroll list pattern only
+      # matches that tool's slot-type table cells.
+      ansible.builtin.set_fact:
+        camera_luks_inspected: "{{ not (camera_luks_dump.skipped | default(false)) or not (camera_luks_enroll.skipped | default(false)) }}"
+        camera_luks_tpm2: >-
+          {{ ((camera_luks_dump.stdout | default('')) is search('systemd-tpm2'))
+             or ((camera_luks_enroll.stdout | default('')) is search('(?m)\\s(tpm2|tpm2-fido2)\\s')) }}
+      when: camera_profile | default('') == 'intel-ipu7'
+
+    - name: Require a determinable root encryption enrollment
+      ansible.builtin.assert:
+        that:
+          - not camera_root_encrypted or camera_luks_inspected
+        fail_msg: >-
+          The root filesystem is encrypted, but its LUKS enrollment could not be
+          inspected because neither cryptsetup luksDump nor systemd-cryptenroll
+          completed. Inspect the root LUKS device by hand before re-running;
+          the OEM camera transaction is refused while the enrollment type
+          cannot be determined safely.
+        when: camera_profile | default('') == 'intel-ipu7'
+
+    - name: Require a passphrase-managed root encryption enrollment
+      # A TPM2-unlocked root belongs to the snap-managed TPM-FDE boot path,
+      # where the OEM kernel/module debs do not fit and installing them risks
+      # breaking disk unlocking. TPM presence alone and passphrase-only LUKS
+      # (with or without a TPM in the machine) are both allowed.
+      ansible.builtin.assert:
+        that:
+          - not camera_root_encrypted or not camera_luks_tpm2
+        fail_msg: >-
+          Root LUKS is enrolled for TPM2 unlocking (systemd-tpm2 token). On a
+          TPM-backed FDE installation, snapd owns the kernel and firmware path
+          and the OEM kernel/module debs cannot be installed safely
+          (https://bugs.launchpad.net/canonical-kernel-snaps/+bug/2175824).
+          This playbook refuses to migrate a TPM-enrolled system; switching
+          the volume to passphrase-only LUKS first is a deliberate, separately
+          reviewed operation. TPM presence alone, or passphrase-only LUKS, is
+          allowed.
+        when: camera_profile | default('') == 'intel-ipu7'
+
+    - name: Collect the current DKMS module state
+      ansible.builtin.command: dkms status
+      register: camera_dkms_status
+      changed_when: false
+      check_mode: false
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - "'dkms' in ansible_facts.packages"
+
+    - name: Reject conflicting camera DKMS packages
+      ansible.builtin.assert:
+        that:
+          - camera_rejected_dkms | intersect(ansible_facts.packages.keys()) | length == 0
+        fail_msg: >-
+          Found installed camera DKMS packages
+          ({{ camera_rejected_dkms | intersect(ansible_facts.packages.keys()) | join(', ') }}).
+          They conflict with the signed in-tree OEM camera modules and must be
+          purged in a separate, explicit step before re-running; this playbook
+          never removes them automatically. Unrelated DKMS modules are
+          preserved, and installing the OEM headers can trigger rebuilds for
+          them, so review the collected dkms status output after the migration.
+        when: camera_profile | default('') == 'intel-ipu7'
+
+  tasks:
+    - name: Install the Ubuntu OEM archive keyring
+      # Provides /usr/share/keyrings/ubuntu-oem-keyring.gpg from Ubuntu's own
+      # archive; the Dell source below is signed with that key.
+      ansible.builtin.apt:
+        name: ubuntu-oem-keyring
+        state: present
+      when: camera_profile | default('') == 'intel-ipu7'
+
+    - name: Publish the signed Dell OEM apt source
+      # A static stanza copied verbatim instead of deb822_repository: that
+      # module needs python3-debian, which would make a first-run --check fail
+      # on its unmet prerequisite while only simulating the keyring install.
+      # Check mode shows this file's diff without writing it.
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/dell-oem.sources
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          Types: deb
+          URIs: http://dell.archive.canonical.com/
+          Suites: resolute
+          Components: somerville
+          Signed-By: /usr/share/keyrings/ubuntu-oem-keyring.gpg
+      register: camera_dell_oem_sources
+      when: camera_profile | default('') == 'intel-ipu7'
+
+    - name: Refresh apt metadata for the Dell OEM source
+      # Only when the source just changed: convergence runs must not refresh.
+      # Skipped in check mode because the simulated source file was not
+      # actually written and its indexes cannot exist yet.
+      ansible.builtin.apt:
+        update_cache: true
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - camera_dell_oem_sources is changed
+        - not ansible_check_mode
+
+    - name: Resolve OEM camera package candidates
+      # Package-dependent validation. Gated out of check mode: on a first
+      # --check the Dell source and refreshed indexes do not really exist, so
+      # apt-cache policy would report misleading missing candidates.
+      ansible.builtin.command: apt-cache policy {{ camera_packages | join(' ') }}
+      register: camera_package_candidates
+      changed_when: false
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - not ansible_check_mode
+
+    - name: Record the OEM camera package candidates
+      ansible.builtin.set_fact:
+        camera_candidates: >-
+          {{ dict(camera_package_candidates.stdout | regex_findall('(?m)^(\\S+):\\s+Installed: .*\\s+Candidate: (\\S+)')) }}
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - not ansible_check_mode
+
+    - name: Require resolvable OEM camera package candidates
+      ansible.builtin.assert:
+        that:
+          - camera_packages | difference(camera_candidates.keys()) | length == 0
+          - camera_candidates.values() | select('equalto', '(none)') | length == 0
+          # A '24.04' in the candidate version is the deliberate Noble
+          # staleness signature (Dell Noble builds carry ~ubuntu24.04.N). It is
+          # a version heuristic, not a source check; the ABI guard below and
+          # the transaction audit add the second layer.
+          - camera_candidates.values() | select('search', '24\.04') | length == 0
+        fail_msg: >-
+          Every OEM camera package must resolve to one resolute candidate: no
+          missing package, no '(none)' candidate and no stale Noble (24.04)
+          candidate. Current resolution: {{ camera_candidates }}. Verify the
+          Dell somerville source and the Ubuntu resolute pockets are
+          configured and refreshed, then re-run; a partial or stale set is
+          never installed.
+        when:
+          - camera_profile | default('') == 'intel-ipu7'
+          - not ansible_check_mode
+
+    - name: Require one coherent OEM kernel and module ABI
+      ansible.builtin.assert:
+        that:
+          - camera_kernel_packages | map('extract', camera_candidates) | unique | length == 1
+        fail_msg: >-
+          The OEM kernel meta and the IPU7/vision/USBIO/v4l2loopback module
+          metas must resolve to one kernel ABI; current candidates:
+          {{ camera_kernel_packages | map('extract', camera_candidates) | list }}.
+          A mixed ABI would install camera modules that cannot load under the
+          booted OEM kernel, so the transaction is refused.
+        when:
+          - camera_profile | default('') == 'intel-ipu7'
+          - not ansible_check_mode
+
+    - name: Simulate the OEM camera package transaction
+      # Same package list and no-recommends policy as the real install, so the
+      # assertions below audit exactly what apt would do.
+      # noqa: command-instead-of-module — apt-get --simulate is deliberately raw:
+      # the apt module cannot emit the Inst/Remv transcript this guard audits,
+      # and its check mode would need the real Dell indexes that a first-run
+      # --check does not have.
+      ansible.builtin.command: >-
+        apt-get --simulate --no-install-recommends install {{ camera_packages | join(' ') }}
+      register: camera_install_simulate
+      changed_when: false
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - not ansible_check_mode
+
+    - name: Require a clean OEM camera package transaction
+      ansible.builtin.assert:
+        that:
+          - camera_install_simulate.stdout is not search('(?m)^Inst (dkms|\S+-dkms)\s')
+          - camera_install_simulate.stdout is not search('(?m)^Remv')
+          - camera_install_simulate.stdout is not search('(?m)^Inst (?!\S*oem)\S*modules\S*(ipu7|vision|usbio|v4l2loopback)\S*')
+          - camera_install_simulate.stdout is not search('(?m)^Inst (gcc|g\+\+|make|build-essential)(-\d+)?\s')
+          - camera_install_simulate.stdout is search('(?m)^Inst \S*modules\S*v4l2loopback\S*oem') or camera_install_simulate.stdout is not search('(?m)^Inst ')
+        fail_msg: >-
+          The simulated OEM camera transaction is unacceptable: it would select
+          DKMS sources (including v4l2loopback-dkms), remove packages
+          (especially the generic kernel), install generic or unsigned camera
+          modules or unexpected compiler/build tools, or install something
+          without satisfying v4l2-relayd's virtual v4l2loopback-dkms dependency
+          through the signed OEM v4l2loopback module in the same transaction.
+          OEM headers are expected, and a converged apply simulates a no-op
+          with no Inst lines at all. Inspect the simulation output and the apt
+          sources and re-run after correcting them. The real install is
+          refused.
+        when:
+          - camera_profile | default('') == 'intel-ipu7'
+          - not ansible_check_mode
+
+    - name: Install the OEM kernel and camera stack
+      # install_recommends: false avoids unrelated OEM accessories and BPF
+      # tools; gstreamer1.0-icamera and v4l2-relayd are listed explicitly so
+      # the HAL's required userspace is still complete, and v4l2-relayd's
+      # virtual loopback dependency is satisfied by the signed OEM module.
+      # policy_rc_d stops package services from starting under the running
+      # generic kernel; depmod, initramfs and GRUB updates still run. The
+      # generic kernel stays installed as the GRUB rollback entry.
+      ansible.builtin.apt:
+        name: "{{ camera_packages }}"
+        state: present
+        install_recommends: false
+        policy_rc_d: 101
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - not ansible_check_mode
+
+    - name: Recheck installed packages after the OEM camera transaction
+      ansible.builtin.package_facts:
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - not ansible_check_mode
+
+    - name: Require the installed OEM camera stack and firmware
+      # linux-firmware is a hard dependency of the OEM image, not an optional
+      # recommendation; the IPU7/vision firmware files it ships are checked on
+      # the booted host per the README, not added as extra packages here.
+      ansible.builtin.assert:
+        that:
+          - camera_packages | difference(ansible_facts.packages.keys()) | length == 0
+          - "'linux-firmware' in ansible_facts.packages"
+        fail_msg: >-
+          After the transaction these camera packages were still missing
+          ({{ camera_packages | difference(ansible_facts.packages.keys()) | join(', ') }})
+          and/or linux-firmware, the OEM image's hard firmware dependency, was
+          absent. Inspect the apt history and the camera package origins
+          before re-running.
+        when:
+          - camera_profile | default('') == 'intel-ipu7'
+          - not ansible_check_mode
+
+    - name: Enable the camera relay for the next boot
+      # v4l2-relayd 0.2.0 ships v4l2-relayd.service as a group lead; its
+      # generator creates the camera-specific v4l2-relayd@<instance>.service
+      # units from /etc/v4l2-relayd.d configuration, and libcamhal-common
+      # udev rules manage the underlying devices. Enabled only, never started
+      # here: under the running generic kernel the OEM modules are absent,
+      # and the documented reboot starts the group correctly.
+      ansible.builtin.systemd_service:
+        name: v4l2-relayd.service
+        enabled: true
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - not ansible_check_mode

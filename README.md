@@ -3,7 +3,8 @@
 Ubuntu **26.04 LTS / amd64** workstation configuration for `jonas`:
 
 - `workstation-orcrb`: Intel-driven displays; NVIDIA RTX 5060 Ti for compute.
-- `laptop-xps`: XPS laptop with integrated graphics.
+- `laptop-xps`: 2024 Dell XPS 13 9350 (Core Ultra 200V) with integrated graphics
+  and the Intel IPU7 MIPI camera.
 - `laptop-xps-2in1`: Dell XPS 13 7390 2-in-1 with integrated graphics.
 
 ## Desktop
@@ -63,7 +64,8 @@ exception for that runtime; remove it once Zotero's package uses a supported ESR
 ## Install and apply
 
 Run locally as `jonas` on the selected host. Ubuntu's **Universe** repository
-must be enabled for SDDM. Start with an existing `jonas` account with sudo access.
+must be enabled for SDDM and, on `laptop-xps`, for `v4l2-relayd`. Start with an
+existing `jonas` account with sudo access.
 
 ```sh
 ./scripts/bootstrap
@@ -202,6 +204,81 @@ driver; Nix compute libraries may require explicit version-compatible integratio
 Touchscreen rotation, tablet switches, display names and GPU device paths also
 require target discovery before adding host-specific settings.
 
+### laptop-xps camera and OEM kernel
+
+`laptop-xps` is the 2024 Dell XPS 13 9350 (Core Ultra 200V, Lunar Lake). Its
+Intel IPU7 MIPI camera and the OEM kernel it needs are managed by a second,
+dedicated playbook play: only `laptop-xps` carries
+`camera_profile: intel-ipu7` in the inventory, so `workstation-orcrb` and
+`laptop-xps-2in1` never receive camera tasks, and `scripts/check-static`
+asserts exactly that for every host.
+
+The play installs the exact package set for the confirmed hardware — the
+signed `linux-oem-26.04` kernel meta with its in-tree `ipu7`, `vision`,
+`usbio` and `v4l2loopback` modules, Dell's `libcamhal-ipu7x` HAL with
+`gstreamer1.0-icamera`, and `v4l2-relayd` — and nothing else. This is the
+reproducible equivalent of the unscoped `ubuntu-drivers install` for this
+machine, which is intentionally **not** used: an exact list stays convergent
+across later applies, avoids unrelated driver changes, and cannot accidentally
+select a DKMS flavour. IPU6 HALs, `libcamhal-ipu75xa`, third-party PPAs and
+out-of-tree IPU/USBIO DKMS drivers are deliberately not used.
+
+Before any package is touched, the play fails closed:
+
+- **Hardware**: `product_name` must be `XPS 13 9350` and `lspci -nn` must show
+  the Intel IPU7 controller `8086:645d` — the same PCI modalias Dell's
+  `libcamhal-ipu7x` matches. The read-only discovery runs even under
+  `--check`, so a dry run cannot skip the check.
+- **TPM-FDE**: the root filesystem's device chain is traced with
+  `findmnt`/`lsblk`. An unencrypted root and passphrase-only LUKS pass (a TPM
+  merely being present in the machine is fine); a root unlocked through a
+  systemd TPM2 enrollment fails with
+  [LP #2175824](https://bugs.launchpad.net/canonical-kernel-snaps/+bug/2175824),
+  because the OEM kernel/module debs do not fit the snap-managed TPM-FDE boot
+  path, and an encrypted root whose enrollment cannot be inspected safely
+  fails too.
+- **Conflicting DKMS**: installed `intel-usbio-dkms`, `intel-ipu6-dkms`,
+  `intel-ipu7-dkms`, `intel-vision-dkms` or `v4l2loopback-dkms` abort the
+  apply. They are never purged automatically — remove them in a separate,
+  explicit step and reboot before re-running. Unrelated DKMS modules are left
+  untouched, but the newly installed OEM headers can trigger rebuilds for
+  them, so review `dkms status` afterwards.
+
+The signed Dell `resolute/somerville` apt source is managed as the static
+file `/etc/apt/sources.list.d/dell-oem.sources` (`root:root`, mode `0644`),
+signed with the `ubuntu-oem-keyring` keyring from Ubuntu's own archive; apt
+metadata is refreshed on the apply that first creates the source. Afterwards
+the transaction is audited before it runs: every package must have a resolute
+candidate (never `(none)` or a stale Noble candidate), the kernel and module
+metas must agree on one ABI, and `apt-get --simulate --no-install-recommends`
+for the exact list must select no DKMS source (the signed OEM v4l2loopback
+module satisfies `v4l2-relayd`'s virtual `v4l2loopback-dkms` dependency in
+the same transaction), remove nothing — especially not the generic kernel —
+and add no generic camera-module or compiler/build tool. A converged apply,
+where nothing is left to install, simulates a no-op with no `Inst` lines and
+passes the same audit. The install itself
+runs with recommendations disabled, which skips unrelated OEM accessories
+without losing the camera userspace, and with `policy_rc_d: 101` so nothing
+starts the relay while the generic kernel is still booted; `depmod`,
+initramfs and GRUB updates still run. `linux-firmware` arrives as the OEM
+image's hard dependency rather than through a broad firmware package list.
+
+**Reboot once after camera package changes.** `linux-image-generic` stays
+installed and GRUB keeps it as the rollback entry. Boot normally and require
+`uname -r` to end in `-oem`; if a saved or pinned GRUB choice boots the
+generic kernel, select the OEM entry once through **Advanced options for
+Ubuntu**. If the OEM boot misbehaves, select the generic entry from the same
+menu and report the regression instead of removing either kernel. After the
+reboot, re-run `./scripts/apply laptop-xps` and expect `changed=0`; the relay
+comes up through the normal boot/generator path without a manual restart.
+
+A first `--check` run executes the guards and shows the Dell source diff, but
+the package-dependent tasks — candidate resolution, the transaction
+simulation, the install and the relay enablement — skip: the simulated source
+file and its indexes do not exist yet, so any candidate or simulation result
+would be misleading. The normal apply and a second-run convergence check are
+authoritative.
+
 ## Updates and rollback
 
 Normal apply/check operations enforce the existing lockfile. To explicitly
@@ -288,6 +365,30 @@ After reboot, verify:
 - Audio, network changes, suspend/resume and external monitors.
 - KDE file dialogs and screen sharing with a real application.
 - `nvidia-smi` and the intended compute workload on the workstation.
+
+### Camera verification on laptop-xps
+
+Device-node existence alone is not success; verify real capture after the
+OEM migration:
+
+- `uname -r` ends in `-oem`, and the generic kernel is still listed under
+  **Advanced options for Ubuntu** as the rollback entry.
+- The signed module packages are installed
+  (`dpkg -l 'linux-modules-*-oem-26.04'`) and
+  `modinfo -k "$(uname -r)"` resolves the `ipu7`, `vision`, `usbio` and
+  `v4l2loopback` modules — not any DKMS build.
+- `linux-firmware` is present with the IPU/vision firmware for this sensor,
+  and `dmesg` shows the sensor binding and media graph rather than firmware
+  errors.
+- `systemctl status v4l2-relayd.service` shows the enabled group-lead unit,
+  and the generated `v4l2-relayd@<instance>.service` instance for the camera
+  is running through the normal boot/generator path, with no manual restart;
+  `systemctl --user --failed` stays empty.
+- A real application (Firefox, Cheese) shows live preview through the relay
+  device and records a short video. Capture twice in one boot, and repeat
+  after suspend/resume when the hardware is at hand.
+- Re-run `./scripts/apply laptop-xps` after the reboot and require
+  `changed=0`.
 
 These hardware/login checks are separate from successful native builds and
 widget smoke tests.

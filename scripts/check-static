@@ -12,3 +12,84 @@ ansible-lint --offline "$repo/ansible/site.yml"
 for host in workstation-orcrb laptop-xps laptop-xps-2in1; do
   ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" --list-hosts --limit "$host"
 done
+
+# The Intel IPU7 camera tasks live in the play scoped to laptop-xps. For every
+# host limit, each named camera task must be listed exactly once, and only
+# inside the play whose host pattern is laptop-xps; a limit of any other host
+# must match no host in that play at all. --list-tasks itself ignores limits,
+# so the exposure is checked per play section and the limit is asserted with
+# the limit-aware --list-hosts below.
+camera_tasks=(
+  'Verify the XPS 13 9350 camera platform'
+  'Gather package facts for the camera guards'
+  'Detect the Intel IPU7 camera controller'
+  'Require the Intel IPU7 camera controller'
+  'Read the root filesystem source device'
+  'Trace the root device dependency chain'
+  'Record the root encryption state'
+  'Inspect LUKS enrollment with cryptsetup'
+  'Inspect LUKS enrollment with systemd-cryptenroll'
+  'Record the root encryption enrollment evidence'
+  'Require a determinable root encryption enrollment'
+  'Require a passphrase-managed root encryption enrollment'
+  'Collect the current DKMS module state'
+  'Reject conflicting camera DKMS packages'
+  'Install the Ubuntu OEM archive keyring'
+  'Publish the signed Dell OEM apt source'
+  'Refresh apt metadata for the Dell OEM source'
+  'Resolve OEM camera package candidates'
+  'Record the OEM camera package candidates'
+  'Require resolvable OEM camera package candidates'
+  'Require one coherent OEM kernel and module ABI'
+  'Simulate the OEM camera package transaction'
+  'Require a clean OEM camera package transaction'
+  'Install the OEM kernel and camera stack'
+  'Recheck installed packages after the OEM camera transaction'
+  'Require the installed OEM camera stack and firmware'
+  'Enable the camera relay for the next boot'
+)
+for host in workstation-orcrb laptop-xps laptop-xps-2in1; do
+  listing=$(ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" --list-tasks --limit "$host")
+  exposure=$(awk -F'\t' '
+    /^ *play #[0-9]+ \(/ {
+      pattern = $1
+      sub(/^ *play #[0-9]+ \(/, "", pattern)
+      sub(/\):.*/, "", pattern)
+      next
+    }
+    NF == 2 && $1 ~ /^ +/ {
+      name = $1
+      sub(/^ +/, "", name)
+      print pattern "\t" name
+    }
+  ' <<<"$listing")
+  for task in "${camera_tasks[@]}"; do
+    count=$(awk -F'\t' -v task="$task" '$2 == task { n++ } END { print n + 0 }' <<<"$exposure")
+    scope=$(awk -F'\t' -v task="$task" '$2 == task { print $1 }' <<<"$exposure")
+    if [[ $count != 1 ]]; then
+      printf 'camera task %q must be listed exactly once with limit %s, found %s\n' "$task" "$host" "$count" >&2
+      exit 1
+    fi
+    if [[ $scope != "laptop-xps" ]]; then
+      printf 'camera task %q must only run in the laptop-xps play, not (%s), with limit %s\n' "$task" "$scope" "$host" >&2
+      exit 1
+    fi
+  done
+  expected=0
+  if [[ $host == "laptop-xps" ]]; then
+    expected=1
+  fi
+  matched=$(ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" --list-hosts --limit "$host" | awk '
+    /^ *play #[0-9]+ \(laptop-xps\)/ { in_camera = 1; next }
+    in_camera && /^ *hosts \(/ {
+      sub(/^ *hosts \(/, "")
+      sub(/\):.*/, "")
+      print
+      in_camera = 0
+    }
+  ')
+  if [[ $matched != "$expected" ]]; then
+    printf 'the laptop-xps camera play must match %s host(s) with limit %s, matched %s\n' "$expected" "$host" "$matched" >&2
+    exit 1
+  fi
+done
