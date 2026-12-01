@@ -86,6 +86,14 @@ absent, never overwriting an existing hook. Apply builds the pinned
 Home Manager generation, activates it, then runs pinned Ansible locally with
 sudo password prompting. It checks the username, host and Ubuntu release.
 
+Apply forcibly replaces the existing Bash startup files: Home Manager
+overwrites `~/.bashrc`, `~/.profile`, and `~/.bash_profile` without creating
+backup copies. Any differing existing contents in those files are permanently
+lost and are not recoverable through Home Manager, so copy wanted changes out
+of them before the first apply. A real directory at one of those paths is not
+recursively deleted — activation fails and the directory must be resolved
+manually.
+
 ### Nix bootstrap troubleshooting
 
 After bootstrap, Nix problems fall into distinct categories with separate

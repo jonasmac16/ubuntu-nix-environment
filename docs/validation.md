@@ -77,6 +77,23 @@ user setting and checks the resulting Kröhnkite, Wofi, shortcut and Kate settin
 It also verifies installed theme names and startup commands. KWin 6.8's
 `PlacementCentered` is **5** (`src/options.h`); the existing rule value was correct.
 
+The shared Bash startup policy was verified against the pinned Home Manager
+`ab97a5d` file and activation code, not against a live activation: with no backup
+option configured (`home.backupFileExtension`, `home.backupCommand` and
+`home.overwriteBackup` are all unset), `home.file.<path>.force` makes the
+collision check skip `.bashrc`, `.profile` and `.bash_profile`, and the linking
+step directly replaces a differing regular file or a foreign symlink at those
+paths instead of moving it to a backup name. Two upstream edge cases remain: an
+existing regular file that is byte-identical to the generated source is skipped
+and left as a regular file rather than converted to a symlink, and forced paths
+are prefix-matched, so later managed paths beginning with `.bashrc`, `.profile`
+or `.bash_profile` also skip collision checks and need review for the same
+policy. A real directory at one of these paths still fails linking and aborts
+activation; forced replacement never recursively removes directories. These are
+generated-configuration conclusions: destructive collision handling has not been
+exercised on a live system here, so the on-host apply steps in the README remain
+the actual coverage for it.
+
 System-level integrations are outside Home Manager's scope. In particular, native
 KDE privileged helpers (for example PowerDevil backlight controls) need their
 system D-Bus/Polkit integration reviewed on Ubuntu; installing a user package alone
