@@ -164,9 +164,18 @@ apply when a short disconnection is acceptable. A device explicitly pinned to
 migration rather than being silently rewritten.
 
 The Ubuntu SDDM greeter uses its distro default display backend/theme, independent
-of the Nix user's Wayland session. Screen-lock PAM uses Ubuntu's `pam_unix`
-module/helper via absolute paths so Nix's PAM library does not load a mismatched
-module. Fingerprint login and KWallet PAM auto-unlock are not configured.
+of the Nix user's Wayland session. That greeter runs on Ubuntu's default X11
+backend, so the playbook installs `xserver-xorg` to provide `/usr/bin/X`;
+`xwayland` alone only runs X clients inside a Wayland session and cannot start
+the greeter. The selected user session remains **Plasma (Nix Wayland)**. Its
+desktop entry intentionally omits `TryExec` because SDDM evaluates that key as
+the unprivileged pre-login `sddm` user, which cannot access the launcher beneath
+`jonas`'s private home and would therefore hide the session before
+authentication. Home-directory permissions stay unchanged: the playbook's
+preflight assertion checks the launcher, and the authenticated `jonas` executes
+`Exec`. Screen-lock PAM uses Ubuntu's `pam_unix` module/helper via absolute paths
+so Nix's PAM library does not load a mismatched module. Fingerprint login and
+KWallet PAM auto-unlock are not configured.
 
 ### NVIDIA compute and host-specific features
 
@@ -252,6 +261,11 @@ managing the relevant devices with normal connectivity.
 
 After reboot, verify:
 
+- `/usr/bin/X` is executable (`dpkg-query -W xserver-xorg xserver-xorg-core`
+  succeeds) and the SDDM greeter starts without
+  `Failed to start display server process`.
+- The greeter lists a visible, selectable **Plasma (Nix Wayland)** entry; select
+  it once so any previously empty remembered-session state is replaced.
 - SDDM login and Plasma lock/unlock using the local password.
 - `echo "$XDG_SESSION_TYPE"` is `wayland`; `systemctl --user --failed` is empty.
 - Wofi opens, floats and launches both Ubuntu and Nix applications.

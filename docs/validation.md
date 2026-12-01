@@ -1,6 +1,6 @@
 # Validation and compatibility record
 
-Reviewed 2026-10-22. Exact source revisions and hashes live in `flake.lock`.
+Reviewed 2026-12-01. Exact source revisions and hashes live in `flake.lock`.
 The target remains Ubuntu 26.04 LTS (current installer: 26.04.1), with latest
 compatible packages from the refreshed `nixpkgs-unstable` branch.
 
@@ -58,6 +58,31 @@ in an Ubuntu environment during development.
   be verified on the target host with the README's `--ask-become-pass` command
   and apply runs; that runtime verification has not been executed during
   development.
+- Host-observed failure, manually confirmed on an actual Ubuntu 26.04 boot
+  rather than CI/sandbox-reproduced: Ubuntu's SDDM greeter uses the
+  distro-default X11 backend with `X11.ServerPath=/usr/bin/X`, but the
+  playbook installed only `xwayland`, which serves the separate purpose of
+  running X clients inside the Nix Wayland session and does not satisfy
+  SDDM's display-server requirement, so the greeter could not start its
+  display server process. The package list now also installs the
+  `xserver-xorg` metapackage, which brings in `xserver-xorg-core` providing
+  `/usr/bin/X` and `/usr/bin/Xorg` along with the standard input/video driver
+  stack.
+- Second host-observed failure, likewise manually confirmed: the published
+  session entry carried a `TryExec` key pointing at
+  `/home/jonas/.nix-profile/bin/start-plasma-workstation`, and SDDM's session
+  model evaluates `TryExec` in the pre-login greeter as the unprivileged
+  `sddm` user. That user cannot access a path beneath `jonas`'s private home,
+  so SDDM filtered out **Plasma (Nix Wayland)** before authentication even
+  though the launcher exists. `TryExec` is optional in the freedesktop
+  Desktop Entry specification, so the deployed entry now omits it and keeps
+  `Exec`; the strengthened pre-task assertion instead requires an existing,
+  executable launcher at apply time, and the authenticated `jonas` executes
+  it after login. Home-directory permissions were not loosened. Both fixes
+  were observed on the affected host only; `scripts/check` and CI never
+  start a display manager or probe private-home permissions, so the
+  authoritative coverage for both remains the actual SDDM login steps in the
+  README, and no additional hosts or full-login coverage are claimed.
 
 ## Native test boundary
 
@@ -158,6 +183,9 @@ playbook lint failures.
 - [PlasMusic Toolbar](https://github.com/ccatterina/plasmusic-toolbar)
 - [Wofi manual](https://man.archlinux.org/man/wofi.1.en)
 - [SDDM configuration reference](https://github.com/sddm/sddm/blob/develop/data/man/sddm.conf.rst.in)
+- [SDDM session model filtering](https://github.com/sddm/sddm/blob/develop/src/greeter/SessionModel.cpp)
+- [freedesktop Desktop Entry specification: recognized keys](https://specifications.freedesktop.org/desktop-entry-spec/latest/recognized-keys.html)
+- [Ubuntu `xserver-xorg` package](https://packages.ubuntu.com/resolute/xserver-xorg)
 - [Ansible release/support matrix](https://docs.ansible.com/projects/ansible/latest/reference_appendices/release_and_maintenance.html)
 - [Ansible issue #85837: validate sudo become plugin against sudo-rs](https://github.com/ansible/ansible/issues/85837)
 - [Ansible issue #87423: become fails for Ubuntu 26.04 hosts](https://github.com/ansible/ansible/issues/87423)

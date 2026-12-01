@@ -21,8 +21,10 @@
 
     - name: Require the built user session before configuring login
       ansible.builtin.assert:
-        that: plasma_session.stat.exists
-        fail_msg: Run scripts/apply as jonas to install the Home Manager profile first.
+        that:
+          - plasma_session.stat.exists
+          - plasma_session.stat.executable
+        fail_msg: Apply must install an executable Home Manager Plasma launcher; run scripts/apply as jonas first.
 
   tasks:
     - name: Install system integration packages
@@ -40,6 +42,12 @@
           - power-profiles-daemon
           - accountsservice
           - pipewire-audio
+          # Ubuntu's SDDM greeter runs on the distro-default X11 backend with
+          # X11.ServerPath=/usr/bin/X. The xserver-xorg metapackage brings in
+          # xserver-xorg-core, which provides /usr/bin/X and /usr/bin/Xorg plus
+          # the standard input/video driver stack. xwayland is kept because it
+          # only runs X clients inside the Nix Wayland user session.
+          - xserver-xorg
           - xwayland
         state: present
         update_cache: true
@@ -76,6 +84,12 @@
       notify: Apply Netplan configuration
 
     - name: Publish the Nix Plasma session to SDDM
+      # TryExec is intentionally omitted: SDDM evaluates it as the
+      # unprivileged pre-login sddm user, which cannot access the launcher
+      # beneath jonas's private home, so the greeter would hide this session
+      # before authentication. The pre-task assertion checks the launcher and
+      # the authenticated jonas executes Exec; home-directory permissions must
+      # remain unchanged.
       ansible.builtin.copy:
         dest: /usr/local/share/wayland-sessions/plasma-nix.desktop
         owner: root
@@ -86,7 +100,6 @@
           Name=Plasma (Nix Wayland)
           Comment=Plasma Wayland managed by Home Manager
           Exec=/home/jonas/.nix-profile/bin/start-plasma-workstation
-          TryExec=/home/jonas/.nix-profile/bin/start-plasma-workstation
           Type=Application
           DesktopNames=KDE
 
