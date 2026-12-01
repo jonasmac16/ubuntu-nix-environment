@@ -67,15 +67,51 @@ must be enabled for SDDM. Start with an existing `jonas` account with sudo acces
 
 ```sh
 ./scripts/bootstrap
-# After a first Nix installation, start a new login shell.
+# Bootstrap cannot modify the calling shell; load Nix into it now:
+. /etc/profile.d/nix.sh
 ./scripts/check
 ./scripts/apply laptop-xps
 ```
 
 Scripts work from any directory. Bootstrap installs Ubuntu prerequisites and,
-if missing, the official multi-user Nix installation. Apply builds the pinned
+when the canonical multi-user artifacts are missing, the official standalone
+multi-user Nix installation. `https://nixos.org/nix/install` currently answers
+with a 302 redirect and an empty body — the failure that let the old
+`curl | sh` line report success without installing anything — so bootstrap
+downloads with `--location`, refuses to run an empty download, and executes
+the installer with `--daemon --yes`. It verifies the default-profile `nix` by
+absolute path and requires daemon connectivity first; only afterwards does it
+create the `/etc/profile.d/nix.sh` login hook (`root:root`, mode `0644`) when
+absent, never overwriting an existing hook. Apply builds the pinned
 Home Manager generation, activates it, then runs pinned Ansible locally with
 sudo password prompting. It checks the username, host and Ubuntu release.
+
+### Nix bootstrap troubleshooting
+
+After bootstrap, Nix problems fall into distinct categories with separate
+recoveries:
+
+- `nix: command not found` in an already-running shell: Nix is installed and
+  verified, but bootstrap's child process cannot modify its parent. Run
+  `. /etc/profile.d/nix.sh`, or start a new login shell; Ubuntu Bash login
+  shells source the hook automatically.
+- Download failure: bootstrap exits nonzero with `Downloading the Nix
+  installer failed.`, or reports that the downloaded installer is empty and
+  refuses to execute it. Nothing ran and nothing was installed. Check the
+  network or TLS path, then rerun `./scripts/bootstrap`.
+- Incomplete installation: bootstrap exits nonzero naming the missing
+  `/nix/var/nix/profiles/default/bin/nix` or
+  `/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh`, without
+  printing success or installing a login hook. A `nix` found elsewhere on
+  `PATH` is warned about and does not count as the required installation.
+  Inspect the installer output above the diagnostic and rerun.
+- Invalid existing login hook: an existing `/etc/profile.d/nix.sh` that does
+  not source the daemon profile is never overwritten; bootstrap exits nonzero
+  naming the file. Correct or remove it manually, then rerun.
+- Daemon connectivity failure: bootstrap reports distinctly that Nix is
+  installed but its daemon is unreachable. Check
+  `systemctl status nix-daemon.socket nix-daemon.service` and rerun once the
+  daemon answers.
 
 **Reboot after the initial apply**, then select **Plasma (Nix Wayland)** in SDDM.
 The playbook configures the next graphical boot without stopping your current
@@ -154,8 +190,12 @@ separate sandboxed
 Xvfb + private D-Bus test loads every requested widget using `plasmoidviewer`
 and starts Wofi in normal-window mode. It never activates the real home profile.
 
-CI runs the same checks. See [validation notes](docs/validation.md) for resolved
-versions, upstream references, observed failures and the boundary of testing.
+CI runs the same checks. Generic CI and the development host never execute
+the real Ubuntu 26.04 installer path, so bootstrap's download, installation
+and daemon verification are runtime steps that must be exercised on the
+target Ubuntu host itself. See [validation notes](docs/validation.md) for
+resolved versions, upstream references, observed failures and the boundary
+of testing.
 
 ### Checks on the actual Ubuntu host
 
