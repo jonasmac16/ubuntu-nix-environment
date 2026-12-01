@@ -81,11 +81,22 @@ sudo password prompting. It checks the username, host and Ubuntu release.
 The playbook configures the next graphical boot without stopping your current
 display manager. Later Plasma/widget updates also require logout/login.
 
-Ansible owns SDDM, PAM, NetworkManager, PipeWire system packages, power/storage
-services, and `/run/opengl-driver` persistence. Home Manager owns the complete
-desktop environment, user units, D-Bus services, portals and applications. Its
-first activation may warn that GPU setup is needed; the following Ansible step
-installs the matching Mesa link and tmpfiles configuration.
+Ansible owns SDDM, PAM, NetworkManager, Netplan's renderer selection, PipeWire
+system packages, power/storage services, and `/run/opengl-driver` persistence.
+Home Manager owns the complete desktop environment, user units, D-Bus services,
+portals and applications. Its first activation may warn that GPU setup is
+needed; the following Ansible step installs the matching Mesa link and tmpfiles
+configuration.
+
+Netplan's global renderer is repository-managed through
+`/etc/netplan/50-network-manager.yaml` (`root:root`, mode `0600`): the playbook
+selects `renderer: NetworkManager` and a handler runs `netplan apply` after
+NetworkManager starts, and only when that file changes. Existing interface
+definitions and NetworkManager-generated `/etc/netplan/90-NM-*.yaml` profiles
+remain untouched. `netplan apply` can briefly interrupt live network links, so
+apply when a short disconnection is acceptable. A device explicitly pinned to
+`renderer: networkd` overrides this global default and would require separate
+migration rather than being silently rewritten.
 
 The Ubuntu SDDM greeter uses its distro default display backend/theme, independent
 of the Nix user's Wayland session. Screen-lock PAM uses Ubuntu's `pam_unix`
@@ -159,6 +170,16 @@ nix --extra-experimental-features 'nix-command flakes' develop --no-update-lock-
 Run the same playbook normally twice to verify Ansible convergence (`changed=0`
 on the second run, within the apt cache interval). Use the playbook directly for
 dry runs: `scripts/apply ... --check` still activates Home Manager first.
+
+For Netplan, first inspect each host's merged configuration (`sudo netplan get
+all`) for device-level `networkd` renderer overrides; these take precedence
+over the global default and require separate migration. The dry run above
+reports the new renderer file without applying networking, because check mode
+skips the `netplan apply` handler. After the real apply, verify that
+`/etc/netplan/50-network-manager.yaml` is owned by `root:root` with mode
+`0600`, that `sudo netplan get network.renderer` returns `NetworkManager`, and
+that `sudo netplan status --all` and `nmcli device status` show NetworkManager
+managing the relevant devices with normal connectivity.
 
 After reboot, verify:
 

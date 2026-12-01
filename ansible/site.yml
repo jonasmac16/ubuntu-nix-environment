@@ -34,6 +34,7 @@
           - libpam-modules
           - polkitd
           - network-manager
+          - netplan.io
           - udisks2
           - upower
           - power-profiles-daemon
@@ -58,6 +59,21 @@
         - /usr/local/share/wayland-sessions
         - /etc/tmpfiles.d
         - /etc/X11
+        - /etc/netplan
+
+    - name: Select NetworkManager as the global Netplan renderer
+      ansible.builtin.copy:
+        dest: /etc/netplan/50-network-manager.yaml
+        owner: root
+        group: root
+        mode: "0600"
+        content: |
+          network:
+            version: 2
+            renderer: NetworkManager
+      # Only the global renderer is managed; existing interface definitions and
+      # NetworkManager-generated 90-NM-*.yaml profiles stay untouched.
+      notify: Apply Netplan configuration
 
     - name: Publish the Nix Plasma session to SDDM
       ansible.builtin.copy:
@@ -178,3 +194,8 @@
         - udisks2.service
         - upower.service
         - power-profiles-daemon.service
+
+  handlers:
+    - name: Apply Netplan configuration
+      ansible.builtin.command: /usr/sbin/netplan apply
+      changed_when: true
