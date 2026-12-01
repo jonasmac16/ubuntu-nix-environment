@@ -121,6 +121,27 @@ recoveries:
   `systemctl status nix-daemon.socket nix-daemon.service` and rerun once the
   daemon answers.
 
+### Ansible become / sudo-rs
+
+Ubuntu 26.04 selects `sudo-rs` through `update-alternatives` as the system
+`sudo`, but the pinned Ansible Core 2.21.4 does not reliably recognize its
+password prompt. Classic sudo lets Ansible's `-p` option replace the whole
+prompt, whereas `sudo-rs` nests that text inside its own `[sudo: …]` prefix
+and lets PAM print a separate `Password:`. Ansible never sees the prompt it
+waits for, so `scripts/apply` fails with `Timed out waiting for become
+success or become password prompt`. That is a prompt-detection
+incompatibility, not an SSH or network reachability failure, and the local
+connection itself is unaffected.
+
+The inventory sets `ansible_become_exe: /usr/bin/sudo.ws`, directing only
+Ansible's privilege escalation to classic sudo; normal interactive `sudo`
+keeps using the system-selected implementation, and Ubuntu's alternatives
+selection is not changed. Standard Ubuntu 26.04 installations already
+contain the binary. On a nonstandard or minimized system where it is
+missing, run `sudo apt-get update && sudo apt-get install --yes sudo`, or
+rerun `./scripts/bootstrap`, before retrying apply. Raising the timeout does
+not repair an unrecognized prompt.
+
 **Reboot after the initial apply**, then select **Plasma (Nix Wayland)** in SDDM.
 The playbook configures the next graphical boot without stopping your current
 display manager. Later Plasma/widget updates also require logout/login.

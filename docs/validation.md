@@ -43,6 +43,21 @@ in an Ubuntu environment during development.
   Including KDE's declarative/framework integration in the desktop closure fixes it.
 - User systemd units and D-Bus activation files are installed through standard
   Home Manager paths, rather than depending solely on late session environment changes.
+- Ubuntu 26.04 selects `sudo` through `update-alternatives`: the higher-priority
+  `sudo-rs` alternative (`/usr/lib/cargo/bin/sudo`) wins over classic sudo
+  (`/usr/bin/sudo.ws`). The pinned validation Ansible core 2.21.4 does not
+  reliably recognize `sudo-rs`'s password prompt, because `sudo-rs` nests the
+  `-p` text and lets PAM print its own `Password:`, so password-based become
+  fails with `Timed out waiting for become success or become password prompt`
+  instead of an authentication error. The inventory now sets
+  `ansible_become_exe: /usr/bin/sudo.ws` so Ansible alone uses classic sudo;
+  the system-wide alternative, interactive prompting and the lockfile stay
+  unchanged, without `NOPASSWD` or raised timeouts. Static and inventory
+  checks (`ansible-playbook --syntax-check`, `ansible-lint`, `--list-hosts`,
+  `ansible-inventory`) never authenticate with sudo, so the become path must
+  be verified on the target host with the README's `--ask-become-pass` command
+  and apply runs; that runtime verification has not been executed during
+  development.
 
 ## Native test boundary
 
@@ -131,6 +146,7 @@ playbook lint failures.
 
 - [Ubuntu 26.04 releases](https://releases.ubuntu.com/26.04/)
 - [Ubuntu Resolute archive](https://archive.ubuntu.com/ubuntu/dists/resolute/)
+- [Ubuntu system utility replacements: sudo-rs](https://ubuntu.com/server/docs/reference/other-tools/sudo-rs)
 - [Nix flake update](https://nix.dev/manual/nix/stable/command-ref/new-cli/nix3-flake-update.html)
 - [Home Manager non-NixOS graphics integration](https://nix-community.github.io/home-manager/usage/gpu-non-nixos.html)
 - [plasma-manager](https://github.com/nix-community/plasma-manager), plus the pinned module implementations
@@ -143,4 +159,6 @@ playbook lint failures.
 - [Wofi manual](https://man.archlinux.org/man/wofi.1.en)
 - [SDDM configuration reference](https://github.com/sddm/sddm/blob/develop/data/man/sddm.conf.rst.in)
 - [Ansible release/support matrix](https://docs.ansible.com/projects/ansible/latest/reference_appendices/release_and_maintenance.html)
+- [Ansible issue #85837: validate sudo become plugin against sudo-rs](https://github.com/ansible/ansible/issues/85837)
+- [Ansible issue #87423: become fails for Ubuntu 26.04 hosts](https://github.com/ansible/ansible/issues/87423)
 - Official [Dracula GTK/KDE](https://github.com/dracula/gtk) and [Konsole](https://github.com/dracula/konsole) sources
