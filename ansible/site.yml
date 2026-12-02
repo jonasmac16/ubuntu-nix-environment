@@ -326,22 +326,36 @@
       ansible.builtin.command: >-
         lsblk -s -n -l -o TYPE,PATH {{ camera_root_source.stdout.split('[') | first }}
       register: camera_root_chain
+      become: true
       changed_when: false
       check_mode: false
       when: camera_profile | default('') == 'intel-ipu7'
 
+    - name: Query the underlying LUKS backing device
+      ansible.builtin.command: >-
+        cryptsetup status {{ (camera_root_chain.stdout_lines
+            | select('search', '^crypt\\s+')
+
+            | first).split() | last }}
+      register: camera_crypt_status
+      become: true
+      changed_when: false
+      check_mode: false
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - camera_root_chain.stdout is search('(?m)^crypt\\s')
+
     - name: Record the root encryption state
       ansible.builtin.set_fact:
         camera_root_encrypted: "{{ camera_root_chain.stdout is search('(?m)^crypt\\s') }}"
-        # Grabs the full /dev/... path of the device immediately below the 'crypt' mapper
         camera_luks_device: >-
-          {{ (camera_root_chain.stdout_lines
-
-              | select('search', '^(part|disk|raid|lvm)\\s+/dev/')
+          {{ (camera_crypt_status.stdout_lines | default([])
+              | select('search', '^\\s*device:')
               | first
 
-              | default('')).split() | last | default('') }}
+              | default('')).split(':') | last | trim }}
       when: camera_profile | default('') == 'intel-ipu7'
+
 
     - name: Inspect LUKS enrollment with cryptsetup
       # Preferred inspection: luksDump is read-only and shows the systemd
