@@ -346,7 +346,7 @@
         camera_root_encrypted: "{{ camera_crypt_status.rc == 0 }}"
         camera_luks_device: >-
           {{ (camera_crypt_status.stdout_lines | default([])
-              | select('search', '^\\s*device:')
+              | select('contains', 'device:')
               | first
 
               | default('')).split(':') | last | trim }}
@@ -361,8 +361,8 @@
       check_mode: false
       when:
         - camera_profile | default('') == 'intel-ipu7'
-        - camera_root_encrypted
-        - "'cryptsetup-bin' in ansible_facts.packages"
+        - camera_root_encrypted | bool
+        - camera_luks_device | length > 0
 
     - name: Inspect LUKS enrollment with systemd-cryptenroll
       # Fallback when cryptsetup is absent: invoked with no operation, the
