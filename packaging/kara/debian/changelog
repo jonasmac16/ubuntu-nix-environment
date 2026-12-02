@@ -1,0 +1,16 @@
+kara (1.0.0+git20260319.cde610-1) local; urgency=medium
+
+  * Local package for the Kubuntu 26.04 workstation configuration, built
+    from the pinned upstream revision
+    cde610dbb70cfc5d08ed0405b9ab2b01ce4aad13 (2026-03-19): the revision
+    immediately preceding the Plasma 6.7 per-screen desktop API changes,
+    whose X11/Wayland runtime split compiles against the public
+    LibTaskManager/KWindowSystem APIs of the Plasma 6.6 / KF6 6.24 /
+    Qt 6.10 line that Kubuntu 26.04 (Resolute) ships.
+  * The orig archive is generated with
+    git archive --format=tar.gz --prefix=kara-1.0.0+git20260319.cde610/
+    at the pinned commit and its SHA-256 is recorded in
+    packaging/kara/source.env next to this packaging; both must stay in
+    sync (scripts/build-kara-deb verifies them on every build).
+
+ -- Jonas <jonasmac16@users.noreply.github.com>  Wed, 02 Dec 2026 10:00:00 +0100

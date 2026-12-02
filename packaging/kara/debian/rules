@@ -1,0 +1,28 @@
+#!/usr/bin/make -f
+
+# Conventional debhelper/CMake packaging for the Kubuntu-native Kara
+# package. dh auto-detects the CMake build system; the explicit configure
+# flags pin the install prefix to /usr so ECM's KDEInstallDirs selects the
+# distro multiarch library and system Qt6 QML paths (verified on Resolute:
+# /usr/lib/<triplet> and /usr/lib/<triplet>/qt6/qml). dh-sequence-qmldeps
+# (debian/control) runs dh_qmldeps before dh_gencontrol to generate
+# ${qml6:Depends} from the packaged QML files; debian/kara.qmlfiles
+# directs the scanner at both the built QML module and the plasmoid's QML
+# sources, because the automatic module-only detection would otherwise
+# never scan the plasmoid imports and would emit an empty ${qml6:Depends}.
+# debian/qmldeps.overrides carries the mandatory self-module mapping
+# "org.dhruv8sh.kara kara": the plasmoid imports its own backing module,
+# which is not installed on the build host, so without the mapping the
+# scanner aborts with "Missing QML module org.dhruv8sh.kara"; with it the
+# self-reference resolves to this package and is dropped automatically.
+# Both files hold raw scanner arguments only — their parsers split every
+# line into tokens and do not understand comments — so this rules file is
+# their documentation. The rules never source or execute upstream's
+# install.sh, dev.sh or any other user-session script: everything installs
+# through the CMake install rules only.
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	dh_auto_configure -- -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release

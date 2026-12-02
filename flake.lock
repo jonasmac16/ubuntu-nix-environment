@@ -21,23 +21,6 @@
         "url": "https://github.com/nix-community/home-manager"
       }
     },
-    "kara-source": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1789848499,
-        "narHash": "sha256-UZ3D4FtDuF4wT2EmnbioyHu19wVNYl0mQNZly5b4Mik=",
-        "owner": "dhruv8sh",
-        "repo": "kara",
-        "rev": "64a843c82cfca7e278727aede3801a04dd95556c",
-        "type": "github"
-      },
-      "original": {
-        "owner": "dhruv8sh",
-        "repo": "kara",
-        "rev": "64a843c82cfca7e278727aede3801a04dd95556c",
-        "type": "github"
-      }
-    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1792506237,
@@ -82,7 +65,6 @@
     "root": {
       "inputs": {
         "home-manager": "home-manager",
-        "kara-source": "kara-source",
         "nixpkgs": "nixpkgs",
         "plasma-manager": "plasma-manager",
         "window-title": "window-title"

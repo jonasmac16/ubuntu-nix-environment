@@ -38,7 +38,8 @@ at runtime only.
    login path works **before** any repository change: a second
    administrator account and a virtual console (Ctrl+Alt+F3) must both be
    able to log in.
-4. Bootstrap Nix and apply:
+4. Bootstrap Nix, build and install the Kubuntu-native Kara package, then
+   apply:
 
    ```sh
    sudo apt-get install --yes git
@@ -46,11 +47,14 @@ at runtime only.
    cd ubuntu-nix-environment
    ./scripts/bootstrap
    . /etc/profile.d/nix.sh
+   ./scripts/build-kara-deb
+   sudo apt install ./.cache/kara-deb/kara_1.0.0+git20260319.cde610-1_amd64.deb
    ./scripts/check
    ./scripts/apply <workstation-orcrb|laptop-xps|laptop-xps-2in1>
    ```
 
-   `scripts/apply` runs the read-only Kubuntu preflight, the Ansible
+   `scripts/apply` runs the read-only Kubuntu preflight (which verifies the
+   installed Kara package against `packaging/kara/source.env`), the Ansible
    baseline verification, the pinned Home Manager build/activation and the
    read-only postflight. A dry run of the Ansible stage only:
 
@@ -64,10 +68,16 @@ at runtime only.
 
 ### What the clean install does *not* pre-verify
 
-- **Kara** and **Panel Colorizer** are Nix-managed native extensions (see
-  the compatibility matrix): their plugins are compiled against the pinned
+- **Kara** is now a Kubuntu-native Debian package (see the compatibility
+  matrix): the pinned upstream revision has been selected for the Plasma 6.6
+  API line, but `scripts/build-kara-deb` is a hard build gate that must
+  actually pass on Kubuntu 26.04, and the widget's real loading and
+  rendering in a Plasma session is a separate mandatory live gate on the
+  actual host or VM — neither is ever claimed before it passes.
+- **Panel Colorizer** is the remaining Nix-managed native extension (see the
+  compatibility matrix): its plugin is compiled against the pinned
   Nix Qt/KF6/Plasma while the distro shell runs Plasma 6.6/Qt 6.10, so
-  their actual loading and rendering is a mandatory live gate on the real
+  its actual loading and rendering is a mandatory live gate on the real
   host or VM — never claimed before it passes.
 - The NVIDIA compute driver on `workstation-orcrb` stays a deliberate
   manual choice; inspect `lspci -nnk`, `ubuntu-drivers list --gpgpu` and
@@ -143,39 +153,75 @@ Kubuntu 26.04 / Plasma 6.6 host or VM.
 | Window Title Fork | `harunkrl/plasma6-window-title-applet` @ `bd470d2f8b860b28795f9c8a73aec1b98924c5d0` (flake input) | `org.kde.windowtitle` | Pure QML; standard `org.kde.plasma.*`/`taskmanager` imports | User data: `~/.local/share/plasma/plasmoids/org.kde.windowtitle` | **Shipped; live test pending.** The fork carries the private-API fixes required since Plasma 6.6, which is why this fork is pinned. |
 | PlasMusic Toolbar | `ccatterina/plasmusic-toolbar` `v4.3.1` via nixpkgs (`stdenvNoCC` data copy) | `plasmusic-toolbar` | Pure QML/JS, no native library | User data: `~/.local/share/plasma/plasmoids/plasmusic-toolbar` | **Shipped; live test pending** (MPRIS integration against distro `mpv`/media players). |
 | Dracula color scheme / Konsole scheme | `dracula/gtk` @ `71640b9456110f3bac2130d0b387a3154a9fb4d2` via nixpkgs `dracula-theme` (data files only) and dracula/konsole @ `d525667c` (fetchurl) | `Dracula` | Pure theme data | User data: `~/.local/share/color-schemes`, `~/.local/share/konsole` | Applied declaratively (`kdeglobals`, `konsolerc`, `katerc`); **live confirmation pending** that distro `plasma-apply-colorscheme` picks the user scheme up on login. |
-| **Kara** | `dhruv8sh/kara` @ `64a843c82cfca7e278727aede3801a04dd95556c` (flake input, rev-pinned; overrides nixpkgs' unbuildable 1.0.0) | `org.dhruv8sh.kara` | **Native C++ QML plugin** (`plugin/windowmodel.cpp`, linked to `KWin::kwin`, `PW::LibTaskManager`, `Plasma::Plasma`) | **Nix-managed by owner decision** (no Kubuntu package exists): plasma-manager installs the package into the profile; applet discovered via XDG_DATA_DIRS, compiled module via the `plasma-workspace/env` script — the same mechanism as Kara's own upstream `install.sh` | **Shipped from Nix; live load test mandatory and pending.** The plugin is compiled against the Nix Plasma 6.8/Qt 6.12 stack, while the distro shell runs Plasma 6.6/Qt 6.10: if loading fails on missing symbols, report the exact error — the documented fallbacks are below. |
-| **Panel Colorizer** | `luisbocanegra/plasma-panel-colorizer` `v8.0.0` via nixpkgs (CMake build against the Nix `plasma-desktop`) | `luisbocanegra.panel.colorizer` | **Native C++ QML plugin** plus a self-contained Nix-wrapped Python helper (`contents/ui/tools/service.py`) | **Nix-managed by owner decision** (no Kubuntu package exists): same profile + `plasma-workspace/env` wiring as Kara; the declared v8 `globalSettings` schema applies to it | **Shipped from Nix; live load test mandatory and pending** (same distro-Qt caveat as Kara; panel coloring must be confirmed visually). |
+| **Kara** | `dhruv8sh/kara` @ `cde610dbb70cfc5d08ed0405b9ab2b01ce4aad13` pinned in **`packaging/kara/source.env`** (with package version `1.0.0+git20260319.cde610-1` and the orig-archive SHA-256) | `org.dhruv8sh.kara` | **Native C++ QML plugin** (`plugin/windowmodel.cpp`, linked to `KWin::kwin`, `PW::LibTaskManager`, `Plasma::Plasma`, `Plasma::Activities`) | **Kubuntu-native Debian package**: `packaging/kara/debian` + `scripts/build-kara-deb` build it against the installed Resolute Qt6/KF6/Plasma/KWin stack; the administrator installs the unsigned `.deb` under `/usr` before apply; the panel keeps the applet ID while the flake overlay neutralizes plasma-manager's automatic Nix `kara` install, so the profile carries no Kara file | **Packaging added; build on Kubuntu 26.04 still an unrun hard gate.** The pinned revision precedes the Plasma 6.7 per-screen desktop API changes and the Plasma 6.8 X11-task removal, compiling against the 6.6-era public LibTaskManager/KWindowSystem APIs — but source inspection is not build proof, and the live load test is pending. Neither is claimed before it passes on the real host/VM. |
+| **Panel Colorizer** | `luisbocanegra/plasma-panel-colorizer` `v8.0.0` via nixpkgs (CMake build against the Nix `plasma-desktop`) | `luisbocanegra.panel.colorizer` | **Native C++ QML plugin** plus a self-contained Nix-wrapped Python helper (`contents/ui/tools/service.py`) | **Nix-managed by owner decision** (no Kubuntu package exists): plasma-manager installs the package into the profile; the compiled module resolves through the `plasma-workspace/env` script; the declared v8 `globalSettings` schema applies to it | **Shipped from Nix; live load test mandatory and pending** (the plugin is compiled against the Nix Plasma 6.8/Qt 6.12 stack while the distro shell runs Plasma 6.6/Qt 6.10; panel coloring must be confirmed visually). |
 
-Policy: these two widgets are the **only** sanctioned Nix-built plugins that
-distro Plasma loads — the repository owner's explicit decision, taken because
-no `.deb` exists upstream and dropping the widgets was not acceptable. The
-compiled plugins carry the Nix Qt/KF6/Plasma in their RUNPATHs, so distro
-plasmashell mixes the Nix runtimes for these two applets: `QML_IMPORT_PATH`
-is appended (never prepended) with the profile's QML directory, which
-contains only the two unique module names, and nothing distro-owned can be
-shadowed. Every other native extension must still follow the distro-native
-route below. **If a plugin fails to load on the real host** (for example
-`undefined symbol` from the distro Qt 6.10), report the exact journal error
-and choose deliberately between: keeping the widget absent (panel
-placeholder) until a compatible pin exists, or an explicit, separately
-reviewed nixpkgs pin update — never an untested silent change.
+Policy: **Panel Colorizer is the only sanctioned Nix-built plugin that
+distro Plasma loads** — the repository owner's explicit decision, taken
+because no `.deb` exists upstream and dropping the widget was not
+acceptable. Its compiled plugin carries the Nix Qt/KF6/Plasma in its
+RUNPATH, so distro plasmashell mixes the Nix runtime for this one applet:
+`QML_IMPORT_PATH` is appended (never prepended) with the profile's QML
+directory, which contains only the one unique module name, and nothing
+distro-owned can be shadowed. Kara followed this route until 2026-12 and
+now demonstrates the distro-native route instead; moving it back to Nix
+would be a new owner decision with its own documented trade-off. **If the
+plugin fails to load on the real host** (for example `undefined symbol`
+from the distro Qt 6.10), report the exact journal error and choose
+deliberately between: keeping the widget absent (panel placeholder) until
+a compatible pin exists, or an explicit, separately reviewed nixpkgs pin
+update — never an untested silent change.
 
-### Distro-native route for any other native extension
+### Distro-native route for native extensions (Kara is the worked example)
 
-For any future extension with native code **other than** the two sanctioned
-Nix-managed ones above, build the upstream source into a `.deb` against the
-**installed** Kubuntu development headers (`kwin-dev`, `libplasma-dev`,
-`libkf6taskmanager-dev`, `extra-cmake-modules`), for example with
-`debuild`/`dpkg-buildpackage` in a clean build chroot of the same release:
+Any extension with native code other than Panel Colorizer must be built into
+a `.deb` against the **installed** Kubuntu development headers and installed
+with apt — never into `/usr/local`, never as untracked files, and never
+from Nix. Kara implements exactly this route; the same steps apply to any
+future widget:
 
-1. Pin the upstream source revision (matrix above).
-2. Build and sign the package; record the exact binary package versions.
-3. Install it with apt, not into `/usr/local` and not as untracked files.
-4. Add an Ansible task (or a documented manual check) verifying the
-   package's presence, and re-run the extension live tests.
+1. Pin the upstream source revision, the expected package version and the
+   orig-archive SHA-256 in a single provenance file
+   (`packaging/kara/source.env`), and add Debian packaging
+   (`packaging/kara/debian`). The Resolute dependency set is the one
+   `debian/control` declares: `extra-cmake-modules`, `qt6-base-dev`,
+   `qt6-declarative-dev`, `libkf6i18n-dev`, `libkf6service-dev`,
+   `libkf6windowsystem-dev`, `libplasma-dev`, `libplasmaactivities-dev`,
+   `plasma-workspace-dev`, `kwin-dev`, `pkg-config`, `libdrm-dev`. Note
+   that **Resolute supplies LibTaskManager through `plasma-workspace-dev`**
+   — there is no separate `libkf6taskmanager-dev` package; an earlier
+   revision of this runbook referenced one and was invalid.
+2. Build with `scripts/build-kara-deb` on Kubuntu 26.04 amd64, preferably
+   in a clean Resolute build chroot/VM: it verifies the pinned source and
+   archive hash, runs `dpkg-checkbuilddeps` (missing dependencies are
+   reported, never auto-installed), probes that every `find_package`
+   resolves under `/usr`, and builds unsigned with
+   `dpkg-buildpackage -us -uc`. The script gates on Lintian errors, on
+   unresolved `${qml6:Depends}`/`${shlibs:Depends}` substitutions, and on
+   any `/nix/store` RPATH/RUNPATH or resolved library. A native
+   compile/API failure is a stop gate: fix it with a minimal reviewed
+   patch under `packaging/kara/debian/patches/` or report the blocker —
+   never a Kubuntu desktop upgrade, never a PPA.
+3. Inspect the Lintian report and `build-provenance.txt` the script leaves
+   in `.cache/kara-deb/`, then install with
+   `sudo apt install ./kara_<version>_amd64.deb`, letting apt resolve the
+   generated shared-library and QML runtime dependencies (including the
+   distro-owned `libkf6windowsystem6` and `plasma-workspace`'s
+   `org.kde.taskmanager` module). Artifacts copied between hosts must be
+   signed with a runtime-provided local signing key and the signature
+   verified before installation; never commit keys, artifacts or build
+   trees.
+4. Verify the installed package — the Ansible baseline play and
+   `scripts/check-kubuntu` do this automatically from the shared
+   provenance file: the exact version, dpkg-owned plasmoid and QML-module
+   files, sanitized `ldd` resolution, and `kpackagetool6` discovery from
+   `/usr/share/plasma/plasmoids` — and re-run the extension live tests.
+   Rebuild and retest whenever Kubuntu moves outside the Plasma 6.6 / Qt
+   6.10 ABI baseline the build was made against; the package never holds
+   back normal Kubuntu updates by itself.
 
-If a widget cannot be built this way, keep the blocker documented; only the
-two owner-approved extensions above may deviate to the Nix route.
+If a widget cannot be built this way, keep the blocker documented; only
+Panel Colorizer above may deviate to the Nix route.
 
 ## 4. Manual hardware checklist (per host; never claimed from CI)
 
@@ -219,8 +265,23 @@ Never switch all hosts in one unattended batch.
 
 - **Home Manager rollback** (`home-manager generations`, run the desired
   generation's `activate`) reverts user configuration and user data links
-  **only**. It does not revert apt packages, the Kubuntu desktop, OEM
-  kernel modules, PAM, SDDM or network configuration.
+  **only**. It does not revert apt packages, the Kubuntu desktop, the
+  Kara native package, OEM kernel modules, PAM, SDDM or network
+  configuration.
+- **Kara (native package)** rolls back with dpkg itself: `apt history`
+  shows the install, `sudo apt install kara=<version>` reinstalls a
+  previous version, and removing the package leaves the panel placeholder
+  until it is reinstalled. **Activating a Home Manager generation that
+  predates the 2026-12 native-package change would restore the retired,
+  unsupported Nix Kara wiring** (a `org.dhruv8sh.kara` plasmoid and
+  `org/dhruv8sh/kara` QML module inside the profile, loaded through the
+  profile's QML import path) — that is not a supported rollback. Old Nix
+  generations are never expired as an apply side effect; any generation
+  cleanup is an explicit administrator action after a verified
+  native-package generation exists. If a stale
+  `~/.config/plasma-workspace/env/kara.sh` from upstream's own installer
+  exists on a host, remove it by hand — no script in this repository
+  deletes files.
 - **Distro changes** (Kubuntu packages, the OEM camera stack, NVIDIA
   compute drivers) are reverted with apt (`apt history`, `apt-get
   install --reinstall`, previous package versions) and a reboot into the

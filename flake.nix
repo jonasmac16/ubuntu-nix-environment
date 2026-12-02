@@ -12,14 +12,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
-    kara-source = {
-      # Pinned by revision so the lock keeps the exact upstream source even
-      # though the default branch moves. Kara has no Kubuntu package; by the
-      # repository owner's decision it is built and managed from Nix (see
-      # the overlay below and home/plasma.nix).
-      url = "github:dhruv8sh/kara/64a843c82cfca7e278727aede3801a04dd95556c";
-      flake = false;
-    };
     window-title = {
       url = "github:harunkrl/plasma6-window-title-applet";
       flake = false;
@@ -32,7 +24,6 @@
       nixpkgs,
       home-manager,
       plasma-manager,
-      kara-source,
       window-title,
     }:
     let
@@ -45,31 +36,40 @@
         config.permittedInsecurePackages = [ "firefox-esr-140-bin-unwrapped-140.17.0esr" ];
         overlays = [
           # Kubuntu owns the Plasma/KWin/Qt runtime and the KDE applications.
-          # Two extensions are managed from Nix because no Kubuntu package
-          # exists for them, by the repository owner's explicit decision:
+          # One extension is managed from Nix because no Kubuntu package
+          # exists upstream, by the repository owner's explicit decision:
           #
-          #  - Kara and Panel Colorizer ship native Qt plugins compiled
-          #    against the pinned Nix Qt/KF6/Plasma. Distro Plasma loads
-          #    them as a documented, deliberate exception: plasma-manager's
-          #    panel module installs the widget packages into home.packages
+          #  - Panel Colorizer ships a native Qt plugin compiled against
+          #    the pinned Nix Qt/KF6/Plasma. Distro Plasma loads it as a
+          #    documented, deliberate exception: plasma-manager's panel
+          #    module installs the widget package into home.packages
           #    automatically, and home/plasma.nix wires the QML import path
-          #    through Plasma's own plasma-workspace/env mechanism (the same
-          #    route as Kara's upstream install script). Live loading on the
-          #    target Plasma 6.6 host remains a mandatory verification step,
-          #    recorded in docs/kubuntu-migration.md.
+          #    through Plasma's own plasma-workspace/env mechanism. Live
+          #    loading on the target Plasma 6.6 host remains a mandatory
+          #    verification step, recorded in docs/kubuntu-migration.md.
+          #
+          #  - Kara follows the distro-native route instead: it is built
+          #    into a .deb against the installed Kubuntu Qt/KF6/Plasma/KWin
+          #    stack from the pinned source in packaging/kara/source.env
+          #    (scripts/build-kara-deb) and installed by the administrator
+          #    before apply. The panel still declares the org.dhruv8sh.kara
+          #    applet ID, so plasma-manager's known-widget mapping below
+          #    keeps trying to install a Nix kara package; the overlay
+          #    neutralizes it into an empty package exactly like
+          #    plasmusic-toolbar, so no Kara file or /nix/store RUNPATH
+          #    lands in the profile and distro plasmashell loads only the
+          #    distro-packaged plugin.
           #
           #  - plasmusic-toolbar is pure data and its automatic profile
           #    install stays neutralized: it is linked as user data in
           #    home/plasma.nix instead, so no duplicate copy lands in the
           #    profile's share directory.
           (_: prev: {
-            # Nixpkgs' Kara 1.0.0 does not build against Plasma 6.8 (it
-            # still includes the removed taskmanager header); the pinned
-            # upstream revision carries the current API fixes.
-            kara = prev.kara.overrideAttrs {
-              version = "1.0.0-unstable-${kara-source.shortRev}";
-              src = kara-source;
-            };
+            # Empty neutralizer for plasma-manager's automatic
+            # org.dhruv8sh.kara widget-package install; the real plugin is
+            # the Kubuntu-native .deb (see the comment above and
+            # packaging/kara/source.env).
+            kara = prev.runCommand "plasma-manager-widget-neutralized" { } "mkdir -p $out";
             plasmusic-toolbar = prev.runCommand "plasma-manager-widget-neutralized" { } "mkdir -p $out";
             # The data-only plasmoid files for the user data link in
             # home/plasma.nix. The nixpkgs package is a stdenvNoCC copy of
@@ -118,7 +118,8 @@
         )
         // {
           # Exercises the generated Home Manager configuration against the
-          # activation package: no Nix KDE runtime in the profile, generated
+          # activation package: no Nix KDE runtime in the profile beyond the
+          # one sanctioned native extension (Panel Colorizer), generated
           # startup scripts reference only distro commands, and the pinned
           # KConfig writer is idempotent and produces the intended kwinrc,
           # kwinrulesrc, kglobalshortcutsrc, kdeglobals, konsolerc and katerc
@@ -133,10 +134,13 @@
                 touch $out
               '';
           # Validates the extension/asset layout of the built generation:
-          # the Nix-managed native extensions' manifests and plugin
-          # linkage, the data-only plasmoid and KWin script manifests with
-          # their exact applet IDs, the linked user data files, the
-          # wallpaper decode and the hotkey command desktop entry.
+          # the Nix-managed native extension's (Panel Colorizer) manifest
+          # and plugin linkage, the rejection of any Kara plasmoid or QML
+          # module from the profile while the panel layout keeps the
+          # org.dhruv8sh.kara applet ID (the widget itself is the
+          # Kubuntu-native .deb), the data-only plasmoid and KWin script
+          # manifests with their exact applet IDs, the linked user data
+          # files, the wallpaper decode and the hotkey command desktop entry.
           desktop-assets =
             pkgs.runCommand "desktop-assets"
               {

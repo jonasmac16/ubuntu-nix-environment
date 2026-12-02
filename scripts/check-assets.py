@@ -1,11 +1,13 @@
 """Validate built asset and extension manifests without activating a profile.
 
-Checks the extension metadata of the linked user data and the two
-Nix-managed native extensions (Kara, Panel Colorizer), the native plugins'
-shared-library linkage, the wallpaper's complete decoding, and the hotkey
-command desktop entry. Runtime behaviour of every widget in a real Kubuntu
-Plasma session is a separate, documented hardware/VM gate
-(docs/kubuntu-migration.md); this script verifies the built artifacts only.
+Checks the extension metadata of the linked user data and the single
+Nix-managed native extension (Panel Colorizer), rejects any Kara plasmoid or
+QML module from the Nix profile (Kara is the Kubuntu-native Debian
+package), verifies the native plugin's shared-library linkage, the
+wallpaper's complete decoding, and the hotkey command desktop entry.
+Runtime behaviour of every widget in a real Kubuntu Plasma session is a
+separate, documented hardware/VM gate (docs/kubuntu-migration.md); this
+script verifies the built artifacts only.
 """
 import json
 import os
@@ -21,12 +23,12 @@ files = generation / "home-files"
 profile = generation / "home-path"
 data = files / ".local/share"
 
-# The Nix-managed native extensions: no Kubuntu package exists upstream, so
-# the repository owner installs these two from Nix by explicit decision. The
-# profile carries their applets and compiled QML modules; loading them in
-# the distro Plasma 6.6 shell is the documented live gate.
+# The Nix-managed native extension: no Kubuntu package exists upstream, so
+# the repository owner installs Panel Colorizer from Nix by explicit
+# decision. The profile carries its applet and compiled QML module; loading
+# it in the distro Plasma 6.6 shell is the documented live gate. Kara is the
+# Kubuntu-native Debian package and must never appear in the profile.
 for relative, applet_id in [
-    ("share/plasma/plasmoids/org.dhruv8sh.kara", "org.dhruv8sh.kara"),
     ("share/plasma/plasmoids/luisbocanegra.panel.colorizer", "luisbocanegra.panel.colorizer"),
 ]:
     root = profile / relative
@@ -34,13 +36,16 @@ for relative, applet_id in [
     assert metadata["KPlugin"]["Id"] == applet_id, (relative, metadata["KPlugin"]["Id"])
     assert metadata["X-Plasma-API-Minimum-Version"].startswith("6."), (relative, metadata)
     assert (root / "contents/ui/main.qml").is_file(), relative
+assert not (profile / "share/plasma/plasmoids/org.dhruv8sh.kara").exists(), \
+    "the Nix profile ships a Kara plasmoid; Kara is the Kubuntu-native package"
+assert not (profile / "lib/qt-6/qml/org/dhruv8sh/kara").exists(), \
+    "the Nix profile ships the Kara QML module; Kara is the Kubuntu-native package"
 
-# The compiled QML modules must be present and their shared-library
+# The compiled QML module must be present and its shared-library
 # dependencies must resolve inside the build environment. Distros symbol
 # compatibility with the Kubuntu Qt/Plasma is part of the live gate, not a
 # build-time property.
 for module, library in [
-    ("lib/qt-6/qml/org/dhruv8sh/kara", "libkaraplugin.so"),
     ("lib/qt-6/qml/org/kde/plasma/panelcolorizer", "libpanelcolorizerplugin.so"),
 ]:
     plugin = profile / module / library
@@ -110,4 +115,5 @@ with Image.open(sys.argv[2]) as image:
 with Image.open(sys.argv[2]) as image:
     image.load()
     print(f"Wallpaper: {image.format}, {image.size}")
-print("Extension manifests, native-plugin exclusion, theme assets, executables and the hotkey desktop entry passed.")
+print("Extension manifests, Kara exclusion, native-plugin linkage, theme "
+      "assets, executables and the hotkey desktop entry passed.")
