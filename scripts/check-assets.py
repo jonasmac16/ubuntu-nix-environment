@@ -1,44 +1,113 @@
-"""Validate built integration artifacts without activating a user profile."""
+"""Validate built asset and extension manifests without activating a profile.
+
+Checks the extension metadata of the linked user data and the two
+Nix-managed native extensions (Kara, Panel Colorizer), the native plugins'
+shared-library linkage, the wallpaper's complete decoding, and the hotkey
+command desktop entry. Runtime behaviour of every widget in a real Kubuntu
+Plasma session is a separate, documented hardware/VM gate
+(docs/kubuntu-migration.md); this script verifies the built artifacts only.
+"""
 import json
-import pathlib
+import os
+from pathlib import Path
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
 from PIL import Image
 
-generation = pathlib.Path(sys.argv[1])
+generation = Path(sys.argv[1])
 files = generation / "home-files"
-desktop = (files / ".local/share/workstation/desktop").resolve()
-for executable in ["startplasma-wayland", "kwin_wayland", "plasmashell", "konsole", "dolphin", "kate", "spectacle"]:
-    assert (desktop / "bin" / executable).is_file(), executable
+profile = generation / "home-path"
+data = files / ".local/share"
 
-widgets = ["org.dhruv8sh.kara", "org.kde.windowtitle", "plasmusic-toolbar", "luisbocanegra.panel.colorizer"]
-for widget in widgets:
-    root = desktop / "share/plasma/plasmoids" / widget
+# The Nix-managed native extensions: no Kubuntu package exists upstream, so
+# the repository owner installs these two from Nix by explicit decision. The
+# profile carries their applets and compiled QML modules; loading them in
+# the distro Plasma 6.6 shell is the documented live gate.
+for relative, applet_id in [
+    ("share/plasma/plasmoids/org.dhruv8sh.kara", "org.dhruv8sh.kara"),
+    ("share/plasma/plasmoids/luisbocanegra.panel.colorizer", "luisbocanegra.panel.colorizer"),
+]:
+    root = profile / relative
     metadata = json.loads((root / "metadata.json").read_text())
-    assert metadata["KPlugin"]["Id"] == widget
-    assert metadata["X-Plasma-API-Minimum-Version"].startswith("6.")
-    assert (root / "contents/ui/main.qml").is_file()
-    ET.parse(root / "contents/config/main.xml")
+    assert metadata["KPlugin"]["Id"] == applet_id, (relative, metadata["KPlugin"]["Id"])
+    assert metadata["X-Plasma-API-Minimum-Version"].startswith("6."), (relative, metadata)
+    assert (root / "contents/ui/main.qml").is_file(), relative
 
-for module in ["org/dhruv8sh/kara", "org/kde/plasma/panelcolorizer"]:
-    matches = list(desktop.glob(f"lib/**/qml/{module}/qmldir"))
-    assert matches, f"Missing compiled QML module: {module}"
-    plugins = list(matches[0].parent.glob("*.so"))
-    assert plugins, f"Missing shared library: {module}"
-    for plugin in plugins:
-        result = subprocess.run(["ldd", str(plugin)], capture_output=True, text=True, check=True)
-        assert "not found" not in result.stdout, result.stdout
+# The compiled QML modules must be present and their shared-library
+# dependencies must resolve inside the build environment. Distros symbol
+# compatibility with the Kubuntu Qt/Plasma is part of the live gate, not a
+# build-time property.
+for module, library in [
+    ("lib/qt-6/qml/org/dhruv8sh/kara", "libkaraplugin.so"),
+    ("lib/qt-6/qml/org/kde/plasma/panelcolorizer", "libpanelcolorizerplugin.so"),
+]:
+    plugin = profile / module / library
+    assert plugin.is_file(), (module, library)
+    result = subprocess.run(["ldd", str(plugin)], capture_output=True, text=True, check=True)
+    assert "not found" not in result.stdout, result.stdout
 
-for unit in ["plasma-workspace.target", "plasma-plasmashell.service", "plasma-kwin_wayland.service"]:
-    assert (files / ".local/share/systemd/user" / unit).is_file(), unit
-assert (files / ".local/share/dbus-1/services/org.kde.krunner.service").is_file()
+# Data-only extension manifests: exact applet/script IDs, Plasma 6 API
+# declarations and a parseable configuration schema where the upstream ships
+# one. Native code in these assets is rejected outright: they must stay
+# portable user data.
+for relative, applet_id in [
+    ("plasma/plasmoids/org.kde.windowtitle", "org.kde.windowtitle"),
+    ("plasma/plasmoids/plasmusic-toolbar", "plasmusic-toolbar"),
+]:
+    root = data / relative
+    metadata = json.loads((root / "metadata.json").read_text())
+    assert metadata["KPlugin"]["Id"] == applet_id, (relative, metadata["KPlugin"]["Id"])
+    assert metadata["X-Plasma-API-Minimum-Version"].startswith("6."), (relative, metadata)
+    assert (root / "contents/ui/main.qml").is_file(), relative
+    config = root / "contents/config/main.xml"
+    if config.is_file():
+        ET.parse(config)
+
+kwin_script = data / "kwin/scripts/krohnkite"
+metadata = json.loads((kwin_script / "metadata.json").read_text())
+assert metadata["KPlugin"]["Id"] == "krohnkite"
+assert metadata["X-Plasma-API"] == "declarativescript"
+assert metadata["X-Plasma-API-Minimum-Version"].startswith("6."), metadata
+assert (kwin_script / "contents/code/script.js").is_file()
+assert (kwin_script / "contents/ui/main.qml").is_file()
+# The data-only assets must not ship native plugins: distro Plasma must
+# never load a Nix-built .so through them. The store links are resolved
+# first so the search is not a vacuous pass over symlinked directories.
+for relative in [
+    "plasma/plasmoids/org.kde.windowtitle",
+    "plasma/plasmoids/plasmusic-toolbar",
+    "kwin/scripts/krohnkite",
+]:
+    resolved = (data / relative).resolve()
+    assert resolved.is_dir(), relative
+    assert not list(resolved.glob("**/*.so")), f"{relative} must not ship native plugins"
+
+# Theme assets: the Dracula KDE color scheme and the Konsole color scheme.
+dracula = (data / "color-schemes/Dracula.colors").read_text()
+assert "[General]" in dracula and "Dracula" in dracula
+konsole_scheme = (data / "konsole/Dracula.colorscheme").read_text()
+assert "Background" in konsole_scheme
+profile_ini = (data / "konsole/Workstation.profile").read_text()
+assert "Name=Workstation" in profile_ini and "ColorScheme=Dracula" in profile_ini
+
+# The qdbus wrapper and the autostart runner must be executable user files.
+for executable in [files / ".local/bin/qdbus", data / "plasma-manager/run_all.sh"]:
+    assert executable.is_file() and os.access(executable, os.X_OK), executable
+
+# The hotkey desktop entry must be valid and reference only the intended
+# launchers: the distro Konsole and the pinned Nix Wofi.
+entry = profile / "share/applications/plasma-manager-commands.desktop"
+subprocess.run(["desktop-file-validate", str(entry)], check=True)
+text = entry.read_text()
+assert "Exec=/usr/bin/konsole" in text
+assert "wofi --show drun" in text and "Exec=/nix/store/" in text
+assert "systemd-cat" not in text
 
 with Image.open(sys.argv[2]) as image:
     image.verify()
 with Image.open(sys.argv[2]) as image:
     image.load()
     print(f"Wallpaper: {image.format}, {image.size}")
-subprocess.run(["desktop-file-validate", str(generation / "home-path/share/applications/plasma-manager-commands.desktop")], check=True)
-print("Desktop executables, widget metadata, native plugins, user units, D-Bus and wallpaper passed.")
+print("Extension manifests, native-plugin exclusion, theme assets, executables and the hotkey desktop entry passed.")

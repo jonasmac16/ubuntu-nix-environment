@@ -6,7 +6,16 @@
   ];
   home.username = "jonas";
   home.homeDirectory = "/home/jonas";
-  home.stateVersion = "25.11";
+  # 26.11 is an explicit, user-directed migration from the previous 25.11
+  # baseline, not a routine bump: state versions control default changes of
+  # stateful data. It was checked against the pinned Home Manager: the
+  # value is in its supported enum, and the 26.11 release's state-version
+  # delta (Darwin Firefox configPath, notmuch defaults, zellij KDL
+  # escaping, claude-code configDir — see its rl-2611.md) touches no option
+  # this configuration uses; the Linux Firefox profile path is additionally
+  # pinned explicitly in home/research.nix. Revisit this comment whenever a
+  # module gains a state-version-dependent option.
+  home.stateVersion = "26.11";
   # Replace Ubuntu's skeleton Bash startup files without Home Manager
   # backups: differing existing contents and foreign symlinks at these
   # paths are permanently lost on activation. A real directory at one of
@@ -19,6 +28,10 @@
   };
   programs.home-manager.enable = true;
   programs.bash.enable = true;
+  # Keep the generic Linux integration that independent Nix applications
+  # (Firefox, Zotero, Wofi) need on a non-NixOS desktop: the Nix profile's
+  # share directories and session-variable script. The desktop stack itself
+  # is Kubuntu-owned; plasma.nix disables the Nix GPU driver integration.
   targets.genericLinux.enable = true;
   fonts.fontconfig.enable = true;
   xdg.enable = true;

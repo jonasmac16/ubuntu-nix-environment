@@ -1,0 +1,323 @@
+#!/usr/bin/env bash
+# Read-only Kubuntu baseline and runtime checker for this repository.
+#
+# Modes:
+#   --preflight  Distro-side checks only. Run by scripts/apply before Ansible
+#                and Home Manager activation.
+#   (default)    Adds the activated-profile checks. Run by scripts/apply
+#                after activation, and usable manually at any time.
+#
+# The checker never edits files, installs packages, restarts services or
+# writes anywhere: every test is a read, and failures are reported with an
+# actionable message. Session provenance is reported as a warning because a
+# graphical session is not always available; see docs/kubuntu-migration.md
+# for the live login validation that must run inside a Plasma Wayland
+# session on the real machine.
+set -euo pipefail
+
+mode=full
+case "${1:-}" in
+  --preflight) mode=preflight ;;
+  "") ;;
+  *)
+    printf 'usage: %s [--preflight]\n' "$0" >&2
+    exit 2
+    ;;
+esac
+
+failures=0
+fail() {
+  printf 'check-kubuntu: FAIL: %s\n' "$1" >&2
+  failures=$((failures + 1))
+}
+ok() { printf 'check-kubuntu: ok: %s\n' "$1"; }
+warn() { printf 'check-kubuntu: WARN: %s\n' "$1" >&2; }
+
+# Distro packages the user configuration depends on (mirrors the Ansible play).
+kubuntu_required_packages=(
+  sddm
+  plasma-workspace
+  plasma-session-wayland
+  kwin-wayland
+  plasma-desktop
+  plasma-integration
+  polkit-kde-agent-1
+  xdg-desktop-portal
+  xdg-desktop-portal-kde
+  konsole
+  kate
+  dolphin
+  kde-spectacle
+  systemsettings
+  qdbus-qt6
+)
+missing=()
+for package in "${kubuntu_required_packages[@]}"; do
+  if ! dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q 'install ok installed'; then
+    missing+=("$package")
+  fi
+done
+if ((${#missing[@]})); then
+  fail "Kubuntu packages are missing: ${missing[*]}. This checker installs nothing; use the Kubuntu image or docs/kubuntu-migration.md."
+else
+  ok "required Kubuntu packages are installed"
+fi
+
+# Distro-owned session entry points and helpers (verified against the
+# Kubuntu 26.04 package file lists; see docs/validation.md).
+for path in \
+  /usr/share/wayland-sessions/plasma.desktop \
+  /usr/bin/startplasma-wayland \
+  /usr/bin/qdbus6 \
+  /usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons \
+  /usr/lib/pam.d/kde \
+  /usr/bin/plasmashell; do
+  [[ -e $path ]] || fail "the distro file $path is missing"
+done
+if [[ -x /usr/bin/startplasma-wayland && -x /usr/bin/qdbus6 &&
+  -x /usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons && -x /usr/bin/plasmashell ]]; then
+  ok "distro Plasma session entry points and helpers are executable"
+fi
+
+# The distro Plasma must be provided by Kubuntu, not by Nix.
+if [[ -e /usr/bin/plasmashell ]] && dpkg -S /usr/bin/plasmashell >/dev/null 2>&1; then
+  ok "/usr/bin/plasmashell is owned by a Kubuntu package"
+else
+  fail "/usr/bin/plasmashell is not owned by a Kubuntu package"
+fi
+
+# Display-manager selection (distro-owned markers; never rewritten here).
+if [[ $(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null || true) == */sddm.service ]]; then
+  ok "display-manager.service selects sddm"
+else
+  fail "display-manager.service does not select sddm; restore with: sudo dpkg-reconfigure sddm"
+fi
+if grep -qx '/usr/bin/sddm' /etc/X11/default-display-manager 2>/dev/null; then
+  ok "/etc/X11/default-display-manager selects sddm"
+else
+  fail "/etc/X11/default-display-manager does not contain /usr/bin/sddm"
+fi
+
+# Enabled base services.
+for service in sddm.service NetworkManager.service; do
+  if systemctl is-enabled "$service" >/dev/null 2>&1; then
+    ok "$service is enabled"
+  else
+    fail "$service is not enabled"
+  fi
+done
+for service in udisks2.service upower.service; do
+  if systemctl list-unit-files "$service" --no-legend 2>/dev/null | grep -q .; then
+    ok "$service exists"
+  else
+    fail "$service does not exist"
+  fi
+done
+
+# Legacy artifacts of the retired Nix-Plasma architecture: their presence
+# means the audited migration in docs/kubuntu-migration.md is incomplete.
+legacy_artifacts=(
+  /usr/local/share/wayland-sessions/plasma-nix.desktop
+  /etc/sddm.conf.d/10-workstation.conf
+  /etc/pam.d/kde
+  /etc/tmpfiles.d/nix-pam.conf
+  /etc/tmpfiles.d/non-nixos-gpu.conf
+)
+legacy_present=()
+for path in "${legacy_artifacts[@]}"; do
+  [[ -e $path ]] && legacy_present+=("$path")
+done
+if ((${#legacy_present[@]})); then
+  fail "legacy Nix-Plasma artifacts are present (${legacy_present[*]}); complete the audited migration in docs/kubuntu-migration.md and reboot"
+else
+  ok "no legacy Nix-Plasma artifacts are present"
+fi
+
+# Session provenance: reported only, since this may run from a TTY or SSH.
+if [[ -n ${XDG_SESSION_TYPE:-} ]]; then
+  if [[ $XDG_SESSION_TYPE == wayland ]]; then
+    ok "the current session is Wayland"
+  else
+    warn "the current session is '${XDG_SESSION_TYPE}', not Wayland; verify the SDDM session choice in a graphical login"
+  fi
+  if [[ ${XDG_CURRENT_DESKTOP:-} == KDE ]]; then
+    ok "the current desktop is KDE"
+  else
+    warn "XDG_CURRENT_DESKTOP is '${XDG_CURRENT_DESKTOP:-unset}', not KDE; verify inside a graphical session"
+  fi
+else
+  warn "no graphical session is active (XDG_SESSION_TYPE is unset); session checks require a Plasma Wayland login"
+fi
+
+if [[ $mode == preflight ]]; then
+  if ((failures)); then
+    printf 'check-kubuntu: preflight failed with %d failure(s).\n' "$failures" >&2
+    exit 1
+  fi
+  printf 'check-kubuntu: preflight passed.\n'
+  exit 0
+fi
+
+# --- Post-activation checks against the Home Manager profile. ---
+
+profile=${HOME:?HOME is required}/.nix-profile
+if [[ -e $profile ]]; then
+  ok "the Home Manager profile exists"
+else
+  fail "the Home Manager profile $profile does not exist; activate a generation first"
+  printf 'check-kubuntu: profile checks skipped.\n' >&2
+  if ((failures)); then
+    printf 'check-kubuntu: failed with %d failure(s).\n' "$failures" >&2
+    exit 1
+  fi
+  exit 0
+fi
+
+# The profile must contain no KDE runtime: Kubuntu owns every KDE binary.
+for executable in \
+  konsole kate dolphin spectacle plasmashell kwin_wayland \
+  startplasma-wayland start-plasma-workstation plasma-apply-colorscheme \
+  plasma-apply-desktoptheme plasma-apply-cursortheme kpackagetool6; do
+  [[ -e $profile/bin/$executable ]] && fail "the Nix profile ships the KDE executable '$executable', which Kubuntu must own"
+done
+for directory in share/kwin share/wayland-sessions; do
+  [[ -e $profile/$directory ]] && fail "the Nix profile ships the KDE directory '$directory'"
+done
+# Kara and Panel Colorizer are the two owner-approved Nix-managed native
+# extensions: no Kubuntu package exists upstream, so their plasmoids and
+# compiled QML modules live in the profile. Any other Nix widget in these
+# locations is a policy violation.
+if [[ -d $profile/share/plasma/plasmoids ]]; then
+  unexpected_plasmoids=$(find -L "$profile/share/plasma/plasmoids" -mindepth 1 -maxdepth 1 \
+    ! -name 'org.dhruv8sh.kara' ! -name 'luisbocanegra.panel.colorizer' -printf '%f\n')
+  if [[ -n $unexpected_plasmoids ]]; then
+    fail "the Nix profile ships unexpected plasmoids: ${unexpected_plasmoids//$'\n'/ }"
+  fi
+  for applet in org.dhruv8sh.kara luisbocanegra.panel.colorizer; do
+    [[ -e $profile/share/plasma/plasmoids/$applet ]] ||
+      fail "the Nix-managed extension '$applet' is missing from the profile"
+  done
+else
+  fail "the Nix-managed extension plasmoids are missing from the profile"
+fi
+if [[ -d $profile/lib/qt-6/qml ]]; then
+  managed_modules=(
+    'org/dhruv8sh/kara libkaraplugin.so'
+    'org/kde/plasma/panelcolorizer libpanelcolorizerplugin.so'
+  )
+  for pair in "${managed_modules[@]}"; do
+    module=${pair% *}
+    library=${pair#* }
+    if [[ ! -e $profile/lib/qt-6/qml/$module/qmldir ]]; then
+      fail "the Nix-managed extension module '$module' is missing from the profile"
+    fi
+    if [[ ! -e $profile/lib/qt-6/qml/$module/$library ]]; then
+      fail "the Nix-managed extension plugin '$module/$library' is missing from the profile"
+    fi
+  done
+  unexpected_modules=$(find -L "$profile/lib/qt-6/qml" -name qmldir \
+    ! -path '*/org/dhruv8sh/kara/*' ! -path '*/org/kde/plasma/panelcolorizer/*' -printf '%h\n')
+  if [[ -n $unexpected_modules ]]; then
+    fail "the Nix profile ships unexpected QML modules: ${unexpected_modules//$'\n'/ }"
+  fi
+else
+  fail "the Nix-managed extension QML modules are missing from the profile"
+fi
+shopt -s nullglob
+kde_services=("$profile/share/dbus-1/services/"org.kde.*)
+if ((${#kde_services[@]})); then
+  fail "the Nix profile ships org.kde.* D-Bus activation services"
+fi
+plasma_units=("$profile/share/systemd/user/"plasma*)
+if ((${#plasma_units[@]})); then
+  fail "the Nix profile ships Plasma systemd user units"
+fi
+shopt -u nullglob
+if grep -q 'NIX_XDG_DESKTOP_PORTAL_DIR\|NIXOS_XDG_DESKTOP_PORTAL_CONFIG_DIR' \
+  "$profile/etc/profile.d/hm-session-vars.sh" 2>/dev/null; then
+  fail "the session variables still override the XDG desktop portal configuration"
+fi
+if grep -q 'QT_PLUGIN_PATH\|QML_IMPORT_PATH\|QML2_IMPORT_PATH\|XDG_CURRENT_DESKTOP\|XKB_CONFIG_ROOT' \
+  "$profile/etc/profile.d/hm-session-vars.sh" 2>/dev/null; then
+  fail "the session variables inject Qt/QML/KDE paths into the distro session"
+fi
+# The extensions' QML import path must come from the Plasma session env
+# script, not the global session variables.
+env_script=$HOME/.config/plasma-workspace/env/nix-native-extensions.sh
+if [[ -x $env_script ]] && grep -q '^export QML_IMPORT_PATH=' "$env_script" &&
+  grep -q '^export QML2_IMPORT_PATH=' "$env_script" &&
+  grep -q '/.nix-profile/lib/qt-6/qml' "$env_script"; then
+  ok "the extension session environment script is installed"
+else
+  fail "the plasma-workspace extension environment script is missing or incomplete"
+fi
+ok "the Nix profile carries only the two managed extensions and no KDE runtime"
+
+# Core KDE applications resolve to Kubuntu binaries.
+for executable in konsole kate dolphin spectacle systemsettings; do
+  resolved=$(command -v "$executable" 2>/dev/null || true)
+  if [[ $resolved == /usr/bin/$executable ]] && dpkg -S "$resolved" >/dev/null 2>&1; then
+    ok "$executable resolves to the Kubuntu binary"
+  else
+    fail "$executable resolves to '${resolved:-nothing}' instead of the Kubuntu /usr/bin/$executable"
+  fi
+done
+
+# The portable extension assets and helpers must be present as user data.
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+for path in \
+  plasma/plasmoids/org.kde.windowtitle \
+  plasma/plasmoids/plasmusic-toolbar \
+  kwin/scripts/krohnkite \
+  color-schemes/Dracula.colors \
+  konsole/Dracula.colorscheme \
+  konsole/Workstation.profile; do
+  [[ -e $data/$path ]] || fail "the managed user data asset '$path' is missing"
+done
+if [[ -x $HOME/.local/bin/qdbus ]]; then
+  ok "the qdbus wrapper is executable"
+else
+  fail "the qdbus wrapper at ~/.local/bin/qdbus is missing or not executable"
+fi
+if grep -q '^exec /usr/bin/qdbus6 ' "$HOME/.local/bin/qdbus" 2>/dev/null; then
+  ok "the qdbus wrapper targets the distro Qt6 tool"
+else
+  fail "the qdbus wrapper does not exec /usr/bin/qdbus6"
+fi
+ok "managed user data assets are linked"
+
+# Extension discovery through the packaged KPackage tool, when available.
+# The Nix-managed natives are discovered through the profile's share
+# directory, so this requires the graphical session's XDG_DATA_DIRS; run
+# the full checker from inside a Plasma Wayland login.
+if command -v kpackagetool6 >/dev/null 2>&1; then
+  applets=$(kpackagetool6 --type=Plasma/Applet --list 2>/dev/null || true)
+  for applet in plasmusic-toolbar org.kde.windowtitle; do
+    if grep -q "$applet" <<<"$applets"; then
+      ok "the $applet applet is discoverable by kpackagetool6"
+    else
+      fail "the $applet applet is not discoverable by kpackagetool6"
+    fi
+  done
+  for managed in org.dhruv8sh.kara luisbocanegra.panel.colorizer; do
+    if grep -q "$managed" <<<"$applets"; then
+      ok "the Nix-managed extension $managed is discoverable by kpackagetool6"
+    else
+      warn "the Nix-managed extension $managed is not listed by kpackagetool6; verify XDG_DATA_DIRS includes the Nix profile inside the graphical session"
+    fi
+  done
+  scripts=$(kpackagetool6 --type=KWin/Script --list 2>/dev/null || true)
+  if grep -q krohnkite <<<"$scripts"; then
+    ok "the krohnkite KWin script is discoverable by kpackagetool6"
+  else
+    fail "the krohnkite KWin script is not discoverable by kpackagetool6"
+  fi
+else
+  warn "kpackagetool6 is not available; extension discovery was not verified"
+fi
+
+if ((failures)); then
+  printf 'check-kubuntu: failed with %d failure(s).\n' "$failures" >&2
+  exit 1
+fi
+printf 'check-kubuntu: passed (run inside a Plasma Wayland session for the session-only warnings).\n'

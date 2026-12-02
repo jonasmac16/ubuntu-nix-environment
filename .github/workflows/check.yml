@@ -12,4 +12,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31.11.2
       - name: Lint and build every host
+        # Static, lint and flake checks only: the target runtime is Kubuntu's
+        # distro Plasma, which no generic GitHub runner provides. Live KDE
+        # session, extension and hardware verification runs on the real
+        # machines and VMs per docs/kubuntu-migration.md; no live-desktop
+        # integration job is claimed here.
         run: bash scripts/check

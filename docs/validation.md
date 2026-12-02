@@ -1,135 +1,192 @@
 # Validation and compatibility record
 
-Reviewed 2026-12-01. Exact source revisions and hashes live in `flake.lock`.
-The target remains Ubuntu 26.04 LTS (current installer: 26.04.1), with latest
-compatible packages from the refreshed `nixpkgs-unstable` branch.
+Reviewed 2026-12-02 after the Kubuntu rebase. Exact source revisions and
+hashes live in `flake.lock`. The target is **Kubuntu 26.04 LTS**
+(Resolute), with latest compatible packages from the pinned
+`nixpkgs-unstable` branch for user-space applications only.
 
-## Resolved versions
+## Kubuntu rebase record (current architecture)
+
+The desktop runtime is Kubuntu-owned Plasma 6.6; the Nix profile contains
+user applications and configuration only. Verified facts behind the rebase:
+
+- Kubuntu's `sddm` package ships `/etc/sddm/wayland-session`; the script
+  (read from the Resolute `sddm 0.21.0+git20250502.4fe234b-2` packaging)
+  sources `/etc/profile` and the user's `~/.bash_profile` (bash precedence
+  chain), so Home Manager's generated `~/.bash_profile` → `~/.profile` →
+  `hm-session-vars.sh` chain carries the Nix profile data directories into
+  the distro Plasma session. `home-config` asserts the session-variable
+  script exports no Qt/QML/KDE/portal paths.
+- The Resolute archive publishes `plasma-workspace 4:6.6.4-0ubuntu2` (Plasma
+  **6.6** line, Qt 6.10.2, KF6 6.24-generation) and `sddm` 0.21.x;
+  `kubuntu-desktop` (1.496) depends on `plasma-workspace`,
+  `plasma-session-wayland`, `kwin-wayland`, `sddm`, `plasma-integration`,
+  `polkit-kde-agent-1`, `xdg-desktop-portal-kde`, and recommends `konsole`,
+  `kate`, `dolphin`, `kde-spectacle`, `systemsettings`.
+- `plasma-session-wayland` installs `/usr/share/wayland-sessions/plasma.desktop`
+  — the distro session entry; no custom entry is published. `qdbus-qt6`
+  (6.10.2-1, universe; a hard dependency of `plasma-workspace`) ships
+  `/usr/bin/qdbus6` and `/usr/lib/qt6/bin/qdbus` — **not** `qdbus` on PATH
+  (`/usr/bin/qdbus` exists only via the deprecated Qt5-era `qtchooser`),
+  which is why the repository ships a user-local `qdbus` → `qdbus6` wrapper
+  for plasma-manager's generated scripts.
+- `plasma-workspace` ships `/usr/bin/plasma-apply-{colorscheme,cursortheme,desktoptheme,lookandfeel}`
+  and `/usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons` — the exact
+  distro commands the generated startup scripts and the declarative icon
+  theme use. `libkscreenlocker6` owns `/usr/lib/pam.d/kde`; **no Resolute
+  package ships `/etc/pam.d/kde`**, so the retired repository file shadows
+  the distro lock-screen PAM service and the migration removes it.
+- Pinned plasma-manager (`a19a2a02`) semantics were verified from its
+  source, not assumed: `programs.konsole.enable` writes only `konsolerc`,
+  profiles and color schemes (no package); `programs.kate.enable` installs
+  `cfg.package` (default `pkgs.kdePackages.kate`) unless
+  `programs.kate.package = null`; the `panels` module automatically adds
+  Nix widget packages (`kara`, `plasma-panel-colorizer`, `plasmusic-toolbar`)
+  to `home.packages` for known applet IDs, which the flake overlay
+  neutralizes; `workspace.iconTheme` generates a startup script calling the
+  **Nix** `plasma-workspace`'s `plasma-changeicons` by store path, replaced
+  by the declarative `kdeglobals` key plus the distro helper; and the
+  generated startup children are `#!/bin/sh` scripts using the Bash-only
+  `trap … ERR`, so the pinned-Bash autostart runner remains required and is
+  covered by the regression test.
+- KWin **6.6** window-rule semantics were verified from the `v6.6.0` tag:
+  `PlacementPolicy` in `src/options.h` orders `PlacementCentered` = **5**
+  (identical to 6.8), `rulesettings.kcfg` stores it numerically with
+  `placementrule` force = 2, substring match = 2. The Wofi rule value is
+  unchanged; the comment now cites the 6.6 enum.
+- Extension composition was verified by inspecting the pinned sources:
+  Kröhnkite 0.9.9.2 is a `declarativescript` KWin package (pure QML/JS, no
+  native library); Window Title Fork (`bd470d2f`) is pure QML; PlasMusic
+  Toolbar 4.3.1 is a `stdenvNoCC` data copy; **Kara (`64a843c8`) contains a
+  native C++ QML plugin linked to `KWin::kwin`/`LibTaskManager`, and Panel
+  Colorizer 8.0.0 is a CMake build against `plasma-desktop` plus a
+  self-contained Nix-wrapped Python helper.** No Kubuntu package exists for
+  either, so the repository owner decided to install and manage them from
+  Nix: plasma-manager's panel module installs both widget packages into the
+  profile, distro plasmashell discovers the applets through the
+  generic-Linux `XDG_DATA_DIRS` (profile share), and the compiled QML
+  modules resolve through a Home Manager-managed
+  `~/.config/plasma-workspace/env/nix-native-extensions.sh` script. That
+  mechanism is verified from source on both sides: Plasma 6.6's
+  `startplasma.cpp` `runEnvironmentScripts()` sources
+  `plasma-workspace/env/*.sh`, and Kara's own upstream `install.sh` uses
+  exactly this route for a user-managed distro install. The script only
+  **appends** the profile's `lib/qt-6/qml` (containing only
+  `org/dhruv8sh/kara` and `org/kde/plasma/panelcolorizer` — unique import
+  names that cannot shadow distro modules) to `QML_IMPORT_PATH`/
+  `QML2_IMPORT_PATH`. The trade-off is explicit and live-gated: the plugins
+  are compiled against the Nix Plasma 6.8/Qt 6.12 stack while the distro
+  shell runs Plasma 6.6/Qt 6.10, so loading them on the real host is a
+  mandatory verification step (missing-symbol failures are possible and
+  documented as such). Every other native extension must still follow the
+  distro-native `.deb` route in the runbook.
+- `home.stateVersion` is `"26.11"` (in the pinned Home Manager's enum) — an
+  explicit, user-directed migration from `25.11`, checked against the
+  pinned Home Manager's own `rl-2611.md` state-version delta (Darwin
+  Firefox `configPath`, notmuch defaults, zellij KDL escaping,
+  `programs.claude-code.configDir`): none of those options is used by this
+  configuration, and the Linux Firefox `configPath` is pinned explicitly in
+  `home/research.nix`.
+- `flake.lock` changed exactly once in the rebase plus one owner-directed
+  restoration: the `kara-source` input was removed with the first
+  Nix-no-build decision, then re-added — now **pinned by revision**
+  (`github:dhruv8sh/kara/64a843c…`) — when the owner chose to manage Kara
+  and Panel Colorizer from Nix; the locked narHash
+  (`sha256-UZ3D4FtDuF4wT2EmnbioyHu19wVNYl0mQNZly5b4Mik=`) is identical to
+  the pre-rebase pin, and every other pin is byte-identical throughout.
+- `targets.genericLinux.gpu` is disabled: the distro owns Mesa/GL, and the
+  module's activation would otherwise advertise a `/run/opengl-driver`
+  setup built from Nix. Consequence to verify live: Nix applications that
+  require direct GL (Firefox WebGL) must be exercised on Kubuntu; if broken,
+  the options are the distro Firefox or a separately reviewed nixGL decision.
+
+### Current native test boundary
+
+`scripts/check` runs the full static suite plus `nix flake check`, which
+builds all three Home Manager activation packages and the two sandboxed
+generation checks (`home-config`, `desktop-assets`). They verify the built
+outputs, not a live desktop: no Nix KDE application, session or portal
+runtime in the profile beyond the two sanctioned Nix-managed extensions,
+distro-only commands in the generated startup scripts, extension metadata
+and applet IDs, native-plugin exclusion from the data-only extensions plus
+linkage resolution of the two sanctioned natives, the wallpaper decode, the
+hotkey desktop entry, KConfig writer idempotence with exact
+`kwinrc`/`kwinrulesrc`/`kglobalshortcutsrc`/`kdeglobals`/`konsolerc`/`katerc`
+content, and the Bash autostart retry semantics. `scripts/test-deployment.py`
+stub-verifies the apply order (preflight → Ansible → build → activate →
+postflight), every fail-fast path, `--check` isolation and the lock pins.
+`scripts/check-kubuntu` is the read-only on-host runtime checker.
+
+Not verified here and never claimed: the real Kubuntu installer, a live
+SDDM→Plasma login, portals/file dialogs, session environment propagation
+through SDDM's `wayland-session` profile sourcing, extension loading in a
+6.6 session (including Kröhnkite tiling), the camera transaction and OEM
+boot on `laptop-xps`, `iio-sensor-proxy` behavior on the 2-in-1, and NVIDIA
+compute on the workstation. These run on the target hosts/VMs following
+`docs/kubuntu-migration.md`; `docs/validation.md` records their outcomes
+only after they are actually executed.
+
+## Historical record: the retired Ubuntu-Server/Nix-Plasma architecture
+
+The sections below document the retired architecture and remain as evidence
+for the migration runbook's legacy-artifact inventory. They are **not** the
+current configuration: `/etc/pam.d/kde`, the SDDM session publication, the
+`/run/wrappers/bin/unix_chkpwd` link, `/run/opengl-driver`,
+`/etc/netplan/50-network-manager.yaml` and the Nix-built Plasma runtime no
+longer exist in the repository, and their leftovers are removed by the
+documented migration only.
 
 | Component | Version / revision |
 | --- | --- |
 | Nixpkgs | `5adc50831c259f87faeb09ddf930d43597197473` |
 | Home Manager | `ab97a5d09e0f2aa7339cfd35ec5824fd6653e27c` |
 | plasma-manager | `a19a2a029fa180911bd89c554dca1616e10f4c1d` |
-| Plasma / KWin | 6.8.0 |
-| Qt | 6.12.0 |
+| Nix Plasma / KWin (retired) | 6.8.0 |
 | Kröhnkite | 0.9.9.2, maintained Codeberg source |
-| Kara | upstream `64a843c82cfca7e278727aede3801a04dd95556c` |
+| Kara source (Nix-managed) | upstream `64a843c82cfca7e278727aede3801a04dd95556c` (rev-pinned input) |
 | Window Title Fork | harunkrl fork, `bd470d2f8b860b28795f9c8a73aec1b98924c5d0` |
-| Panel Colorizer | 8.0.0 |
+| Panel Colorizer (Nix-managed) | 8.0.0 |
 | PlasMusic Toolbar | 4.3.1 |
 | Wofi | 1.5.3 |
-| Nix linux-pam | 1.7.2 |
 | Validation Ansible core | 2.21.4 |
 | Validation Nix executable | 2.34.8 (stable documentation: 2.34.9) |
 
-The Ubuntu Resolute amd64 main/universe package indexes were checked directly:
-all packages named by the playbook exist. The base SDDM package is
-`0.21.0+git20250502.4fe234b-2ubuntu3`; updates/security pockets can supply newer
-revisions on the target. Apt package resolution/installation has not been run
-in an Ubuntu environment during development.
+Retired-architecture findings that informed the rebase and the migration
+procedures:
 
-## Compatibility corrections discovered during implementation
-
-- Nixpkgs' Kara 1.0.0 fails to compile against Plasma 6.8 because it includes the
-  removed `taskmanager/xwindowtasksmodel.h`. The pinned upstream revision removes
-  that API and includes current virtual-desktop support. The override applies to
-  both the assembled desktop and plasma-manager's automatic widget dependency.
+- Nixpkgs' Kara 1.0.0 failed to compile against Plasma 6.8 because it
+  included the removed `taskmanager/xwindowtasksmodel.h`; the pinned
+  upstream revision fixed that but targets Plasma 6.8-era APIs. Kara was
+  never usable as data: its `plugin/` directory builds a native QML module.
 - The original Window Title Plasma 6 port imports a private appmenu module
-  removed in Plasma 6.6. The selected fork contains explicit compatibility fixes.
+  removed in Plasma 6.6; the selected fork carries the compatibility fixes,
+  which is why it stays pinned for the Kubuntu target.
 - Panel Colorizer 8 uses JSON `globalSettings` with `panel.normal` and
-  `widgets.normal`. Its installed XML, defaults and UI code were inspected;
-  plasma-manager's older high-level colorizer settings are not used.
-- Runtime widget testing found a missing `org.kde.draganddrop` QML import.
-  Including KDE's declarative/framework integration in the desktop closure fixes it.
-- User systemd units and D-Bus activation files are installed through standard
-  Home Manager paths, rather than depending solely on late session environment changes.
-- Ubuntu 26.04 selects `sudo` through `update-alternatives`: the higher-priority
-  `sudo-rs` alternative (`/usr/lib/cargo/bin/sudo`) wins over classic sudo
-  (`/usr/bin/sudo.ws`). The pinned validation Ansible core 2.21.4 does not
-  reliably recognize `sudo-rs`'s password prompt, because `sudo-rs` nests the
-  `-p` text and lets PAM print its own `Password:`, so password-based become
-  fails with `Timed out waiting for become success or become password prompt`
-  instead of an authentication error. The inventory now sets
-  `ansible_become_exe: /usr/bin/sudo.ws` so Ansible alone uses classic sudo;
-  the system-wide alternative, interactive prompting and the lockfile stay
-  unchanged, without `NOPASSWD` or raised timeouts. Static and inventory
-  checks (`ansible-playbook --syntax-check`, `ansible-lint`, `--list-hosts`,
-  `ansible-inventory`) never authenticate with sudo, so the become path must
-  be verified on the target host with the README's `--ask-become-pass` command
-  and apply runs; that runtime verification has not been executed during
-  development.
-- Host-observed failure, manually confirmed on an actual Ubuntu 26.04 boot
-  rather than CI/sandbox-reproduced: Ubuntu's SDDM greeter uses the
-  distro-default X11 backend with `X11.ServerPath=/usr/bin/X`, but the
-  playbook installed only `xwayland`, which serves the separate purpose of
-  running X clients inside the Nix Wayland session and does not satisfy
-  SDDM's display-server requirement, so the greeter could not start its
-  display server process. The package list now also installs the
-  `xserver-xorg` metapackage, which brings in `xserver-xorg-core` providing
-  `/usr/bin/X` and `/usr/bin/Xorg` along with the standard input/video driver
-  stack.
-- Second host-observed failure, likewise manually confirmed: the published
-  session entry carried a `TryExec` key pointing at
-  `/home/jonas/.nix-profile/bin/start-plasma-workstation`, and SDDM's session
-  model evaluates `TryExec` in the pre-login greeter as the unprivileged
-  `sddm` user. That user cannot access a path beneath `jonas`'s private home,
-  so SDDM filtered out **Plasma (Nix Wayland)** before authentication even
-  though the launcher exists. `TryExec` is optional in the freedesktop
-  Desktop Entry specification, so the deployed entry now omits it and keeps
-  `Exec`; the strengthened pre-task assertion instead requires an existing,
-  executable launcher at apply time, and the authenticated `jonas` executes
-  it after login. Home-directory permissions were not loosened. Both fixes
-  were observed on the affected host only; `scripts/check` and CI never
-  start a display manager or probe private-home permissions, so the
-  authoritative coverage for both remains the actual SDDM login steps in the
-  README, and no additional hosts or full-login coverage are claimed.
-- Third host-observed failure, manually confirmed on an actual Ubuntu 26.04
-  boot: `/etc/pam.d/kde` pointed Nix libpam at Ubuntu's
-  `/usr/lib/x86_64-linux-gnu/security/pam_unix.so` by absolute path, and
-  lock-screen authentication failed with a `dlopen` error reporting that the
-  module's `libcrypt.so.1` dependency was unavailable inside the Nix Plasma
-  process. The short-name/helper fix was confirmed manually on the affected
-  host before being made permanent: the pinned nixpkgs supplies linux-pam
-  **1.7.2**, whose `pam_unix.so` resolves from
-  `/nix/store/<hash>-linux-pam-1.7.2/lib/security/`, links `libcrypt.so.2`, and
-  performs the privileged shadow check by executing
-  `/run/wrappers/bin/unix_chkpwd` (verified against the built module's
-  `NEEDED` entries and strings). `/etc/pam.d/kde` is therefore exactly
-  `auth required pam_unix.so` and `account required pam_unix.so`: Nix libpam
-  resolves the short module name in its own module directory, and the
-  separate Ubuntu helper process — already present as `/usr/sbin/unix_chkpwd`
-  (`root:shadow`, mode `2755`, from the `libpam-modules-bin` dependency of the
-  installed `libpam-modules`) — performs the shadow check without
-  cross-loading Ubuntu's `pam_unix.so` or its `libcrypt.so.1` dependency. This
-  is deliberately not a blanket claim that Linux-PAM cannot parse `@include`;
-  the flat two-line service simply sidesteps the problematic Ubuntu/Nix
-  include chains and unavailable module dependencies that the fuller services
-  would pull in. The playbook now validates the helper's ownership and exact
-  mode, links `/run/wrappers/bin/unix_chkpwd` to it for the running system, and
-  recreates that link through `/etc/tmpfiles.d/nix-pam.conf` after reboots; no
-  global PAM service, `/etc/shadow`, or home permissions are changed. Reboot,
-  suspend/resume and other hosts were not exercised for this fix: only the
-  immediate lock-screen authentication on the affected host was confirmed,
-  and the README's apply, idempotence and post-reboot verification steps
-  remain the authoritative coverage for the automated tasks.
-- Separate from PAM, Plasma 6.8.0 has a prompt-timing UI race: submitting a
-  password before the greeter's PAM worker is ready, or during the failure
-  delay after a rejected attempt, can drop the response so Enter and the
-  unlock button appear to do nothing. Upstream tracks this "authentication
-  attempt too soon" class as
-  [KDE bug 515299](https://bugs.kde.org/show_bug.cgi?id=515299), whose fix
-  series continued into the Plasma 6.8.4 kscreenlocker greeter changes. Wait
-  for a fresh prompt and submit the password once; this UI race is
-  independent of the helper fix and must not be read as the PAM
-  configuration failing again.
+  `widgets.normal`; the declared v8 schema is kept in the panel
+  configuration for the future Kubuntu-native build.
+- Ubuntu 26.04 selects `sudo` through `update-alternatives`: the
+  higher-priority `sudo-rs` alternative wins over classic sudo
+  (`/usr/bin/sudo.ws`). The pinned Ansible Core 2.21.4 does not reliably
+  recognize `sudo-rs`'s password prompt, so the inventory sets
+  `ansible_become_exe: /usr/bin/sudo.ws` (unchanged in the rebase; verified
+  reasoning, runtime prompting still requires the on-host apply).
+- Host-observed SDDM facts from the retired setup that remain relevant:
+  Ubuntu's SDDM greeter requires a display server (`/usr/bin/X` from
+  `xserver-xorg`) when running its X11 backend; SDDM evaluates `TryExec` as
+  the unprivileged `sddm` user, so session entries under private home
+  directories must not rely on it. Neither matters for the distro
+  `plasma.desktop` entry, which `TryExec`es `/usr/bin/startplasma-wayland`.
+- Plasma 6.8's lock-screen prompt-timing race
+  ([KDE bug 515299](https://bugs.kde.org/show_bug.cgi?id=515299)) is a
+  separate UI issue from PAM configuration; the failure class was observed
+  under the Nix session and may reappear independently of the rebase.
 
-## laptop-xps camera and OEM kernel evidence
+## laptop-xps camera and OEM kernel evidence (unchanged by the rebase)
 
 The `laptop-xps` (2024 Dell XPS 13 9350, Core Ultra 200V) Intel IPU7 camera
-migration is implemented in a second, host-scoped playbook play. The
-following upstream facts were verified directly against the archives and
-released sources rather than assumed:
+migration is implemented in the second, host-scoped playbook play, preserved
+byte-identically by the rebase. The following upstream facts were verified
+directly against the archives and released sources rather than assumed:
 
 - Ubuntu Resolute `main`/`resolute-updates` publishes the OEM kernel series
   the plan names: `linux-oem-26.04` (currently `7.0.0-1019.19`, depending on
@@ -209,131 +266,93 @@ Design notes grounded in those facts:
 
 ### Camera static coverage and its boundary
 
-`scripts/check-static` now parses `ansible-playbook --list-tasks --limit
+`scripts/check-static` parses `ansible-playbook --list-tasks --limit
 <host>` per play section: each named camera task must be listed exactly once
 and only inside the play whose pattern is `laptop-xps`, and the limit-aware
 `--list-hosts` output must show that play matching exactly one host for
-`--limit laptop-xps` and zero hosts for the other two hosts. Plain
-`--list-tasks` alone cannot provide the reject direction — it lists every
-play regardless of `--limit` — which is why the camera tasks live in their
-own host-scoped play in the first place.
+`--limit laptop-xps` and zero hosts for the other two hosts. It also asserts
+that none of the retired Nix-Plasma task names reappears in the playbook.
+Plain `--list-tasks` alone cannot provide the reject direction — it lists
+every play regardless of `--limit` — which is why the camera tasks live in
+their own host-scoped play in the first place.
 
 CI and the development host can validate none of the following, and no such
 claim is made: the real `8086:645d` hardware and its sensor/media graph, the
 target machine's actual TPM/LUKS state, the real apt transaction against
 Canonical's servers, the OEM boot, suspend/resume, or a single frame of
-video capture. These must be exercised on `laptop-xps` following the README's
-apply, reboot and camera verification steps. The pre-flight guards are
-fail-closed by construction, but passing guards are not camera certification.
+video capture. These must be exercised on `laptop-xps` following the
+runbook's apply, reboot and camera verification steps. The pre-flight
+guards are fail-closed by construction, but passing guards are not camera
+certification.
 
-## Native test boundary
+## Home Manager correctness audit (rebase)
 
-### Home Manager correctness audit
+All modules under `home/`, the flake composition, the generated activation
+code, KConfig output and the autostart scripts were reviewed against the
+pinned Home Manager/plasma-manager sources, and the pinned modules' actual
+behavior (packages added, commands generated) was inspected in the store
+rather than assumed. Evaluation reports no Home Manager warnings. The host
+modules intentionally contain only verified hardware comments; all three
+currently share the same user configuration.
 
-All modules under `home/`, the flake composition, generated activation code,
-KConfig output and desktop startup files were reviewed against the pinned
-Home Manager/plasma-manager definitions and KDE 6.8 sources. Evaluation reports
-no Home Manager warnings. The host modules intentionally contain only verified
-hardware comments; all three currently share the same user configuration.
+Audit outcomes specific to the rebase:
 
-The audit corrected additional defects that successful package builds did not catch:
+- The generated startup scripts contain no `/nix/store` executable
+  references; the only Nix interpreter is the pinned Bash inside the
+  autostart runner, which is required because the pinned plasma-manager
+  still generates `/bin/sh` children with `trap … ERR` (regression-tested).
+- The `qdbus` wrapper exists because plasma-manager's generated scripts
+  call the historical command name while Kubuntu ships `qdbus6`; the
+  wrapper is confined to the autostart context by the runner's `PATH`
+  prepend and does not alter the global session environment.
+- The Bash startup policy (`home.file.<path>.force` replacing
+  `~/.bashrc`, `~/.profile`, `~/.bash_profile` without backups) is
+  unchanged; the previously documented upstream edge cases still apply.
 
-- Added `qdbus` to the desktop profile: generated panel/wallpaper scripts call it,
-  but the original assembled profile only had it as a transitive dependency.
-- Replaced plasma-manager's top-level runner with a pinned Bash runner that also
-  invokes child scripts using Bash. The pinned upstream scripts declare `/bin/sh`
-  but use `trap ERR`, which Ubuntu's Dash does not support. The regression test
-  checks failure tracking, successful retry and avoiding a second application.
-- The SDDM session now loads Home Manager's session-variable script and preserves
-  its Ubuntu/Snap/default-profile search paths, locale and portal environment.
-  Those values are published to D-Bus as well as systemd. Sourcing is tested with
-  `TERM` unset, as in a graphical login, without executing a real session.
-- Kate now explicitly uses the installed Noto Sans Mono font instead of the
-  plasma-manager default, Hack, which was not installed.
-- D-Bus activation files are linked individually so unrelated applications can
-  retain their files in the same user directory.
+System-level integrations are outside Home Manager's scope and are now
+Kubuntu's territory; the repository only verifies them. No native KDE
+privileged helper from Nix is installed or certified.
 
-The new generated-configuration test invokes the actual pinned KConfig writer in
-a temporary home twice, verifies byte-for-byte idempotence, preserves an unrelated
-user setting and checks the resulting Kröhnkite, Wofi, shortcut and Kate settings.
-It also verifies installed theme names and startup commands. KWin 6.8's
-`PlacementCentered` is **5** (`src/options.h`); the existing rule value was correct.
-
-The shared Bash startup policy was verified against the pinned Home Manager
-`ab97a5d` file and activation code, not against a live activation: with no backup
-option configured (`home.backupFileExtension`, `home.backupCommand` and
-`home.overwriteBackup` are all unset), `home.file.<path>.force` makes the
-collision check skip `.bashrc`, `.profile` and `.bash_profile`, and the linking
-step directly replaces a differing regular file or a foreign symlink at those
-paths instead of moving it to a backup name. Two upstream edge cases remain: an
-existing regular file that is byte-identical to the generated source is skipped
-and left as a regular file rather than converted to a symlink, and forced paths
-are prefix-matched, so later managed paths beginning with `.bashrc`, `.profile`
-or `.bash_profile` also skip collision checks and need review for the same
-policy. A real directory at one of these paths still fails linking and aborts
-activation; forced replacement never recursively removes directories. These are
-generated-configuration conclusions: destructive collision handling has not been
-exercised on a live system here, so the on-host apply steps in the README remain
-the actual coverage for it.
-
-System-level integrations are outside Home Manager's scope. In particular, native
-KDE privileged helpers (for example PowerDevil backlight controls) need their
-system D-Bus/Polkit integration reviewed on Ubuntu; installing a user package alone
-does not register root services. The current playbook does not install Nix KDE
-privileged helper services. These controls are not certified by the user-package
-build or widget tests.
-
-`scripts/check` is the repeatable validation entry point. The graphical smoke
-check uses Xvfb, private D-Bus, temporary HOME/XDG paths and a software Qt Quick
-renderer in the Nix build sandbox. It loads the requested widgets in a panel
-containment using `plasmoidviewer`, checks for QML/import/runtime errors, and
-confirms Wofi stays running. Native plugin shared-library dependencies and the
-wallpaper's complete JPEG decoding are checked separately.
-
-A complete nested Plasma Wayland session was attempted, but could not be
-validated in this hardware-free sandbox:
-
-- KWin 6.8's `--virtual` backend segfaulted in
-  `KWin::RenderDevice::eglShareContext()` without a render device (confirmed by GDB).
-- The nested X11 backend rejects Xvfb because it requires DRI3 1.2+.
-- Running plasmashell alone on Xvfb also failed because current shell screen
-  management depends on KWin. Standalone widget loading is the supported test used here.
-
-The passing widget smoke test does **not** certify Wayland startup, actual
-panel geometry, tiling, rendering on Intel hardware, PAM, SDDM, PipeWire portals,
-NVIDIA compute, or Ansible runtime idempotence. Those checks must run on the
-actual Ubuntu machines, using the steps in the README. No VM, container,
-production vault, system apply or real Home Manager activation was used.
-
-Ansible lint passes its production profile; its pinned dependencies emit Python
-and Ansible API deprecation notices. These are tool dependency notices, not
-playbook lint failures.
+Ansible lint passes its production profile; its pinned dependencies emit
+Python and Ansible API deprecation notices. These are tool dependency
+notices, not playbook lint failures.
 
 ## Sources checked
 
+- [Kubuntu 26.04](https://kubuntu.org/) and the Resolute archive:
+  [plasma-workspace](https://packages.ubuntu.com/resolute/plasma-workspace),
+  [plasma-session-wayland](https://packages.ubuntu.com/resolute/plasma-session-wayland),
+  [sddm](https://packages.ubuntu.com/resolute/sddm),
+  [qdbus-qt6](https://packages.ubuntu.com/resolute/qdbus-qt6),
+  [kubuntu-desktop](https://packages.ubuntu.com/resolute/kubuntu-desktop),
+  [libkscreenlocker6](https://packages.ubuntu.com/resolute/libkscreenlocker6)
+- [KWin v6.6.0 `src/options.h` and `src/rulesettings.kcfg`](https://invent.kde.org/plasma/kwin/-/blob/v6.6.0/src/options.h)
+  (PlacementPolicy order, placement/placementrule storage)
+- [plasma-manager](https://github.com/nix-community/plasma-manager), plus
+  the pinned module implementations (`konsole.nix`, `kate/default.nix`,
+  `panels.nix`, `workspace.nix`, `startup.nix`, `hotkeys.nix`,
+  `write_config.py`)
+- [Kröhnkite](https://codeberg.org/anametologin/Krohnkite) and its pinned
+  0.9.9.2 package output (declarativescript, no native code)
+- [Kara](https://github.com/dhruv8sh/kara) (native plugin inspection at
+  `64a843c8`) and [Panel Colorizer](https://github.com/luisbocanegra/plasma-panel-colorizer)
+  (CMake build inspection) — the two Nix-managed native extensions
+- [PlasMusic Toolbar](https://github.com/ccatterina/plasmusic-toolbar) and
+  its stdenvNoCC nixpkgs packaging
+- [Window Title Plasma 6.6+ fork](https://github.com/harunkrl/plasma6-window-title-applet)
+- [Home Manager non-NixOS integration](https://nix-community.github.io/home-manager/)
+  and the pinned `targets/generic-linux` implementation
+- Official [Dracula GTK/KDE](https://github.com/dracula/gtk) and
+  [Konsole](https://github.com/dracula/konsole) sources
 - [Ubuntu 26.04 releases](https://releases.ubuntu.com/26.04/)
 - [Ubuntu Resolute archive](https://archive.ubuntu.com/ubuntu/dists/resolute/)
 - [Ubuntu system utility replacements: sudo-rs](https://ubuntu.com/server/docs/reference/other-tools/sudo-rs)
 - [Nix flake update](https://nix.dev/manual/nix/stable/command-ref/new-cli/nix3-flake-update.html)
-- [Home Manager non-NixOS graphics integration](https://nix-community.github.io/home-manager/usage/gpu-non-nixos.html)
-- [plasma-manager](https://github.com/nix-community/plasma-manager), plus the pinned module implementations
-- [Nixpkgs Plasma integration reference](https://github.com/NixOS/nixpkgs/blob/5adc50831c259f87faeb09ddf930d43597197473/nixos/modules/services/desktop-managers/plasma6.nix)
-- [Kröhnkite](https://codeberg.org/anametologin/Krohnkite), plus packaged XML and shortcut definitions
-- [Kara](https://github.com/dhruv8sh/kara)
-- [Window Title Plasma 6.6+ fork](https://github.com/harunkrl/plasma6-window-title-applet)
-- [Panel Colorizer](https://github.com/luisbocanegra/plasma-panel-colorizer)
-- [PlasMusic Toolbar](https://github.com/ccatterina/plasmusic-toolbar)
-- [Wofi manual](https://man.archlinux.org/man/wofi.1.en)
 - [SDDM configuration reference](https://github.com/sddm/sddm/blob/develop/data/man/sddm.conf.rst.in)
-- [SDDM session model filtering](https://github.com/sddm/sddm/blob/develop/src/greeter/SessionModel.cpp)
-- [KDE bug 515299: prompt submissions dropped when authentication starts too soon](https://bugs.kde.org/show_bug.cgi?id=515299)
+  and [session model filtering](https://github.com/sddm/sddm/blob/develop/src/greeter/SessionModel.cpp)
 - [freedesktop Desktop Entry specification: recognized keys](https://specifications.freedesktop.org/desktop-entry-spec/latest/recognized-keys.html)
-- [Ubuntu `xserver-xorg` package](https://packages.ubuntu.com/resolute/xserver-xorg)
-- [Ansible release/support matrix](https://docs.ansible.com/projects/ansible/latest/reference_appendices/release_and_maintenance.html)
-- [Ansible issue #85837: validate sudo become plugin against sudo-rs](https://github.com/ansible/ansible/issues/85837)
-- [Ansible issue #87423: become fails for Ubuntu 26.04 hosts](https://github.com/ansible/ansible/issues/87423)
-- Official [Dracula GTK/KDE](https://github.com/dracula/gtk) and [Konsole](https://github.com/dracula/konsole) sources
 - [Dell OEM vendor archive](http://dell.archive.canonical.com/) (`resolute/somerville`)
 - [v4l2-relayd upstream and 0.2.0 packaging](https://launchpad.net/v4l2-relayd)
 - [LP #2175824: TPM FDE missing components for Intel MIPI camera](https://bugs.launchpad.net/canonical-kernel-snaps/+bug/2175824)
 - [systemd-cryptenroll](https://www.freedesktop.org/software/systemd/man/latest/systemd-cryptenroll.html)
+- [KDE bug 515299: prompt submissions dropped when authentication starts too soon](https://bugs.kde.org/show_bug.cgi?id=515299)

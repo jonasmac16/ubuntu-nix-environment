@@ -6,11 +6,39 @@
   ...
 }:
 let
-  kde = pkgs.kdePackages;
   wallpaper = pkgs.fetchurl {
     url = "https://getwallpapers.com/wallpaper/full/4/3/9/347106.jpg";
     hash = "sha256-WBckmZfFnLGWpKTk3ln9NDVWEB+EQ6/ufWtCS7RU21M=";
   };
+  # Data-only extension assets. The Kubuntu-owned Plasma, KWin, Qt and KDE
+  # frameworks applications are never installed from Nix; each data-only
+  # extension below ships portable user data into XDG directories, where
+  # the distro shell discovers it:
+  #
+  #  - Window Title (harunkrl fork, pinned flake input) is pure QML and is
+  #    copied without any build step.
+  #  - PlasMusic Toolbar's nixpkgs package is a stdenvNoCC data copy of the
+  #    pinned upstream v4.3.1 source; only its plasmoid files are linked
+  #    here. plasma-manager's automatic home.packages install of the package
+  #    is neutralized in the flake overlay.
+  #  - Kröhnkite's nixpkgs package builds the pinned Codeberg 0.9.9.2 source
+  #    with tsc/kpackagetool6 at build time only; the installed script below
+  #    is declarative QML/JavaScript with no native library.
+  #  - The Dracula KDE color scheme comes from the pinned dracula/gtk source
+  #    data in nixpkgs (pure theme files, no binaries).
+  #
+  # Kara and Panel Colorizer are the two deliberate Nix-managed exceptions
+  # (no Kubuntu package exists upstream, and the repository owner chose the
+  # Nix route over dropping the widgets): plasma-manager's panel module
+  # installs their packages into home.packages automatically, so their
+  # applets land in the profile's share directory and distro plasmashell
+  # discovers them through the generic Linux XDG_DATA_DIRS integration. The
+  # plasma-workspace/env script below adds the profile's QML import path so
+  # the compiled modules resolve — the same mechanism as Kara's own
+  # upstream install script. The trade-off is documented in
+  # docs/kubuntu-migration.md: these plugins are compiled against the
+  # pinned Nix Qt/KF6/Plasma and must be live-verified on the distro
+  # Plasma 6.6 host.
   windowTitle = pkgs.stdenvNoCC.mkDerivation {
     pname = "plasma-window-title";
     version = "0.9.0-unstable-${windowTitleSource.shortRev}";
@@ -21,130 +49,88 @@ let
       cp -r metadata.json contents $out/share/plasma/plasmoids/org.kde.windowtitle/
     '';
   };
-  # One Qt/KDE dependency set, including native widget plugins. Never load
-  # these plugins into an apt-installed plasmashell.
-  desktop = pkgs.buildEnv {
-    name = "plasma-desktop-environment";
-    paths =
-      (with kde; [
-        plasma-workspace
-        plasma-desktop
-        kwin
-        kscreen
-        kscreenlocker
-        kactivitymanagerd
-        kglobalacceld
-        kded
-        kde-cli-tools
-        systemsettings
-        polkit-kde-agent-1
-        powerdevil
-        plasma-nm
-        plasma-pa
-        breeze
-        breeze-icons
-        qqc2-desktop-style
-        qqc2-breeze-style
-        plasma-integration
-        kde-gtk-config
-        qtwayland
-        (lib.getBin qttools) # plasma-manager's startup scripts invoke qdbus.
-        qtsvg
-        kio
-        kio-extras
-        kio-fuse
-        kservice
-        kimageformats
-        kdeclarative
-        kirigami
-        kirigami-addons
-        kitemmodels
-        plasma-activities
-        libplasma
-        plasma5support
-        frameworkintegration
-        kiconthemes
-        kpackage
-        kwallet
-        kwalletmanager
-        baloo
-        milou
-        ksystemstats
-        konsole
-        dolphin
-        kate
-        spectacle
-        plasma-systemmonitor
-        xdg-desktop-portal-kde
-        krohnkite
-      ])
-      ++ [
-        pkgs.kara
-        pkgs.plasma-panel-colorizer
-        pkgs.plasmusic-toolbar
-        windowTitle
-        pkgs.dracula-theme
-        pkgs.hicolor-icon-theme
-        pkgs.xdg-desktop-portal
-      ];
-    pathsToLink = [
-      "/bin"
-      "/lib"
-      "/libexec"
-      "/share"
-      "/etc/xdg"
-    ];
-    extraOutputsToInstall = [ "out" ];
-  };
-  session = pkgs.writeShellApplication {
-    name = "start-plasma-workstation";
-    text = ''
-      # SDDM does not run an interactive shell. Set the complete environment
-      # before Plasma imports it into D-Bus and the systemd user manager.
-      # Home Manager's POSIX session script is not written for nounset shells.
-      set +u
-      # shellcheck disable=SC1091
-      . "${config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh"
-      set -u
-      export PATH="${desktop}/bin:${config.home.profileDirectory}/bin:$PATH"
-      export XDG_DATA_DIRS="${desktop}/share:$XDG_DATA_DIRS"
-      export XDG_CONFIG_DIRS="${desktop}/etc/xdg:''${XDG_CONFIG_DIRS:-/etc/xdg}"
-      export QT_PLUGIN_PATH="${desktop}/${kde.qtbase.qtPluginPrefix}"
-      export QML2_IMPORT_PATH="${desktop}/${kde.qtbase.qtQmlPrefix}"
-      export QML_IMPORT_PATH="$QML2_IMPORT_PATH"
-      export XDG_CURRENT_DESKTOP=KDE
-      export XDG_SESSION_DESKTOP=KDE
-      export XDG_SESSION_TYPE=wayland
-      export QT_QPA_PLATFORM=wayland
-      export XDG_MENU_PREFIX=plasma-
-      export XCURSOR_PATH="${desktop}/share/icons:$HOME/.icons:/usr/share/icons"
-      export XKB_CONFIG_ROOT="${pkgs.xkeyboard_config}/share/X11/xkb"
-      ${pkgs.dbus}/bin/dbus-update-activation-environment --systemd \
-        PATH XDG_DATA_DIRS XDG_CONFIG_DIRS QT_PLUGIN_PATH QML2_IMPORT_PATH QML_IMPORT_PATH \
-        XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE QT_QPA_PLATFORM \
-        XDG_MENU_PREFIX XCURSOR_PATH XKB_CONFIG_ROOT NIX_XDG_DESKTOP_PORTAL_DIR LOCALE_ARCHIVE_2_27
-      /usr/bin/systemctl --user daemon-reload
-      exec ${desktop}/bin/startplasma-wayland
-    '';
-  };
 in
 {
+  # Independent user applications, plus the two Nix-managed extension
+  # packages installed automatically by plasma-manager's panel module (Kara,
+  # Panel Colorizer — see the extension comment above). Konsole, Kate,
+  # Dolphin, Spectacle and the whole Plasma workspace are Kubuntu packages;
+  # the Nix profile deliberately contains no KDE application, portal or
+  # session binaries.
   home.packages = [
-    desktop
-    session
     pkgs.noto-fonts
   ];
-  systemd.user.packages = [ desktop ];
-  # D-Bus starts before SDDM's session script; use its standard user search path.
-  xdg.dataFile."dbus-1/services" = {
-    source = "${desktop}/share/dbus-1/services";
-    recursive = true; # Coexist with activation files from other user applications.
+
+  # Kubuntu provides Mesa and the display stack. Disable Home Manager's
+  # non-NixOS GPU integration, whose setup package would otherwise advertise
+  # a /run/opengl-driver link built from Nix and warn on every activation;
+  # injecting Nix GL drivers into the distro session is out of scope.
+  targets.genericLinux.gpu.enable = false;
+
+  # Portable extension and theme assets as user data. Symlinks point into
+  # the pinned store paths; Kubuntu's plasmashell/KWin resolve them through
+  # the standard XDG user data location, so no Nix runtime is involved.
+  xdg.dataFile = {
+    "plasma/plasmoids/org.kde.windowtitle".source =
+      "${windowTitle}/share/plasma/plasmoids/org.kde.windowtitle";
+    "plasma/plasmoids/plasmusic-toolbar".source =
+      "${pkgs.plasmusic-toolbar-data}/share/plasma/plasmoids/plasmusic-toolbar";
+    "kwin/scripts/krohnkite".source = "${pkgs.kdePackages.krohnkite}/share/kwin/scripts/krohnkite";
+    "color-schemes/Dracula.colors".source = "${pkgs.dracula-theme}/share/color-schemes/Dracula.colors";
+    "konsole/Dracula.colorscheme".source = pkgs.fetchurl {
+      url = "https://raw.githubusercontent.com/dracula/konsole/d525667c48b37f76aa28df8968e988ba219d4448/Dracula.colorscheme";
+      hash = "sha256-zZM6THm3gq/C6RxB9tQ0IxO1DxFfQbei6vEZboicXos=";
+    };
   };
+
+  # plasma-manager's generated desktop scripts call the historical `qdbus`
+  # command name. Kubuntu ships the Qt6 tool as /usr/bin/qdbus6 (package
+  # qdbus-qt6); /usr/lib/qt6/bin/qdbus is not on the session PATH and
+  # /usr/bin/qdbus exists only when the deprecated Qt5-era qtchooser is
+  # installed. Provide the expected command as a user-local wrapper.
+  # Home Manager exports XDG_BIN_HOME for this directory but does not add
+  # it to the session PATH (xdg.localBinInPath defaults to false), so the
+  # wrapper is invisible outside the autostart runner below, which prepends
+  # it explicitly. Should ~/.local/bin ever join the session PATH anyway,
+  # the wrapper only resolves `qdbus` to the distro Qt6 tool — the one
+  # command of that name on stock Kubuntu — and never a Nix binary.
+  home.file.".local/bin/qdbus" = {
+    text = ''
+      #!/bin/sh
+      exec /usr/bin/qdbus6 "$@"
+    '';
+    executable = true;
+  };
+
+  # Session environment for the two Nix-managed native extensions. Plasma's
+  # own startup sources ~/.config/plasma-workspace/env/*.sh (verified in
+  # Plasma 6.6's startplasma.cpp runEnvironmentScripts), which is also the
+  # route Kara's upstream install.sh takes. The script only appends the
+  # profile's QML directory, which contains exactly the two extension
+  # modules (org.dhruv8sh.kara, org.kde.plasma.panelcolorizer) — unique
+  # import names that no distro module uses, so nothing distro-owned is
+  # shadowed. No Qt plugin path, portal or session variables may ever be
+  # added here; check-home-config enforces the content.
+  xdg.configFile."plasma-workspace/env/nix-native-extensions.sh" = {
+    text = ''
+      # Managed by Home Manager: QML import path for the Nix-managed Plasma
+      # extensions (Kara, Panel Colorizer). Sourced by startplasma.
+      nix_qml_import_path="${config.home.profileDirectory}/lib/qt-6/qml"
+      export QML_IMPORT_PATH="''${QML_IMPORT_PATH:+$QML_IMPORT_PATH:}$nix_qml_import_path"
+      export QML2_IMPORT_PATH="''${QML2_IMPORT_PATH:+$QML2_IMPORT_PATH:}$nix_qml_import_path"
+    '';
+    executable = true;
+  };
+
   # The pinned plasma-manager generates /bin/sh scripts with Bash-only ERR
-  # traps. Ubuntu /bin/sh is Dash. Run each script explicitly with pinned Bash
-  # so failed theme/panel applications are retried rather than marked complete.
+  # traps (script/write_config-adjacent startup children use `trap ... ERR`),
+  # which Ubuntu's Dash does not support: a failed application would be
+  # stamped successful and never retried. Run each child explicitly with
+  # pinned Bash, and prepend the shim directory plus /usr/bin so the distro
+  # qdbus6/plasma-apply-* commands resolve inside the generated scripts.
   xdg.dataFile."plasma-manager/run_all.sh".text = lib.mkForce ''
     #!${pkgs.bash}/bin/bash
+    export PATH="${config.home.homeDirectory}/.local/bin:/usr/bin:$PATH"
     restart_file="${config.xdg.dataHome}/plasma-manager/services_to_restart"
     rm -f "$restart_file"
     for script in "${config.xdg.dataHome}/plasma-manager/${config.programs.plasma.startup.scriptsDir}"/*.sh; do
@@ -158,16 +144,6 @@ in
       done < <(sort -u "$restart_file")
     fi
   '';
-  # System integration consumes this immutable closure, not an unrooted path.
-  home.file.".local/share/workstation/gpu-drivers".source = config.targets.genericLinux.gpu.drivers;
-  home.file.".local/share/workstation/desktop".source = desktop;
-
-  xdg.portal = {
-    enable = true;
-    extraPortals = [ kde.xdg-desktop-portal-kde ];
-    config.common.default = [ "kde" ];
-    config.kde.default = [ "kde" ];
-  };
 
   programs.wofi = {
     enable = true;
@@ -178,7 +154,8 @@ in
       insensitive = true;
       width = 640;
       height = 420;
-      term = "${kde.konsole}/bin/konsole";
+      # The distro Konsole is the configured terminal for terminal entries.
+      term = "/usr/bin/konsole";
     };
     style = ''
       window { background-color: #282a36; color: #f8f8f2; border: 2px solid #bd93f9; border-radius: 8px; }
@@ -198,12 +175,12 @@ in
       font.size = 11;
     };
   };
-  xdg.dataFile."konsole/Dracula.colorscheme".source = pkgs.fetchurl {
-    url = "https://raw.githubusercontent.com/dracula/konsole/d525667c48b37f76aa28df8968e988ba219d4448/Dracula.colorscheme";
-    hash = "sha256-zZM6THm3gq/C6RxB9tQ0IxO1DxFfQbei6vEZboicXos=";
-  };
   programs.kate = {
     enable = true;
+    # The pinned plasma-manager kate module installs cfg.package (default
+    # pkgs.kdePackages.kate) into home.packages when enabled. Kubuntu owns
+    # the Kate binary, so keep only the declarative editor settings.
+    package = null;
     editor.theme.name = "Dracula";
     editor.font = {
       family = "Noto Sans Mono";
@@ -218,17 +195,32 @@ in
       wallpaper = wallpaper;
       colorScheme = "Dracula";
       theme = "breeze-dark";
-      iconTheme = "breeze-dark";
       cursor.theme = "Breeze_Light";
+    };
+    # plasma-manager's workspace.iconTheme option would generate a startup
+    # script invoking pkgs.kdePackages.plasma-workspace's plasma-changeicons
+    # through a /nix/store path. The KConfig key is written directly and the
+    # distro helper from Kubuntu's plasma-workspace runs instead.
+    configFile."kdeglobals".Icons.Theme = "breeze-dark";
+    startup.startupScript.apply-icons = {
+      text = ''
+        /usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons breeze-dark
+      '';
+      priority = 1;
     };
     hotkeys.commands = {
       launch-wofi = {
         key = "Meta+Space";
+        # Wofi is a Home Manager application; Konsole is a Kubuntu binary.
+        # Direct execution keeps the shortcut free of the generated
+        # systemd-cat wrapper, which would embed a Nix systemd path.
         command = "${pkgs.wofi}/bin/wofi --show drun";
+        logs.enabled = false;
       };
       launch-konsole = {
         key = "Meta+Shift+Return";
-        command = "${kde.konsole}/bin/konsole";
+        command = "/usr/bin/konsole";
+        logs.enabled = false;
       };
     };
     shortcuts."org.kde.krunner.desktop"._launch = [ "Alt+F2" ];
@@ -260,7 +252,9 @@ in
         };
         apply = {
           placement = {
-            # KWin 6.8 PlacementCentered (src/options.h).
+            # KWin 6.6 PlacementCentered (src/options.h: PlacementNone=0,
+            # PlacementDefault, PlacementUnknown, PlacementRandom,
+            # PlacementSmart, PlacementCentered=5), also unchanged in 6.8.
             value = 5;
             apply = "force";
           };
@@ -282,6 +276,9 @@ in
         floating = true;
         widgets = [
           "org.kde.plasma.kickoff"
+          # Kara and Panel Colorizer are the Nix-managed native extensions:
+          # declaring them here makes plasma-manager install their packages
+          # (see the comment above and docs/kubuntu-migration.md).
           "org.dhruv8sh.kara"
           "org.kde.windowtitle"
           "org.kde.plasma.panelspacer"

@@ -1,18 +1,24 @@
 # Repository Instructions
 
-This repository is a public, reproducible Ubuntu 26.04 workstation configuration. Check manifests, scripts, and CI for the authoritative workflow; do not invent commands or structure when those sources exist.
+This repository is a public, reproducible Kubuntu 26.04 LTS workstation configuration. Check manifests, scripts, and CI for the authoritative workflow; do not invent commands or structure when those sources exist.
 
 ## Ownership
 
-- Ansible owns system/root concerns: Ubuntu packages, users/groups, `/etc`, system services, PAM/login, SDDM, hardware, networking, storage, and security policy.
-- Nix/Home Manager owns user-space packages and configuration: applications, shell, Git/SSH, editors, Plasma/KWin, GTK/XDG settings, dotfiles, user services, and user environment variables.
-- Prefer a native Home Manager module, then `home.packages` or declarative files/services. Do not install the same application through both apt and Nix without a documented reason.
+- Kubuntu owns the distribution desktop: OS, kernel, firmware, GPU drivers, udev, PAM, SDDM, systemd system services, NetworkManager, PipeWire, and the complete Plasma workspace (Plasma, KWin, KDE Frameworks, Qt, KIO, KDE portals). Ansible verifies these distro-managed prerequisites and applies only minimal, explicitly justified host extras; it never installs a second desktop runtime or rewrites working distro configuration.
+- Nix/Home Manager owns user-space state: independent applications (Firefox, Zotero, Wofi, CLI/developer tools), shell, Git/SSH, dotfiles, fonts, user environment variables, and purely declarative desktop preferences (KConfig files, panels, KWin window rules, global shortcuts, virtual desktops) through plasma-manager.
+- Prefer a native Home Manager module, then `home.packages` or declarative files/services. Do not install the same application through both apt and Nix without a documented reason. Konsole, Kate, Dolphin, Spectacle, System Settings and every other KDE-integrated application are Kubuntu packages; their configuration, not their binaries, is managed by Home Manager.
 - Keep common modules portable; isolate host-specific hardware, outputs, mounts, and workarounds in the relevant host/profile.
+
+## Desktop Runtime Boundary
+
+- The graphical stack is Kubuntu SDDM followed by the distro Plasma (Wayland) session. Never publish a Nix-built session entry, never modify the distro PAM stack for Nix components, and never inject Nix-built Qt/KF6/Plasma plugins, portals, or runtime paths into distro Plasma processes — with exactly one sanctioned exception recorded below.
+- Extensions (KWin scripts, plasmoids, themes) ship as pinned user assets discovered by the distro shell through standard XDG paths. Data-only extensions live under `~/.local/share`. The **only** Nix-managed native extensions are Kara and Panel Colorizer, by the repository owner's explicit decision (no Kubuntu package exists upstream): their widget packages are installed from the pinned Nix sources by plasma-manager's panel module, and `home/plasma.nix` wires their QML import path through Plasma's own `plasma-workspace/env` script — the same mechanism as Kara's upstream install script. Nothing else may grow that script. Any other extension requiring native code must be built against Kubuntu's installed Qt/KF6/Plasma (packaged `.deb`, managed or checked by Ansible) or reported as a blocker. Live loading of the Nix-managed natives on the target Plasma 6.6 host is a mandatory verification step, never claimed from CI.
+- `scripts/apply` is preflight → Ansible → pinned Home Manager build/activation → read-only postflight, aborting at each failed stage. `--check` runs the playbook simulation only and never activates Home Manager.
 
 ## Nix And Deployment
 
-- Use flakes with a committed `flake.lock`; normal apply operations must not update the lock file. Dependency updates are explicit separate changes. If the lockfile is not yet present, create it as setup work before relying on reproducibility.
-- Track the repository’s pinned `nixpkgs-unstable` input and keep `home.stateVersion` explicit. Changing a state version is a migration, not a routine update.
+- Use flakes with a committed `flake.lock`; normal apply operations must not update the lock file. Dependency updates are explicit separate changes with a documented reason.
+- Track the repository's pinned `nixpkgs-unstable` input and keep `home.stateVersion` explicit. Changing a state version is a migration, not a routine update.
 - Ansible is run locally on the target host. Keep bootstrap and apply paths transparent, idempotent, and based on plain shell scripts rather than a new task-runner framework.
 - Verify version-sensitive Nix, Home Manager, Ansible, or application options against the pinned/current upstream behavior instead of relying on memory.
 
@@ -24,9 +30,10 @@ This repository is a public, reproducible Ubuntu 26.04 workstation configuration
 
 ## Desktop And Hardware
 
-- The graphical stack is Ubuntu SDDM followed by Nix Plasma Wayland with Kröhnkite and Wofi. Ansible owns login/PAM infrastructure; Home Manager and plasma-manager own Plasma and desktop configuration. Keep Plasma, Qt and compiled widgets on one Nixpkgs pin; do not load Nix plugins into Ubuntu Plasma.
+- Ansible owns login/PAM/SDDM *verification* and machine-specific system changes; Home Manager and plasma-manager own user desktop configuration. Keep Plasma, Qt and compiled widgets on the Kubuntu pin; the only Nix plugins loaded into Kubuntu Plasma are the two sanctioned extensions documented in the Desktop Runtime Boundary above.
 - Prefer the official Dracula theme where available, configured declaratively. Do not sacrifice reliability, accessibility, or functionality for theming.
 - Confirm actual hardware before adding graphics, laptop, touchscreen, convertible, or Wayland workarounds. Never move a host-specific workaround into common configuration without evidence.
+- Runtime behavior that requires a graphical session (session start, portals, extension loading, shortcuts in a live session) is verified on real Kubuntu hosts or VMs; generic CI never claims it. Mark unrun hardware tests unverified.
 
 ## Changes And Verification
 

@@ -1,6 +1,6 @@
-# Ubuntu Nix Environment
+# Kubuntu Nix Environment
 
-Ubuntu **26.04 LTS / amd64** workstation configuration for `jonas`:
+Kubuntu **26.04 LTS / amd64** workstation configuration for `jonas`:
 
 - `workstation-orcrb`: Intel-driven displays; NVIDIA RTX 5060 Ti for compute.
 - `laptop-xps`: 2024 Dell XPS 13 9350 (Core Ultra 200V) with integrated graphics
@@ -9,27 +9,39 @@ Ubuntu **26.04 LTS / amd64** workstation configuration for `jonas`:
 
 ## Desktop
 
-**Ubuntu SDDM → Nix Plasma Wayland → KWin with Kröhnkite.** Home Manager and
-plasma-manager configure the desktop. Plasma, Qt, and compiled widgets share
-one Nixpkgs pin; do not install these plugins into an Ubuntu-provided Plasma.
+**Kubuntu SDDM → distro Plasma (Wayland) → KWin with Kröhnkite.** Kubuntu
+owns the complete desktop runtime: Plasma, KWin, KDE Frameworks, Qt, KIO,
+portals, SDDM, PAM and the KDE applications (Konsole, Kate, Dolphin,
+Spectacle, System Settings). Nothing Nix-built is loaded into distro Plasma
+processes — there is no custom session entry, no Nix-supplied portal and no
+Nix PAM integration.
 
-### KDE/Plasma migration
-
-This configuration replaces the original `greetd` + Cage + `gtkgreet` login
-stack and the Sway/Foot desktop with SDDM and a Nix-managed KDE Plasma Wayland
-session. Ansible publishes the **Plasma (Nix Wayland)** SDDM entry, selects SDDM
-for the next graphical boot, and removes this repository's obsolete Sway session
-entry. Home Manager supplies Plasma, KWin, KDE applications, portals, widgets,
-and the user session environment.
-
-On an existing installation, run `./scripts/apply <host>`, reboot, then select
-**Plasma (Nix Wayland)** in SDDM. The migration does not remove unrelated
-system display-manager packages or a separately installed desktop environment.
+Home Manager and plasma-manager own the user side: independent applications
+(Firefox, Zotero, Wofi, developer tools), declarative desktop settings
+(panels, window rules, global shortcuts, virtual desktops, themes,
+Konsole/Kate preferences) and **data-only** extension assets under
+`~/.local/share`, discovered by the distro shell through standard XDG
+paths.
 
 The floating top panel contains Kickoff, Kara, Window Title Fork, flexible
 spacing, PlasMusic Toolbar, system tray and clock. Panel Colorizer supplies
 Dracula panel colors. Plasma uses the official Dracula color scheme with
-Breeze components; Kate and Konsole also use Dracula. Wofi uses matching CSS.
+Breeze components; Kate and Konsole also use Dracula. Wofi uses matching
+CSS.
+
+> **Extension ownership:** Kröhnkite, Window Title and PlasMusic Toolbar are
+> pure data and ship as pinned user assets under `~/.local/share`. **Kara
+> and Panel Colorizer contain native Qt plugins and have no Kubuntu
+> packages**, so — by an explicit repository-owner decision — they are
+> installed and managed from Nix instead: plasma-manager installs their
+> pinned packages, and a Home Manager-managed
+> `~/.config/plasma-workspace/env/nix-native-extensions.sh` script (the
+> same mechanism as Kara's own upstream installer) adds the profile's QML
+> import path for the Plasma session. They are the **only** Nix-built
+> plugins distro Plasma ever loads. They are compiled against the pinned
+> Nix Qt/KF6/Plasma, so loading on the distro Plasma 6.6 / Qt 6.10 shell is
+> a mandatory live gate; see the
+> [compatibility matrix](docs/kubuntu-migration.md#3-extension-compatibility-matrix).
 
 The default wallpaper is [347106.jpg from GetWallpapers](https://getwallpapers.com/wallpaper/full/4/3/9/347106.jpg),
 a hash-verified 3840×2160 JPEG downloaded during the build. No login-time download
@@ -38,17 +50,19 @@ is needed. The repository references the image rather than redistributing it.
 | Shortcut | Action |
 | --- | --- |
 | Meta+Space | Wofi application launcher (`drun`) |
-| Meta+Shift+Return | Konsole |
+| Meta+Shift+Return | Konsole (Kubuntu binary) |
 | Alt+F2 | KRunner |
-| Meta+Return | Kröhnkite: make master |
+| Meta+Return | Kröhnkite: make master (script default) |
 | Meta+Alt+H / L | Kröhnkite: focus left / right |
 | Meta+J / K | Kröhnkite: focus down / up |
 | Meta+Alt+T / M | Kröhnkite: tile / monocle layout |
 | Meta+Alt+D | Kröhnkite: decrease |
 | Meta+Alt+R / Meta+Alt+Shift+R | Kröhnkite: rotate / rotate part |
 
-Wofi uses its documented normal-window mode, a KWin placement rule, and a
-Kröhnkite floating exception. Both Ubuntu and Nix desktop entries are visible.
+Wofi uses its documented normal-window mode, a KWin placement rule (verified
+against the KWin 6.6 `PlacementPolicy` enum: centered = 5) and a Kröhnkite
+floating exception. Both distro and Nix application entries are visible to
+it.
 
 Firefox comes from Nixpkgs and is updated only through `flake.lock`; application
 self-updates are disabled by policy. The official signed [Zotero Connector](https://www.zotero.org/download/)
@@ -63,9 +77,13 @@ exception for that runtime; remove it once Zotero's package uses a supported ESR
 
 ## Install and apply
 
-Run locally as `jonas` on the selected host. Ubuntu's **Universe** repository
-must be enabled for SDDM and, on `laptop-xps`, for `v4l2-relayd`. Start with an
-existing `jonas` account with sudo access.
+Start from a working **Kubuntu 26.04** desktop (`kubuntu-desktop` or an
+equivalent, explicitly chosen Plasma selection), with an existing `jonas`
+administrator account and a tested fallback login (second admin account and
+a TTY). On a host previously managed by this repository's retired
+Ubuntu-Server/Nix-Plasma setup, complete
+[the audited migration](docs/kubuntu-migration.md) first; the Ansible
+baseline play refuses to run while the legacy artifacts are present.
 
 ```sh
 ./scripts/bootstrap
@@ -75,18 +93,33 @@ existing `jonas` account with sudo access.
 ./scripts/apply laptop-xps
 ```
 
-Scripts work from any directory. Bootstrap installs Ubuntu prerequisites and,
-when the canonical multi-user artifacts are missing, the official standalone
-multi-user Nix installation. `https://nixos.org/nix/install` currently answers
+Scripts work from any directory. Bootstrap verifies the distro Plasma
+session is present, installs Ubuntu prerequisites and, when the canonical
+multi-user artifacts are missing, the official standalone multi-user Nix
+installation. `https://nixos.org/nix/install` currently answers
 with a 302 redirect and an empty body — the failure that let the old
 `curl | sh` line report success without installing anything — so bootstrap
 downloads with `--location`, refuses to run an empty download, and executes
 the installer with `--daemon --yes`. It verifies the default-profile `nix` by
 absolute path and requires daemon connectivity first; only afterwards does it
 create the `/etc/profile.d/nix.sh` login hook (`root:root`, mode `0644`) when
-absent, never overwriting an existing hook. Apply builds the pinned
-Home Manager generation, activates it, then runs pinned Ansible locally with
-sudo password prompting. It checks the username, host and Ubuntu release.
+absent, never overwriting an existing hook.
+
+Apply order, each stage aborting the whole run on failure:
+
+1. **Preflight** — read-only Kubuntu baseline checks
+   (`scripts/check-kubuntu --preflight`).
+2. **Ansible** — verifies the distro-owned Kubuntu stack (packages, session
+   entry points, display-manager selection, distro PAM, base services) and
+   the completed migration; applies only the minimal host extras
+   (the 2-in-1's `iio-sensor-proxy`, and the separately scoped `laptop-xps`
+   camera play).
+3. **Home Manager** — builds and activates the pinned generation for the
+   host (`--no-update-lock-file`).
+4. **Postflight** — read-only checks against the activated profile.
+
+`./scripts/apply <host> --check --diff` runs the Ansible playbook simulation
+only; Home Manager is never built or activated with `--check`.
 
 Apply forcibly replaces the existing Bash startup files: Home Manager
 overwrites `~/.bashrc`, `~/.profile`, and `~/.bash_profile` without creating
@@ -96,6 +129,24 @@ of them before the first apply. A real directory at one of those paths is not
 recursively deleted — activation fails and the directory must be resolved
 manually.
 
+### Session notes
+
+Kubuntu's SDDM ships `/etc/sddm/wayland-session`, which sources `/etc/profile`
+and then the user's `~/.bash_profile` (verified against the Resolute `sddm`
+packaging); Home Manager's generated `~/.bash_profile` chains to
+`~/.profile`, which sources `hm-session-vars.sh`. The Nix profile's data
+directories therefore reach the distro session for independent Nix
+applications and the two Nix-managed extension applets. The extensions'
+compiled QML modules resolve through Plasma's own
+`~/.config/plasma-workspace/env/nix-native-extensions.sh` (sourced by
+`startplasma`); the global session variables stay free of Qt, QML and portal
+paths, which `scripts/check` enforces. plasma-manager's generated startup
+scripts run through the pinned-Bash autostart runner and call Kubuntu's
+packaged tools (`plasma-apply-*`, `qdbus6` through a user-local wrapper,
+`/usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons`). The generated file
+chain is verified by `scripts/check`; the live login behavior is part of the
+runbook's on-host checklist.
+
 ### Nix bootstrap troubleshooting
 
 After bootstrap, Nix problems fall into distinct categories with separate
@@ -103,8 +154,7 @@ recoveries:
 
 - `nix: command not found` in an already-running shell: Nix is installed and
   verified, but bootstrap's child process cannot modify its parent. Run
-  `. /etc/profile.d/nix.sh`, or start a new login shell; Ubuntu Bash login
-  shells source the hook automatically.
+  `. /etc/profile.d/nix.sh`, or start a new login shell.
 - Download failure: bootstrap exits nonzero with `Downloading the Nix
   installer failed.`, or reports that the downloaded installer is empty and
   refuses to execute it. Nothing ran and nothing was installed. Check the
@@ -114,7 +164,6 @@ recoveries:
   `/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh`, without
   printing success or installing a login hook. A `nix` found elsewhere on
   `PATH` is warned about and does not count as the required installation.
-  Inspect the installer output above the diagnostic and rerun.
 - Invalid existing login hook: an existing `/etc/profile.d/nix.sh` that does
   not source the daemon profile is never overwritten; bootstrap exits nonzero
   naming the file. Correct or remove it manually, then rerun.
@@ -144,54 +193,8 @@ missing, run `sudo apt-get update && sudo apt-get install --yes sudo`, or
 rerun `./scripts/bootstrap`, before retrying apply. Raising the timeout does
 not repair an unrecognized prompt.
 
-**Reboot after the initial apply**, then select **Plasma (Nix Wayland)** in SDDM.
-The playbook configures the next graphical boot without stopping your current
-display manager. Later Plasma/widget updates also require logout/login.
-
-Ansible owns SDDM, PAM, NetworkManager, Netplan's renderer selection, PipeWire
-system packages, power/storage services, and `/run/opengl-driver` persistence.
-Home Manager owns the complete desktop environment, user units, D-Bus services,
-portals and applications. Its first activation may warn that GPU setup is
-needed; the following Ansible step installs the matching Mesa link and tmpfiles
-configuration.
-
-Netplan's global renderer is repository-managed through
-`/etc/netplan/50-network-manager.yaml` (`root:root`, mode `0600`): the playbook
-selects `renderer: NetworkManager` and a handler runs `netplan apply` after
-NetworkManager starts, and only when that file changes. Existing interface
-definitions and NetworkManager-generated `/etc/netplan/90-NM-*.yaml` profiles
-remain untouched. `netplan apply` can briefly interrupt live network links, so
-apply when a short disconnection is acceptable. A device explicitly pinned to
-`renderer: networkd` overrides this global default and would require separate
-migration rather than being silently rewritten.
-
-The Ubuntu SDDM greeter uses its distro default display backend/theme, independent
-of the Nix user's Wayland session. That greeter runs on Ubuntu's default X11
-backend, so the playbook installs `xserver-xorg` to provide `/usr/bin/X`;
-`xwayland` alone only runs X clients inside a Wayland session and cannot start
-the greeter. The selected user session remains **Plasma (Nix Wayland)**. Its
-desktop entry intentionally omits `TryExec` because SDDM evaluates that key as
-the unprivileged pre-login `sddm` user, which cannot access the launcher beneath
-`jonas`'s private home and would therefore hide the session before
-authentication. Home-directory permissions stay unchanged: the playbook's
-preflight assertion checks the launcher, and the authenticated `jonas` executes
-`Exec`. Screen-lock authentication uses a flat `kde` PAM service whose short
-`pam_unix.so` module names make Nix libpam load the matching Nix
-`pam_unix.so` from its own module directory. Nix's module performs the
-privileged shadow check through `/run/wrappers/bin/unix_chkpwd`, which the
-playbook links to Ubuntu's root:shadow setgid helper (`/usr/sbin/unix_chkpwd`,
-mode `2755`) both immediately and through a `systemd-tmpfiles` configuration
-that recreates the link on the volatile `/run` filesystem after reboot. The
-two-line service avoids distro/Nix include-chain and module dependencies, and
-no global PAM service is changed. Fingerprint login and KWallet PAM
-auto-unlock are not configured.
-
-Plasma 6.8.0 also has an independent prompt-timing bug: submitting a password
-before the lock screen's PAM worker is ready, or during the failure delay
-after a rejected attempt, can drop the response so nothing happens. Wait for
-a fresh prompt and submit the password once; this UI race ([KDE bug
-515299](https://bugs.kde.org/show_bug.cgi?id=515299)) is not evidence that
-the helper fix failed.
+**Log out and back in after each apply** so panel, shortcut and theme
+changes take effect in the distro Plasma (Wayland) session.
 
 ### NVIDIA compute and host-specific features
 
@@ -202,7 +205,9 @@ already installed. The repository does **not** guess the driver branch or add a
 CUDA toolkit without an identified compute workload. Ubuntu owns the kernel
 driver; Nix compute libraries may require explicit version-compatible integration.
 Touchscreen rotation, tablet switches, display names and GPU device paths also
-require target discovery before adding host-specific settings.
+require target discovery before adding host-specific settings. The 2-in-1's
+`iio-sensor-proxy` (screen rotation) is verified/installed by the baseline play,
+scoped by the inventory's `sensor_profile`.
 
 ### laptop-xps camera and OEM kernel
 
@@ -291,16 +296,26 @@ git diff -- flake.lock
 ./scripts/apply laptop-xps
 ```
 
-`home.stateVersion = "25.11"` remains unchanged: it controls migrations, not
-package freshness. Ubuntu security/package upgrades and Nix installer upgrades
-are separate system-maintenance operations; apply ensures required apt packages
-exist rather than silently performing a full OS upgrade.
+`home.stateVersion = "26.11"` is an explicit, user-directed migration from
+the previous `25.11` baseline (state versions control default changes of
+stateful data, not package freshness). It was checked against the pinned
+Home Manager: the value is in the supported enum, and the 26.11
+state-version delta (Darwin Firefox `configPath`, notmuch defaults,
+zellij KDL escaping, `programs.claude-code.configDir`) touches no option
+this configuration uses — the Linux Firefox profile path is additionally
+pinned explicitly in `home/research.nix`. Ubuntu security/package upgrades
+and Nix installer upgrades
+are separate system-maintenance operations; the Ansible apply verifies
+required distro packages exist rather than silently performing a full OS
+upgrade.
 
 For a user configuration rollback, run `home-manager generations` and execute
-the desired generation's `activate` script. Then rerun the Ansible playbook
-against that host to synchronize the system's Mesa link, and log out/in. Keep
-the old generation until the new session has been verified. A Home Manager
-rollback does not revert apt packages, PAM or display-manager changes.
+the desired generation's `activate` script, then re-run the Ansible baseline
+play for that host and log out/in. Keep the old generation until the new
+session has been verified. **A Home Manager rollback does not revert the
+Kubuntu desktop, apt packages, PAM, SDDM, OEM camera packages or network
+configuration**; distro-level rollback uses apt and the previous kernel, as
+[documented in the runbook](docs/kubuntu-migration.md#6-rollback-boundaries).
 
 ## Validation (no VM or container)
 
@@ -308,27 +323,32 @@ rollback does not revert apt packages, PAM or display-manager changes.
 ./scripts/check
 ```
 
-This runs shell syntax checks, ShellCheck, shfmt, nixfmt, YAML lint, Ansible syntax
-and lint, per-host inventory checks, deployment orchestration tests, and
-`nix flake check`. Flake checks build all three Home Manager profiles and verify
-desktop executables, widget metadata/configuration XML, native plugin linkage,
-user units, D-Bus files, desktop entries and wallpaper decoding. A sandboxed
-generated-configuration test also checks KConfig writer idempotence, the graphical
-login environment, and correct Bash execution/retry of plasma-manager scripts. A
-separate sandboxed
-Xvfb + private D-Bus test loads every requested widget using `plasmoidviewer`
-and starts Wofi in normal-window mode. It never activates the real home profile.
+This runs shell syntax checks, ShellCheck, shfmt, nixfmt, YAML lint, Ansible
+syntax and lint, per-host inventory checks, the retired-task guard, the
+camera-scoping assertions, deployment orchestration tests, and
+`nix flake check`. Flake checks build all three Home Manager profiles and
+verify, against the actual generated outputs: that the profile contains no
+Nix KDE runtime, session or portal override; that generated startup scripts
+reference only distro commands; extension metadata and applet IDs; theme
+assets; the wallpaper decode; the hotkey desktop entry; and a sandboxed
+KConfig-writer run that checks byte-for-byte idempotence, preservation of an
+unrelated user key, the exact `kwinrc`/`kwinrulesrc` (KWin 6.6 centered
+placement = 5, force rule = 2)/`kglobalshortcutsrc`/`kdeglobals`/`konsolerc`/
+`katerc` content and the Bash autostart retry semantics. It never activates
+the real home profile.
 
 CI runs the same checks. Generic CI and the development host never execute
-the real Ubuntu 26.04 installer path, so bootstrap's download, installation
-and daemon verification are runtime steps that must be exercised on the
-target Ubuntu host itself. See [validation notes](docs/validation.md) for
-resolved versions, upstream references, observed failures and the boundary
-of testing.
+the real Kubuntu installer or a live KDE desktop, so bootstrap's download,
+the distro-stack verification, the session environment and every graphical
+extension are runtime steps that must be exercised on the target Kubuntu
+host or VM. See [validation notes](docs/validation.md) for resolved
+versions, upstream references, observed failures and the boundary of
+testing, and [the migration runbook](docs/kubuntu-migration.md) for the
+clean-install and conversion procedures.
 
-### Checks on the actual Ubuntu host
+### Checks on the actual Kubuntu host
 
-After initial installation, inspect the system-only dry run:
+After installation, inspect the system-only dry run:
 
 ```sh
 nix --extra-experimental-features 'nix-command flakes' develop --no-update-lock-file . --command \
@@ -336,35 +356,47 @@ nix --extra-experimental-features 'nix-command flakes' develop --no-update-lock-
   --limit laptop-xps --ask-become-pass --check --diff
 ```
 
-Run the same playbook normally twice to verify Ansible convergence (`changed=0`
-on the second run, within the apt cache interval). Use the playbook directly for
-dry runs: `scripts/apply ... --check` still activates Home Manager first.
+or, equivalently, the apply-level simulation:
 
-For Netplan, first inspect each host's merged configuration (`sudo netplan get
-all`) for device-level `networkd` renderer overrides; these take precedence
-over the global default and require separate migration. The dry run above
-reports the new renderer file without applying networking, because check mode
-skips the `netplan apply` handler. After the real apply, verify that
-`/etc/netplan/50-network-manager.yaml` is owned by `root:root` with mode
-`0600`, that `sudo netplan get network.renderer` returns `NetworkManager`, and
-that `sudo netplan status --all` and `nmcli device status` show NetworkManager
-managing the relevant devices with normal connectivity.
+```sh
+./scripts/apply laptop-xps --check --diff
+```
 
-After reboot, verify:
+Run the normal apply twice to verify convergence (`changed=0` on the second
+run, within the apt cache interval). The read-only runtime checker covers
+the rest:
 
-- `/usr/bin/X` is executable (`dpkg-query -W xserver-xorg xserver-xorg-core`
-  succeeds) and the SDDM greeter starts without
-  `Failed to start display server process`.
-- The greeter lists a visible, selectable **Plasma (Nix Wayland)** entry; select
-  it once so any previously empty remembered-session state is replaced.
-- SDDM login and Plasma lock/unlock using the local password.
-- `echo "$XDG_SESSION_TYPE"` is `wayland`; `systemctl --user --failed` is empty.
-- Wofi opens, floats and launches both Ubuntu and Nix applications.
-- Kröhnkite tiles windows, and all four requested widgets render correctly.
-- Wallpaper on all outputs, panel layout, and panel reapplication without duplicates.
-- Audio, network changes, suspend/resume and external monitors.
-- KDE file dialogs and screen sharing with a real application.
-- `nvidia-smi` and the intended compute workload on the workstation.
+```sh
+./scripts/check-kubuntu            # full mode; run inside a graphical login
+./scripts/check-kubuntu --preflight
+```
+
+It verifies distro package presence and provenance, the session entry
+points, the display-manager markers, the enabled base services, the absence
+of legacy artifacts, the absence of any KDE runtime in the Nix profile, and
+extension discovery through `kpackagetool6`. Its session-provenance checks
+report as warnings when no graphical session is active.
+
+After a real login, verify (the runbook's checklist has the full list):
+
+- SDDM offers the distro **Plasma (Wayland)** session and logs in;
+  `echo "$XDG_SESSION_TYPE"` is `wayland`.
+- Konsole/Kate/Dolphin/Spectacle launch as Kubuntu packages; Nix Firefox and
+  Zotero start and integrate with the KDE file dialogs, clipboard and
+  Wayland.
+- Wofi opens, floats (centered rule) and launches both distro and Nix
+  applications; Kröhnkite tiles real windows and every assigned shortcut
+  works; four virtual desktops exist.
+- **Kara and Panel Colorizer load from Nix into the distro shell**: both
+  render, their settings dialogs open, and `journalctl --user` shows no
+  missing-symbol or QML import errors for
+  `org.dhruv8sh.kara` / `org.kde.plasma.panelcolorizer`. If a plugin fails
+  to load because the distro Qt/Plasma lacks a symbol the Nix build
+  references, that is a compatibility blocker to report (see the runbook's
+  matrix) — not a silent failure.
+- Dracula scheme, panel layout, wallpaper on all outputs, Konsole/Kate
+  settings; lock/unlock uses the distro PAM stack.
+- Audio, network, suspend/resume and external monitors.
 
 ### Camera verification on laptop-xps
 
@@ -391,4 +423,6 @@ OEM migration:
   `changed=0`.
 
 These hardware/login checks are separate from successful native builds and
-widget smoke tests.
+the extension asset checks. Physical-host acceptance (touchscreen, sensors,
+NVIDIA compute, docking) is a manual checklist in the runbook and is never
+claimed from CI.

@@ -23,11 +23,49 @@ if [[ $ID != ubuntu || $VERSION_ID != 26.04 ]]; then
 fi
 export NIX_CONFIG="${NIX_CONFIG:-}
 experimental-features = nix-command flakes"
-# Build from the working tree, including newly added files. Never update pins.
-generation=$(nix build --no-update-lock-file --no-link --print-out-paths \
-  "path:$repo#homeConfigurations.$host.activationPackage")
-"$generation/activate"
+
+# The read-only pre/postflight checker. The variable lets the stub-based
+# orchestration test substitute a fake; every real invocation uses the
+# repository's own script.
+kubuntu_checker=${CHECK_KUBUNTU:-$repo/scripts/check-kubuntu}
+
+# A caller-supplied --check turns this into a playbook simulation only:
+# Ansible runs with the passed options, and Home Manager is never built or
+# activated. Anything after --check is not treated as a request to apply.
+check_only=0
+for argument in "$@"; do
+  case "$argument" in
+    --check | -C) check_only=1 ;;
+  esac
+done
+
+if ((check_only)); then
+  "$kubuntu_checker" --preflight
+  nix develop --no-update-lock-file "path:$repo" --command \
+    ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" \
+    --limit "$host" --ask-become-pass "$@"
+  printf '%s\n' 'Check complete: nothing was applied. Home Manager was not built or activated.'
+  exit 0
+fi
+
+# 1. Non-destructive preflight: the distro Kubuntu baseline must already be
+#    in place. The apply never constructs a desktop.
+"$kubuntu_checker" --preflight
+
+# 2. Ansible verifies the distro-managed prerequisites and fails the whole
+#    apply when the Kubuntu stack is missing or legacy artifacts remain.
+#    Home Manager is not built or activated when this stage fails.
 nix develop --no-update-lock-file "path:$repo" --command \
   ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" \
   --limit "$host" --ask-become-pass "$@"
-printf '%s\n' 'Apply complete. Reboot and select Plasma (Nix Wayland) in SDDM.'
+
+# 3. Build and activate the pinned Home Manager generation, never updating
+#    the lock file.
+generation=$(nix build --no-update-lock-file --no-link --print-out-paths \
+  "path:$repo#homeConfigurations.$host.activationPackage")
+"$generation/activate"
+
+# 4. Read-only postflight against the activated profile.
+"$kubuntu_checker"
+
+printf '%s\n' 'Apply complete. Use the Kubuntu Plasma (Wayland) session from SDDM; log out and back in so panel, shortcut and theme changes take effect.'

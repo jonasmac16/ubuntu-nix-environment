@@ -1,9 +1,50 @@
 ---
-- name: Configure Ubuntu infrastructure for the Nix Plasma session
+- name: Verify the Kubuntu desktop baseline for the Home Manager configuration
+  # Kubuntu owns the graphical stack: SDDM, PAM, Plasma, KWin, portals,
+  # NetworkManager and audio. This play verifies that the distro-managed
+  # prerequisites are present and intact, and it refuses to run on a machine
+  # that still carries the retired Ubuntu-Server/Nix-Plasma artifacts until
+  # the audited migration in docs/kubuntu-migration.md has been completed.
+  # It never installs a desktop stack, rewrites distro configuration, or
+  # publishes a Nix session.
   hosts: all
   become: true
   vars:
-    workstation_home: /home/jonas
+    # Distro packages the repository's user configuration depends on. They
+    # are verified, not installed: a Kubuntu installation (kubuntu-desktop
+    # or an equivalent, explicitly chosen Plasma selection) must already
+    # provide them. Home Manager never duplicates a KDE application that
+    # Kubuntu owns.
+    kubuntu_required_packages:
+      - sddm
+      - plasma-workspace
+      - plasma-session-wayland
+      - kwin-wayland
+      - plasma-desktop
+      - plasma-integration
+      - polkit-kde-agent-1
+      - xdg-desktop-portal
+      - xdg-desktop-portal-kde
+      - konsole
+      - kate
+      - dolphin
+      - kde-spectacle
+      - systemsettings
+      # plasma-workspace depends on it, but the generated plasma-manager
+      # scripts call its /usr/bin/qdbus6 binary by name, so verify it directly.
+      - qdbus-qt6
+    # Repository-managed artifacts of the retired Nix-Plasma architecture.
+    # Their presence means the documented, audited migration has not been
+    # completed on this host. They are never deleted automatically: removing
+    # or restoring them is an explicit, backed-up administrator procedure.
+    legacy_artifacts:
+      - /usr/local/share/wayland-sessions/plasma-nix.desktop
+      - /etc/sddm.conf.d/10-workstation.conf
+      # Kubuntu's libkscreenlocker6 owns /usr/lib/pam.d/kde; this /etc file
+      # shadows the distro lock-screen PAM service.
+      - /etc/pam.d/kde
+      - /etc/tmpfiles.d/nix-pam.conf
+      - /etc/tmpfiles.d/non-nixos-gpu.conf
   pre_tasks:
     - name: Verify the supported local target
       ansible.builtin.assert:
@@ -14,279 +55,193 @@
           - ansible_facts['hostname'] == inventory_hostname
         fail_msg: Run this play locally on the selected Ubuntu 26.04 amd64 host.
 
-    - name: Check that Home Manager has installed the Plasma session
-      ansible.builtin.stat:
-        path: "{{ workstation_home }}/.nix-profile/bin/start-plasma-workstation"
-      register: plasma_session
+    - name: Gather package facts for the Kubuntu baseline
+      ansible.builtin.package_facts:
 
-    - name: Require the built user session before configuring login
+    - name: Require the Kubuntu desktop stack
       ansible.builtin.assert:
         that:
-          - plasma_session.stat.exists
-          - plasma_session.stat.executable
-        fail_msg: Apply must install an executable Home Manager Plasma launcher; run scripts/apply as jonas first.
+          - kubuntu_required_packages | difference(ansible_facts.packages.keys()) | length == 0
+        fail_msg: >-
+          The Kubuntu desktop packages
+          ({{ kubuntu_required_packages | difference(ansible_facts.packages.keys()) | join(', ') }})
+          are not installed. This playbook does not install a desktop: the
+          supported baseline is a Kubuntu 26.04 installation (kubuntu-desktop
+          or an equivalent, explicitly chosen Plasma selection). Install it
+          from the Kubuntu image, or follow the conversion procedure in
+          docs/kubuntu-migration.md, before re-running.
 
   tasks:
-    - name: Install system integration packages
+    - name: Detect legacy Nix-Plasma artifacts from the retired architecture
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: "{{ legacy_artifacts }}"
+      register: legacy_artifact_stats
+
+    - name: Require the audited migration before any apply
+      # Read-only and fail-closed: the volatile /run/wrappers and
+      # /run/opengl-driver leftovers are recreated by the tmpfiles files
+      # listed above and disappear after their removal and a reboot, which
+      # docs/kubuntu-migration.md covers.
+      ansible.builtin.assert:
+        that:
+          - not artifact.stat.exists
+        fail_msg: >-
+          The legacy Nix-Plasma artifact {{ artifact.item }} is still present.
+          This playbook refuses to proceed on a host whose distro session,
+          lock-screen PAM or tmpfiles configuration may still be shadowed by
+          the retired architecture. Complete the audited migration in
+          docs/kubuntu-migration.md (ownership checks, backups, restore of the
+          distro files), reboot, and re-run. The playbook never deletes or
+          overwrites these files itself.
+        quiet: true
+      loop: "{{ legacy_artifact_stats.results }}"
+      loop_control:
+        loop_var: artifact
+
+    - name: Verify the distro Plasma Wayland session entry
+      # plasma-session-wayland installs /usr/share/wayland-sessions/plasma.desktop,
+      # which the Kubuntu SDDM greeter offers without any custom session.
+      ansible.builtin.stat:
+        path: /usr/share/wayland-sessions/plasma.desktop
+      register: wayland_session_entry
+
+    - name: Require the distro Plasma Wayland session entry
+      ansible.builtin.assert:
+        that:
+          - wayland_session_entry.stat.exists
+        fail_msg: >-
+          /usr/share/wayland-sessions/plasma.desktop is missing, so SDDM
+          cannot offer the distro Plasma Wayland session. It is owned by
+          the plasma-session-wayland package; this repository never
+          publishes its own session entry.
+
+    - name: Verify the distro Plasma startup command
+      ansible.builtin.stat:
+        path: /usr/bin/startplasma-wayland
+      register: startplasma_command
+
+    - name: Require the distro Plasma startup command
+      ansible.builtin.assert:
+        that:
+          - startplasma_command.stat.exists
+          - startplasma_command.stat.executable
+        fail_msg: >-
+          /usr/bin/startplasma-wayland from the plasma-workspace package is
+          missing or not executable; the distro session entry point is a
+          prerequisite, not something this repository replaces.
+
+    - name: Verify the distro lock-screen PAM service
+      # Kubuntu's libkscreenlocker6 owns /usr/lib/pam.d/kde. The shadowing
+      # /etc/pam.d/kde file from the retired architecture is rejected above.
+      ansible.builtin.stat:
+        path: /usr/lib/pam.d/kde
+      register: distro_lockscreen_pam
+
+    - name: Require the distro lock-screen PAM service
+      ansible.builtin.assert:
+        that:
+          - distro_lockscreen_pam.stat.exists
+        fail_msg: >-
+          /usr/lib/pam.d/kde from the libkscreenlocker6 package is missing,
+          so the Kubuntu screen lock has no distro PAM service. Restore the
+          package with apt before re-running.
+
+    - name: Verify the distro icon-theme helper
+      # The declarative icon theme in home/plasma.nix applies through
+      # Kubuntu's plasma-workspace helper at its packaged path.
+      ansible.builtin.stat:
+        path: /usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons
+      register: plasma_changeicons
+
+    - name: Require the distro icon-theme helper
+      ansible.builtin.assert:
+        that:
+          - plasma_changeicons.stat.exists
+          - plasma_changeicons.stat.executable
+        fail_msg: >-
+          /usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons from the
+          plasma-workspace package is missing or not executable; the
+          declarative icon theme applies through it on login.
+
+    - name: Verify the Qt6 D-Bus tool for the generated Plasma scripts
+      ansible.builtin.stat:
+        path: /usr/bin/qdbus6
+      register: qdbus6_command
+
+    - name: Require the Qt6 D-Bus tool for the generated Plasma scripts
+      ansible.builtin.assert:
+        that:
+          - qdbus6_command.stat.exists
+          - qdbus6_command.stat.executable
+        fail_msg: >-
+          /usr/bin/qdbus6 from the qdbus-qt6 package is missing or not
+          executable; plasma-manager's generated panel and wallpaper scripts
+          call it through the repository's qdbus wrapper.
+
+    - name: Verify the systemd display-manager selection
+      ansible.builtin.stat:
+        path: /etc/systemd/system/display-manager.service
+      register: display_manager_service
+
+    - name: Inspect the Debian display-manager selection
+      ansible.builtin.slurp:
+        src: /etc/X11/default-display-manager
+      register: default_display_manager
+      failed_when: false
+
+    - name: Require SDDM as the selected display manager
+      # The Kubuntu default. Both markers are distro-owned and must stay
+      # intact; this repository neither creates nor overrides them.
+      ansible.builtin.assert:
+        that:
+          - display_manager_service.stat.islnk | default(false)
+          - display_manager_service.stat.lnk_source is match('(/usr)?/lib/systemd/system/sddm\.service')
+          - default_display_manager.content is defined
+          - default_display_manager.content | b64decode | trim == '/usr/bin/sddm'
+        fail_msg: >-
+          SDDM is not the selected display manager
+          (/etc/systemd/system/display-manager.service ->
+          {{ display_manager_service.stat.lnk_source | default('missing') }},
+          /etc/X11/default-display-manager ->
+          {{ (default_display_manager.content | default('') | b64decode | trim) or 'missing' }}).
+          Restore the Kubuntu default with 'sudo dpkg-reconfigure sddm'
+          before re-running; the playbook does not rewrite these files.
+
+    - name: Discover the enabled system services
+      ansible.builtin.service_facts:
+
+    - name: Require the enabled Kubuntu base services
+      # Read-only verification of services the desktop depends on. SDDM and
+      # NetworkManager must be enabled; udisks2 and upower must be present
+      # (their activation policy is the distro's choice).
+      ansible.builtin.assert:
+        that:
+          - "'sddm.service' in ansible_facts.services"
+          - ansible_facts.services['sddm.service'].status == 'enabled'
+          - "'NetworkManager.service' in ansible_facts.services"
+          - ansible_facts.services['NetworkManager.service'].status == 'enabled'
+          - "'udisks2.service' in ansible_facts.services"
+          - "'upower.service' in ansible_facts.services"
+        fail_msg: >-
+          The Kubuntu base services are not in the expected state:
+          sddm.service or NetworkManager.service is not enabled, or
+          udisks2.service/upower.service is not present. Inspect
+          'systemctl status' for the reported units and restore the Kubuntu
+          defaults; this playbook does not enable or start services.
+
+    - name: Install the 2-in-1 screen-rotation sensor service
+      # The Dell XPS 13 7390 2-in-1 needs iio-sensor-proxy for automatic
+      # screen rotation and tablet-mode detection. kubuntu-desktop already
+      # depends on it; this converges a minimal, explicitly chosen Plasma
+      # selection. Scoped by the inventory's sensor_profile, so the other
+      # hosts never receive it.
       ansible.builtin.apt:
-        name:
-          - sddm
-          - dbus-user-session
-          - libpam-systemd
-          - libpam-modules
-          - polkitd
-          - network-manager
-          - netplan.io
-          - udisks2
-          - upower
-          - power-profiles-daemon
-          - accountsservice
-          - pipewire-audio
-          # Ubuntu's SDDM greeter runs on the distro-default X11 backend with
-          # X11.ServerPath=/usr/bin/X. The xserver-xorg metapackage brings in
-          # xserver-xorg-core, which provides /usr/bin/X and /usr/bin/Xorg plus
-          # the standard input/video driver stack. xwayland is kept because it
-          # only runs X clients inside the Nix Wayland user session.
-          - xserver-xorg
-          - xwayland
+        name: iio-sensor-proxy
         state: present
         update_cache: true
         cache_valid_time: 3600
-        # Do not start a second display manager inside a running desktop.
-        policy_rc_d: 101
-
-    - name: Create system configuration directories
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: directory
-        owner: root
-        group: root
-        mode: "0755"
-      loop:
-        - /etc/sddm.conf.d
-        - /usr/local/share/wayland-sessions
-        - /etc/tmpfiles.d
-        - /etc/X11
-        - /etc/netplan
-
-    - name: Select NetworkManager as the global Netplan renderer
-      ansible.builtin.copy:
-        dest: /etc/netplan/50-network-manager.yaml
-        owner: root
-        group: root
-        mode: "0600"
-        content: |
-          network:
-            version: 2
-            renderer: NetworkManager
-      # Only the global renderer is managed; existing interface definitions and
-      # NetworkManager-generated 90-NM-*.yaml profiles stay untouched.
-      notify: Apply Netplan configuration
-
-    - name: Publish the Nix Plasma session to SDDM
-      # TryExec is intentionally omitted: SDDM evaluates it as the
-      # unprivileged pre-login sddm user, which cannot access the launcher
-      # beneath jonas's private home, so the greeter would hide this session
-      # before authentication. The pre-task assertion checks the launcher and
-      # the authenticated jonas executes Exec; home-directory permissions must
-      # remain unchanged.
-      ansible.builtin.copy:
-        dest: /usr/local/share/wayland-sessions/plasma-nix.desktop
-        owner: root
-        group: root
-        mode: "0644"
-        content: |
-          [Desktop Entry]
-          Name=Plasma (Nix Wayland)
-          Comment=Plasma Wayland managed by Home Manager
-          Exec=/home/jonas/.nix-profile/bin/start-plasma-workstation
-          Type=Application
-          DesktopNames=KDE
-
-    - name: Configure SDDM session discovery
-      ansible.builtin.copy:
-        dest: /etc/sddm.conf.d/10-workstation.conf
-        owner: root
-        group: root
-        mode: "0644"
-        content: |
-          [Wayland]
-          SessionDir=/usr/local/share/wayland-sessions,/usr/share/wayland-sessions
-          [Users]
-          RememberLastSession=true
-
-    - name: Inspect Ubuntu's unix_chkpwd helper
-      # Deliberately placed after the apt task instead of in pre_tasks: on a
-      # minimized host the package task must first have the opportunity to
-      # install libpam-modules and its libpam-modules-bin dependency, which
-      # supplies /usr/sbin/unix_chkpwd.
-      ansible.builtin.stat:
-        path: /usr/sbin/unix_chkpwd
-      register: ubuntu_unix_chkpwd
-
-    - name: Require Ubuntu's setgid shadow helper for Nix pam_unix
-      # The exact mode check is intentional: it preserves Ubuntu's
-      # setgid-shadow helper and rejects a setuid-root variant or an
-      # unprivileged variant that could not read shadow entries for the user.
-      ansible.builtin.assert:
-        that:
-          - ubuntu_unix_chkpwd.stat.exists
-          - ubuntu_unix_chkpwd.stat.isreg
-          - ubuntu_unix_chkpwd.stat.executable
-          - ubuntu_unix_chkpwd.stat.pw_name == 'root'
-          - ubuntu_unix_chkpwd.stat.gr_name == 'shadow'
-          - ubuntu_unix_chkpwd.stat.mode == '2755'
-        fail_msg: >-
-          Ubuntu must keep /usr/sbin/unix_chkpwd as a root:shadow regular file
-          with mode 2755; Nix's pam_unix.so performs the privileged shadow
-          check through that helper contract. Restore the libpam-modules-bin
-          helper instead of relaxing the helper, /etc/shadow or
-          home-directory permissions.
-
-    - name: Create the Nix PAM wrapper runtime directory
-      # The non-root lock-screen process must be able to traverse this path.
-      ansible.builtin.file:
-        path: /run/wrappers/bin
-        state: directory
-        owner: root
-        group: root
-        mode: "0755"
-
-    - name: Expose Ubuntu's helper at the Nix wrapper path
-      # Nix's pam_unix.so executes /run/wrappers/bin/unix_chkpwd. The symlink
-      # itself carries no mode or setgid bits; executing it applies the
-      # target helper's own root:shadow 2755 ownership and mode.
-      ansible.builtin.file:
-        src: /usr/sbin/unix_chkpwd
-        dest: /run/wrappers/bin/unix_chkpwd
-        state: link
-        force: true
-
-    - name: Persist the Nix PAM helper path across reboots
-      # Independent of the graphics tmpfiles file. The explicit directory
-      # entries make traversal ownership and mode deterministic, and L+
-      # replaces a stale destination and recreates the link on the volatile
-      # /run filesystem after reboot.
-      ansible.builtin.copy:
-        dest: /etc/tmpfiles.d/nix-pam.conf
-        owner: root
-        group: root
-        mode: "0644"
-        content: |
-          d /run/wrappers 0755 root root -
-          d /run/wrappers/bin 0755 root root -
-          L+ /run/wrappers/bin/unix_chkpwd - - - - /usr/sbin/unix_chkpwd
-
-    - name: Validate and apply the persistent helper path now
-      # Validates the tmpfiles configuration on every apply and makes the
-      # directory ownership and mode deterministic. The Ansible symlink task
-      # above already produced the same immediate end state, so no change is
-      # reported.
-      ansible.builtin.command: /usr/bin/systemd-tmpfiles --create /etc/tmpfiles.d/nix-pam.conf
-      changed_when: false
-
-    - name: Configure Plasma screen-lock authentication with the matching Nix PAM module
-      # The short module name makes Nix libpam resolve pam_unix.so in its own
-      # module directory, whose libcrypt.so.2 dependency loads inside the Nix
-      # process. The privileged shadow check runs in the separate Ubuntu
-      # unix_chkpwd helper process reached through /run/wrappers/bin, so
-      # Ubuntu's pam_unix.so and its unavailable libcrypt.so.1 dependency are
-      # never cross-loaded inside the lock screen.
-      ansible.builtin.copy:
-        dest: /etc/pam.d/kde
-        owner: root
-        group: root
-        mode: "0644"
-        content: |
-          auth required pam_unix.so
-          account required pam_unix.so
-
-    - name: Resolve the Home Manager graphics closure
-      ansible.builtin.stat:
-        path: "{{ workstation_home }}/.local/share/workstation/gpu-drivers"
-      register: gpu_drivers
-
-    - name: Require an immutable graphics closure
-      ansible.builtin.assert:
-        that:
-          - gpu_drivers.stat.islnk | default(false)
-          - gpu_drivers.stat.lnk_source is match('^/nix/store/')
-
-    - name: Persist Nix Mesa discovery across reboots
-      ansible.builtin.copy:
-        dest: /etc/tmpfiles.d/non-nixos-gpu.conf
-        owner: root
-        group: root
-        mode: "0644"
-        content: "L+ /run/opengl-driver - - - - {{ gpu_drivers.stat.lnk_source }}\n"
-
-    - name: Make the current Nix Mesa closure available
-      ansible.builtin.file:
-        src: "{{ gpu_drivers.stat.lnk_source }}"
-        dest: /run/opengl-driver
-        state: link
-
-    - name: Discover installed display-manager services
-      ansible.builtin.service_facts:
-
-    - name: Disable previous display managers for the next boot
-      ansible.builtin.systemd_service:
-        name: "{{ item }}"
-        enabled: false
-      when: item in ansible_facts.services
-      loop:
-        - greetd.service
-        - gdm3.service
-        - lightdm.service
-
-    - name: Select SDDM as the system display manager
-      ansible.builtin.file:
-        src: /usr/lib/systemd/system/sddm.service
-        dest: /etc/systemd/system/display-manager.service
-        state: link
-        force: true
-
-    - name: Record the Debian display-manager selection
-      ansible.builtin.copy:
-        dest: /etc/X11/default-display-manager
-        content: "/usr/bin/sddm\n"
-        owner: root
-        group: root
-        mode: "0644"
-
-    - name: Enable SDDM for next boot without interrupting the current session
-      ansible.builtin.systemd_service:
-        name: sddm.service
-        enabled: true
-        daemon_reload: true
-
-    - name: Select graphical boot
-      ansible.builtin.file:
-        src: /usr/lib/systemd/system/graphical.target
-        dest: /etc/systemd/system/default.target
-        state: link
-        force: true
-
-    - name: Remove the repository's obsolete Sway session entry
-      ansible.builtin.file:
-        path: /usr/share/wayland-sessions/sway.desktop
-        state: absent
-
-    - name: Enable supporting system services
-      ansible.builtin.systemd_service:
-        name: "{{ item }}"
-        enabled: true
-        state: started
-      loop:
-        - NetworkManager.service
-        - udisks2.service
-        - upower.service
-        - power-profiles-daemon.service
-
-  handlers:
-    - name: Apply Netplan configuration
-      ansible.builtin.command: /usr/sbin/netplan apply
-      changed_when: true
+      when: sensor_profile | default('') == 'iio'
 
 - name: Configure the laptop-xps Intel IPU7 camera stack
   # The second play is scoped by the laptop-xps inventory name so the camera
