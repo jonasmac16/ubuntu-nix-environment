@@ -323,11 +323,8 @@
       when: camera_profile | default('') == 'intel-ipu7'
 
     - name: Trace the root device dependency chain
-      # lsblk -s walks from the mounted root up through its slaves, so a
-      # direct-LUKS root and an LVM-on-LUKS root both expose their crypt
-      # device. The split strips btrfs subvolume suffixes like [/@].
       ansible.builtin.command: >-
-        lsblk -s -n -l -o TYPE,NAME {{ camera_root_source.stdout.split('[') | first }}
+        lsblk -s -n -l -o TYPE,PATH {{ camera_root_source.stdout.split('[') | first }}
       register: camera_root_chain
       changed_when: false
       check_mode: false
@@ -336,8 +333,14 @@
     - name: Record the root encryption state
       ansible.builtin.set_fact:
         camera_root_encrypted: "{{ camera_root_chain.stdout is search('(?m)^crypt\\s') }}"
+        # Grabs the full /dev/... path of the device immediately below the 'crypt' mapper
         camera_luks_device: >-
-          {{ '/dev/' ~ (camera_root_chain.stdout | regex_findall('(?m)^crypt\\s+\\S+\\s*\\n\\S+\\s+(\\S+)') | first | default('')) }}
+          {{ (camera_root_chain.stdout_lines
+
+              | select('search', '^(part|disk|raid|lvm)\\s+/dev/')
+              | first
+
+              | default('')).split() | last | default('') }}
       when: camera_profile | default('') == 'intel-ipu7'
 
     - name: Inspect LUKS enrollment with cryptsetup
