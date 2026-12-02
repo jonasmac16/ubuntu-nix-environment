@@ -284,7 +284,7 @@
           product_name '{{ ansible_facts['product_name'] }}'. Run on the intended
           machine, or remove camera_profile from laptop-xps in the inventory,
           instead of installing camera packages on another XPS generation.
-        when: camera_profile | default('') == 'intel-ipu7'
+      when: camera_profile | default('') == 'intel-ipu7'
 
     - name: Gather package facts for the camera guards
       ansible.builtin.package_facts:
@@ -313,7 +313,7 @@
           installed to detect it; install pciutils or inspect lspci -nn
           manually before re-running instead of installing OEM camera modules
           for an unrecognized camera.
-        when: camera_profile | default('') == 'intel-ipu7'
+      when: camera_profile | default('') == 'intel-ipu7'
 
     - name: Read the root filesystem source device
       ansible.builtin.command: findmnt -n -o SOURCE /
@@ -387,7 +387,7 @@
           completed. Inspect the root LUKS device by hand before re-running;
           the OEM camera transaction is refused while the enrollment type
           cannot be determined safely.
-        when: camera_profile | default('') == 'intel-ipu7'
+      when: camera_profile | default('') == 'intel-ipu7'
 
     - name: Require a passphrase-managed root encryption enrollment
       # A TPM2-unlocked root belongs to the snap-managed TPM-FDE boot path,
@@ -406,7 +406,7 @@
           the volume to passphrase-only LUKS first is a deliberate, separately
           reviewed operation. TPM presence alone, or passphrase-only LUKS, is
           allowed.
-        when: camera_profile | default('') == 'intel-ipu7'
+      when: camera_profile | default('') == 'intel-ipu7'
 
     - name: Collect the current DKMS module state
       ansible.builtin.command: dkms status
@@ -429,7 +429,7 @@
           never removes them automatically. Unrelated DKMS modules are
           preserved, and installing the OEM headers can trigger rebuilds for
           them, so review the collected dkms status output after the migration.
-        when: camera_profile | default('') == 'intel-ipu7'
+      when: camera_profile | default('') == 'intel-ipu7'
 
   tasks:
     - name: Install the Ubuntu OEM archive keyring
@@ -506,9 +506,9 @@
           Dell somerville source and the Ubuntu resolute pockets are
           configured and refreshed, then re-run; a partial or stale set is
           never installed.
-        when:
-          - camera_profile | default('') == 'intel-ipu7'
-          - not ansible_check_mode
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - not ansible_check_mode
 
     - name: Require one coherent OEM kernel and module ABI
       ansible.builtin.assert:
@@ -520,9 +520,9 @@
           {{ camera_kernel_packages | map('extract', camera_candidates) | list }}.
           A mixed ABI would install camera modules that cannot load under the
           booted OEM kernel, so the transaction is refused.
-        when:
-          - camera_profile | default('') == 'intel-ipu7'
-          - not ansible_check_mode
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - not ansible_check_mode
 
     - name: Simulate the OEM camera package transaction
       # Same package list and no-recommends policy as the real install, so the
@@ -558,9 +558,9 @@
           with no Inst lines at all. Inspect the simulation output and the apt
           sources and re-run after correcting them. The real install is
           refused.
-        when:
-          - camera_profile | default('') == 'intel-ipu7'
-          - not ansible_check_mode
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - not ansible_check_mode
 
     - name: Install the OEM kernel and camera stack
       # install_recommends: false avoids unrelated OEM accessories and BPF
@@ -599,9 +599,9 @@
           and/or linux-firmware, the OEM image's hard firmware dependency, was
           absent. Inspect the apt history and the camera package origins
           before re-running.
-        when:
-          - camera_profile | default('') == 'intel-ipu7'
-          - not ansible_check_mode
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - not ansible_check_mode
 
     - name: Enable the camera relay for the next boot
       # v4l2-relayd 0.2.0 ships v4l2-relayd.service as a group lead; its
