@@ -508,7 +508,7 @@
               {% set ns.pkg = '' %}
             {% endif %}
           {% endfor %}
-          {{ result }}
+          {{ result | to_json | from_json }}
       when:
         - camera_profile | default('') == 'intel-ipu7'
         - not ansible_check_mode
