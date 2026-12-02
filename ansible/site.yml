@@ -336,7 +336,9 @@
         cryptsetup status {{ (camera_root_chain.stdout_lines
             | select('search', '^crypt\\s+')
 
-            | first).split() | last }}
+            | first
+
+            | default('crypt /dev/null')).split() | last }}
       register: camera_crypt_status
       become: true
       changed_when: false
