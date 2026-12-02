@@ -499,11 +499,11 @@
       ansible.builtin.set_fact:
         camera_candidates: >-
           {{ dict(
-               (camera_package_candidates.stdout_lines | reject('match', '^\\s') | map('regex_replace', ':$', '') | list)
+               (camera_package_candidates.stdout_lines | reject('match', '^\s') | map('regex_replace', ':$', '') | list)
                | zip(
                    camera_package_candidates.stdout_lines
-                   | select('match', '^\\s+Candidate:')
-                   | map('regex_replace', '^\\s+Candidate:\\s*', '')
+                   | select('match', '^\s+Candidate:')
+                   | map('regex_replace', '^\s+Candidate:\s*', '')
                    | list
                  )
              ) }}
