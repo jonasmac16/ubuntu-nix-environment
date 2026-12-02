@@ -487,6 +487,8 @@
       # --check the Dell source and refreshed indexes do not really exist, so
       # apt-cache policy would report misleading missing candidates.
       ansible.builtin.command: apt-cache policy {{ camera_packages | join(' ') }}
+      environment:
+        LC_ALL: C
       register: camera_package_candidates
       changed_when: false
       when:
@@ -496,7 +498,17 @@
     - name: Record the OEM camera package candidates
       ansible.builtin.set_fact:
         camera_candidates: >-
-          {{ dict(camera_package_candidates.stdout | regex_findall('(?m)^(\\S+):\\s+Installed: .*\\s+Candidate: (\\S+)')) }}
+          {% set result = {} %}
+          {% set ns = namespace(pkg='') %}
+          {% for line in camera_package_candidates.stdout_lines %}
+            {% if not line.startswith(' ') and line.endswith(':') %}
+              {% set ns.pkg = line[:-1] %}
+            {% elif line.strip().startswith('Candidate:') and ns.pkg != '' %}
+              {% set _ = result.update({ns.pkg: line.split('Candidate:', 1)[1] | trim}) %}
+              {% set ns.pkg = '' %}
+            {% endif %}
+          {% endfor %}
+          {{ result }}
       when:
         - camera_profile | default('') == 'intel-ipu7'
         - not ansible_check_mode
@@ -505,7 +517,7 @@
       ansible.builtin.debug:
         var: camera_candidates
       when: camera_profile | default('') == 'intel-ipu7'
-      
+
     - name: Require resolvable OEM camera package candidates
       ansible.builtin.assert:
         that:
