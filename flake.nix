@@ -132,6 +132,60 @@
           #       python ${./scripts/check-home-config.py} ${self.homeConfigurations.laptop-xps.activationPackage}
           #       touch $out
           #     '';
+          # Evaluate the selected workspace template, assignments and all
+          # three numeric shortcut families for each host without activation.
+          workspace-templates =
+            let
+              expected = {
+                workstation-orcrb = "research";
+                laptop-xps = "compact";
+                laptop-xps-2in1 = "minimal";
+              };
+              profiles = import ./home/plasma-workspace-profiles.nix;
+              applications = import ./home/plasma-workspace-applications.nix;
+              valid =
+                hostname:
+                let
+                  cfg = self.homeConfigurations.${hostname}.config;
+                  plasma = cfg.programs.plasma;
+                  profile = profiles.${expected.${hostname}};
+                  names = map (desktop: desktop.name) profile.desktops;
+                  count = builtins.length names;
+                  shortcuts = plasma.shortcuts.kwin;
+                  rules = plasma.window-rules;
+                  assignments = builtins.filter (rule: rule.apply ? desktops) rules;
+                  checkDesktop =
+                    n: desktop:
+                    builtins.all (
+                      app:
+                      builtins.any (
+                        rule:
+                        rule.description == "Workspace: ${desktop.name} / ${app}"
+                        && rule.apply.desktops.value == "Desktop_${toString n}"
+                        && rule.apply.desktops.apply == "initially"
+                        && rule.match.window-types == 1
+                      ) assignments
+                    ) desktop.apps;
+                in
+                cfg.desktop.workspaces.profile == expected.${hostname}
+                && plasma.kwin.virtualDesktops.names == names
+                && plasma.kwin.virtualDesktops.rows == profile.rows
+                && (builtins.head rules).description == "Wofi launcher"
+                && builtins.length assignments == builtins.length (builtins.attrNames applications)
+                && builtins.all (x: x) (nixpkgs.lib.imap1 checkDesktop profile.desktops)
+                && builtins.all (
+                  n:
+                  let
+                    key = if n == 10 then "0" else toString n;
+                    binding = modifier: if n <= count then "${modifier}+${key}" else [ ];
+                  in
+                  shortcuts."Switch to Desktop ${toString n}" == binding "Meta"
+                  && shortcuts."Window to Desktop ${toString n}" == binding "Meta+Ctrl"
+                  && shortcuts."Move with Window to Desktop ${toString n}" == binding "Meta+Shift"
+                ) (nixpkgs.lib.range 1 10);
+            in
+            assert builtins.all valid hosts;
+            pkgs.runCommand "workspace-templates" { } "touch $out";
           # Validates the extension/asset layout of the built generation:
           # the Nix-managed native extension's manifest and plugin linkage,
           # the data-only plasmoid and KWin script manifests with their exact

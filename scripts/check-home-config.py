@@ -347,7 +347,16 @@ with tempfile.TemporaryDirectory() as temp:
     shortcuts = read_ini(home / ".config/kglobalshortcutsrc")
     assert shortcuts["plasma-manager-commands.desktop"]["launch-wofi"].startswith("Meta+D,")
     assert kwin["Plugins"]["move-windows-to-desktopsEnabled"] == "true"
-    assert kwin["Desktops"]["Number"] == "10"
+    assert kwin["Desktops"]["Number"] == "6"
+    for n, name in enumerate(["Web", "Research", "Writing", "Development", "Comms", "Utilities"], 1):
+        assert kwin["Desktops"][f"Name_{n}"] == name
+        assert kwin["Desktops"][f"Id_{n}"] == f"Desktop_{n}"
+    rules = read_ini(home / ".config/kwinrulesrc")
+    for app, target in [("firefox", 1), ("zotero", 2), ("kate", 4), ("konsole", 4)]:
+        matches = [rules[s] for s in rules.sections() if rules[s].get("Description", "").endswith(f" / {app}")]
+        assert len(matches) == 1, app
+        assert matches[0]["desktops"] == f"Desktop_{target}", app
+        assert matches[0]["desktopsrule"] == "3" and matches[0]["types"] == "1", app
     script = files / ".local/share/kwin/scripts/move-windows-to-desktops"
     assert json.loads((script / "metadata.json").read_text())["KPlugin"]["Id"] == "move-windows-to-desktops"
     assert (script / "contents/code/main.js").is_file()
@@ -356,7 +365,11 @@ with tempfile.TemporaryDirectory() as temp:
         for action, modifier in [("Switch to Desktop", "Meta"),
                                  ("Window to Desktop", "Meta+Ctrl"),
                                  ("Move with Window to Desktop", "Meta+Shift")]:
-            assert shortcuts["kwin"][f"{action} {n}"].startswith(f"{modifier}+{key},")
+            binding = shortcuts["kwin"][f"{action} {n}"]
+            if n <= 6:
+                assert binding.startswith(f"{modifier}+{key},")
+            else:
+                assert binding == "none,,", binding
     assert shortcuts["plasma-manager-commands.desktop"]["launch-konsole"].startswith("Meta+Return,")
     assert shortcuts["org.kde.krunner.desktop"]["_launch"] == "Alt+F2,,"
     for key, binding in [

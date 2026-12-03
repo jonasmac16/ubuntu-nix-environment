@@ -66,13 +66,38 @@ is needed. The repository references the image rather than redistributing it.
 | Meta+I / Meta+Ctrl+D | Increase / decrease master count |
 | Meta+Alt+1 through 9 | Select tiling layout |
 | Meta+Alt+L | Cycle layout |
-| Meta+1 through 9, 0 | Switch desktop |
-| Meta+Shift+1 through 9, 0 | Move window and follow |
-| Meta+Ctrl+1 through 9, 0 | Move window without following |
+| Meta+1 through 9, 0 (active desktops only) | Switch desktop |
+| Meta+Shift+1 through 9, 0 (active desktops only) | Move window and follow |
+| Meta+Ctrl+1 through 9, 0 (active desktops only) | Move window without following |
 | Meta+Tab / Meta+Shift+Tab | Next / previous desktop |
 | Meta+Print / Meta+Shift+Print | Full / region screenshot |
 
-Move-and-follow uses the pinned [Carmanaught KWin script](https://gitlab.com/carmanaught/kwin-scripts), installed by Home Manager. Ten virtual desktops are configured. See `home/plasma-keybindings.nix` for all bindings.
+Move-and-follow uses the pinned [Carmanaught KWin script](https://gitlab.com/carmanaught/kwin-scripts), installed by Home Manager. Numeric bindings follow the selected workspace profile; unused bindings are explicitly cleared. See `home/plasma-keybindings.nix` for all bindings.
+
+### Workspace assignment templates
+
+| Host | Profile | Ordered desktops |
+| --- | --- | --- |
+| `workstation-orcrb` | `research` | Web, Literature, Writing, Code, Compute, Data, Figures, Comms, Media, System |
+| `laptop-xps` | `compact` | Web, Research, Writing, Development, Comms, Utilities |
+| `laptop-xps-2in1` | `minimal` | Web, Work, Code, Other |
+
+Select a different template with `desktop.workspaces.profile` in the host module.
+The ordered definitions in `home/plasma-workspace-profiles.nix` drive desktop
+names, stable IDs (`Desktop_1` etc.) and numeric shortcuts. The class registry
+in `home/plasma-workspace-applications.nix` contains candidate application
+identifiers, not a package list. Native KWin rules apply only to normal windows
+at creation; manual moves remain possible and Kröhnkite controls tiling.
+`desktop.workspaces.assignApplications = false;` disables generated assignments
+without changing desktop names or shortcuts. Wofi remains independent.
+
+Note that new Konsole windows (including Meta+Return) are assigned to the
+Compute/Development/Code workspace. After applying, log out and back in:
+existing desktop IDs may be replaced by the deterministic IDs and session
+restore or manually configured rules referencing old IDs may need adjustment.
+Back up local KWin configuration before the first migration. Check the actual
+window class with `/usr/bin/qdbus6 org.kde.KWin /KWin queryWindowInfo` or
+KWin's Detect Window Properties UI, and update the registry if necessary.
 
 Wofi uses its documented normal-window mode, a KWin placement rule (verified
 against the KWin 6.6 `PlacementPolicy` enum: centered = 5) and a Kröhnkite
@@ -403,9 +428,10 @@ After a real login, verify (the runbook's checklist has the full list):
   Wayland.
 - Wofi opens, floats (centered rule) and launches both distro and Nix
   applications; Kröhnkite tiles real windows and every assigned shortcut
-  works; ten virtual desktops exist.
+  works; the selected profile's named desktops exist. Verify Firefox, Zotero,
+  Kate and Konsole launch on their assigned desktops and can be moved manually.
 - **Nokara appears and works**: it sits immediately after Kickoff on the left
-  of the top panel and shows the ten configured virtual desktops as filled
+  of the top panel and shows the configured virtual desktops as filled
   (`●`) / open (`○`) dots with the declared spacing. Clicking an indicator
   switches desktops, the wheel scrolls and wraps around at both ends,
   middle-click opens Grid View, the settings dialog reflects the

@@ -1,5 +1,13 @@
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
+  # Explicitly clear shortcuts above the active desktop count when changing
+  # profiles; overrideConfig=false otherwise preserves old KConfig entries.
+  desktopCount = builtins.length config.programs.plasma.kwin.virtualDesktops.names;
   desktops = lib.range 1 10;
   key = n: if n == 10 then "0" else toString n;
   bindings =
@@ -7,7 +15,7 @@ let
     lib.listToAttrs (
       map (n: {
         name = "${prefix}${toString n}";
-        value = "${modifier}+${key n}";
+        value = if n <= desktopCount then "${modifier}+${key n}" else [ ];
       }) desktops
     );
   desktopShortcuts =
@@ -164,10 +172,6 @@ in
       // desktopShortcuts;
     };
     configFile."kwinrc" = {
-      Desktops = {
-        Number = 10;
-        Rows = 1;
-      };
       MouseBindings = {
         CommandAllKey = "Meta";
         CommandAll1 = "Move";

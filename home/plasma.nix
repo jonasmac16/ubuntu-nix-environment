@@ -88,6 +88,7 @@ in
   # deliberately contains no KDE application, portal or session binaries.
   imports = [
     ./plasma-keybindings.nix
+    ./plasma-workspaces.nix
     ./plasma-move-follow.nix
   ];
   home.packages = [
@@ -293,8 +294,7 @@ in
           {
             name = "com.n3thshan.nokara";
             config.General = {
-              # A single row of virtual-desktop indicators for the ten
-              # configured desktops (kwinrc Desktops.Number = 10).
+              # A single row of indicators for the selected workspace profile.
               desktopWrapOn = true;
               singleRow = true;
               showAddDesktop = false;
