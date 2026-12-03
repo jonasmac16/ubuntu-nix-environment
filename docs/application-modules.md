@@ -8,7 +8,7 @@ Firefox installs signed AMO extensions and updates them independently of Nix.
 Zotero retains its existing version-pinned policy. Consent-O-Matic and I Still
 Don't Care About Cookies may overlap; disable one if a site misbehaves.
 
-The five FirefoxPWA entries use stable identifiers and manifest-less website
+The six FirefoxPWA entries use stable identifiers and manifest-less website
 mode so authenticated portals need not publish a public manifest. Sign in with
 the Oxford account. Verify the SharePoint tenant and redirect destinations;
 change the URLs if Oxford uses a different tenant. The FirefoxPWA runtime may
@@ -84,3 +84,12 @@ native messaging, then `:source` to load the managed configuration. Back
 up an existing ~/.config/tridactyl/tridactylrc before activation if present.
 Native messaging enables local operations requested by the extension; only
 add trusted commands to the configuration. Live testing is still required.
+
+## Scientific illustration and diagrams
+
+All hosts receive yEd Graph Editor (pkgs.yed, version 3.25.1 in the pinned
+nixpkgs revision), with a declarative desktop entry, and a BioRender FirefoxPWA
+using the official sign-in URL. yEd is proprietary freeware and its pinned
+source uses an archived upstream download; fetching/building remains unverified.
+BioRender recommends Chrome, so verify FirefoxPWA login and editor behavior
+before relying on it. Institutional authentication remains user-managed.

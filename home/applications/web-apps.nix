@@ -25,6 +25,11 @@
           name = "Oxford OneDrive";
           url = "https://www.microsoft365.com/launch/onedrive";
         };
+        "01J00000000000000000000006" = {
+          name = "BioRender";
+          url = "https://app.biorender.com/user/signin";
+          desktopEntry.categories = [ "Science" "Graphics" ];
+        };
       };
     };
   };
