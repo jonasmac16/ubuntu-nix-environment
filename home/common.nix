@@ -35,4 +35,9 @@
   targets.genericLinux.enable = true;
   fonts.fontconfig.enable = true;
   xdg.enable = true;
+  # Enable experimental nix commands
+  nix.settings.experimental-features = [
+    "nix-command"
+    "flakes"
+  ];
 }
