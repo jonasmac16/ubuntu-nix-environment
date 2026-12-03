@@ -4,6 +4,7 @@
   imports = [
     ../applications/development.nix
     ../applications/imaging.nix
+    ../applications/workflows.nix
   ];
 
   desktop.workspaces.profile = "research";

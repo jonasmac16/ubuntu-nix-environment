@@ -93,3 +93,28 @@ using the official sign-in URL. yEd is proprietary freeware and its pinned
 source uses an archived upstream download; fetching/building remains unverified.
 BioRender recommends Chrome, so verify FirefoxPWA login and editor behavior
 before relying on it. Institutional authentication remains user-managed.
+
+## Computational workflows
+
+The research workstation and laptop-xps import home/applications/workflows.nix
+for Nextflow (26.10.0 in the pinned nixpkgs), with its packaged Java runtime.
+Ansible installs Apptainer from Ubuntu 26.04 universe on those same hosts
+(apptainer_enabled in inventory). The 2-in-1 is excluded by default; enable
+both the module and inventory flag to add it. No global namespace/AppArmor
+relaxation or setuid installation is performed. Pipeline configuration,
+container caches and execution profiles remain writable and project-owned.
+
+Validate as the regular user after deployment:
+
+```sh
+apptainer version
+nextflow -version
+apptainer exec docker://alpine:3.22 /bin/true
+nextflow run hello
+```
+
+For pipelines that support it, select their Apptainer profile (often
+`-profile apptainer`); otherwise use Nextflow's `-with-apptainer` with
+a pipeline that defines container images. Verify actual container execution
+on Ubuntu, including AppArmor/user namespaces and GPU support if needed.
+Do not disable AppArmor globally to fix a runtime error.

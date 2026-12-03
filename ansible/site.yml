@@ -254,6 +254,16 @@
         - tailscale_enabled | default(false) | bool
         - not ansible_check_mode
 
+    - name: Install the Ubuntu Apptainer container runtime
+      # Ubuntu owns kernel namespace and AppArmor integration. Do not
+      # disable security restrictions globally or install a setuid variant.
+      ansible.builtin.apt:
+        name: apptainer
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      when: apptainer_enabled | default(false) | bool
+
     - name: Install the 2-in-1 screen-rotation sensor service
       # The Dell XPS 13 7390 2-in-1 needs iio-sensor-proxy for automatic
       # screen rotation and tablet-mode detection. kubuntu-desktop already
