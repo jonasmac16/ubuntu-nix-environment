@@ -2,10 +2,14 @@
 let
   desktops = lib.range 1 10;
   key = n: if n == 10 then "0" else toString n;
-  bindings = prefix: modifier: lib.listToAttrs (map (n: {
-    name = "${prefix}${toString n}";
-    value = "${modifier}+${key n}";
-  }) desktops);
+  bindings =
+    prefix: modifier:
+    lib.listToAttrs (
+      map (n: {
+        name = "${prefix}${toString n}";
+        value = "${modifier}+${key n}";
+      }) desktops
+    );
   desktopShortcuts =
     bindings "Switch to Desktop " "Meta"
     // bindings "Window to Desktop " "Meta+Ctrl"
@@ -14,24 +18,67 @@ in
 {
   programs.plasma = {
     hotkeys.commands = {
-      launch-wofi = { key = "Meta+D"; logs.enabled = false; command = "${pkgs.wofi}/bin/wofi --show drun"; };
-      launch-konsole = { key = "Meta+Return"; logs.enabled = false; command = "/usr/bin/konsole"; };
-      launch-file-manager = { key = "Meta+E"; logs.enabled = false; command = "/usr/bin/dolphin"; };
-      launch-search = { key = "Meta+S"; logs.enabled = false; command = "/usr/bin/krunner"; };
-      launch-browser = { key = "Meta+B"; logs.enabled = false; command = "/usr/bin/xdg-open https://www.google.com/"; };
-      launch-system-settings = { key = "Meta+Shift+E"; logs.enabled = false; command = "/usr/bin/systemsettings"; };
-      launch-global-theme = { key = "Meta+T"; logs.enabled = false; command = "/usr/bin/systemsettings kcm_lookandfeel"; };
-      launch-display-settings = { key = "Meta+Alt+D"; logs.enabled = false; command = "/usr/bin/systemsettings kcm_kscreen"; };
-      launch-shortcut-settings = { key = "Meta+Shift+K"; logs.enabled = false; command = "/usr/bin/systemsettings kcm_keys"; };
+      launch-wofi = {
+        key = "Meta+D";
+        logs.enabled = false;
+        command = "${pkgs.wofi}/bin/wofi --show drun";
+      };
+      launch-konsole = {
+        key = "Meta+Return";
+        logs.enabled = false;
+        command = "/usr/bin/konsole";
+      };
+      launch-file-manager = {
+        key = "Meta+E";
+        logs.enabled = false;
+        command = "/usr/bin/dolphin";
+      };
+      launch-search = {
+        key = "Meta+S";
+        logs.enabled = false;
+        command = "/usr/bin/krunner";
+      };
+      launch-browser = {
+        key = "Meta+B";
+        logs.enabled = false;
+        command = "/usr/bin/xdg-open https://www.google.com/";
+      };
+      launch-system-settings = {
+        key = "Meta+Shift+E";
+        logs.enabled = false;
+        command = "/usr/bin/systemsettings";
+      };
+      launch-global-theme = {
+        key = "Meta+T";
+        logs.enabled = false;
+        command = "/usr/bin/systemsettings kcm_lookandfeel";
+      };
+      launch-display-settings = {
+        key = "Meta+Alt+D";
+        logs.enabled = false;
+        command = "/usr/bin/systemsettings kcm_kscreen";
+      };
+      launch-shortcut-settings = {
+        key = "Meta+Shift+K";
+        logs.enabled = false;
+        command = "/usr/bin/systemsettings kcm_keys";
+      };
     };
     shortcuts = {
       "org.kde.spectacle.desktop" = {
-      FullScreenScreenShot = "Meta+Print";
-      RectangularRegionScreenShot = [ "Meta+Shift+Print" "Meta+Shift+S" "Alt+Shift+S" ];
-      ActiveWindowScreenShot = "Alt+Print";
-    };
+        FullScreenScreenShot = "Meta+Print";
+        RectangularRegionScreenShot = [
+          "Meta+Shift+Print"
+          "Meta+Shift+S"
+          "Alt+Shift+S"
+        ];
+        ActiveWindowScreenShot = "Alt+Print";
+      };
       "org.kde.krunner.desktop"._launch = "Alt+F2";
-      ksmserver."Lock Session" = [ "Ctrl+Alt+L" "Screensaver" ];
+      ksmserver."Lock Session" = [
+        "Ctrl+Alt+L"
+        "Screensaver"
+      ];
       kwin = {
         "Window Close" = "Meta+Q";
         "Window Maximize" = "Meta+F";
@@ -41,9 +88,18 @@ in
         "Edit Tiles" = "Meta+Ctrl+T";
         "Overview" = "Meta+A";
         "Grid View" = "Meta+Ctrl+Tab";
-        "Walk Through Windows" = [ "Alt+Tab" "Meta+Ctrl+S" ];
-        "Switch to Next Desktop" = [ "Meta+Tab" "Meta+." ];
-        "Switch to Previous Desktop" = [ "Meta+Shift+Tab" "Meta+," ];
+        "Walk Through Windows" = [
+          "Alt+Tab"
+          "Meta+Ctrl+S"
+        ];
+        "Switch to Next Desktop" = [
+          "Meta+Tab"
+          "Meta+."
+        ];
+        "Switch to Previous Desktop" = [
+          "Meta+Shift+Tab"
+          "Meta+,"
+        ];
         "Window to Next Desktop" = "Meta+Ctrl+]";
         "Window to Previous Desktop" = "Meta+Ctrl+[";
         KrohnkiteToggleFloat = "Meta+Space";
@@ -69,31 +125,54 @@ in
         KrohnkiteFocusRight = "Meta+Right";
         KrohnkiteFocusUp = "Meta+Up";
         KrohnkiteFocusDown = "Meta+Down";
-        KrohnkiteShiftLeft = [ "Meta+Ctrl+Left" "Meta+Alt+Left" "Meta+Shift+H" ];
-        KrohnkiteShiftRight = [ "Meta+Ctrl+Right" "Meta+Alt+Right" "Meta+Shift+L" ];
-        KrohnkiteShiftUp = [ "Meta+Ctrl+Up" "Meta+Alt+Up" ];
-        KrohnkiteShiftDown = [ "Meta+Ctrl+Down" "Meta+Alt+Down" "Meta+Shift+J" ];
+        KrohnkiteShiftLeft = [
+          "Meta+Ctrl+Left"
+          "Meta+Alt+Left"
+          "Meta+Shift+H"
+        ];
+        KrohnkiteShiftRight = [
+          "Meta+Ctrl+Right"
+          "Meta+Alt+Right"
+          "Meta+Shift+L"
+        ];
+        KrohnkiteShiftUp = [
+          "Meta+Ctrl+Up"
+          "Meta+Alt+Up"
+        ];
+        KrohnkiteShiftDown = [
+          "Meta+Ctrl+Down"
+          "Meta+Alt+Down"
+          "Meta+Shift+J"
+        ];
         KrohnkiteShrinkWidth = "Meta+Shift+Left";
         KrohnkitegrowWidth = "Meta+Shift+Right";
         KrohnkiteShrinkHeight = "Meta+Shift+Up";
         KrohnkiteGrowHeight = "Meta+Shift+Down";
-        "Window Quick Tile Left" = [];
-        "Window Quick Tile Right" = [];
-        "Window Quick Tile Top" = [];
-        "Window Quick Tile Bottom" = [];
-        "Switch Window Left" = [];
-        "Switch Window Right" = [];
-        "Switch Window Up" = [];
-        "Switch Window Down" = [];
-        "Switch One Desktop to the Left" = [];
-        "Switch One Desktop to the Right" = [];
-        "Switch One Desktop Up" = [];
-        "Switch One Desktop Down" = [];
-      } // desktopShortcuts;
+        "Window Quick Tile Left" = [ ];
+        "Window Quick Tile Right" = [ ];
+        "Window Quick Tile Top" = [ ];
+        "Window Quick Tile Bottom" = [ ];
+        "Switch Window Left" = [ ];
+        "Switch Window Right" = [ ];
+        "Switch Window Up" = [ ];
+        "Switch Window Down" = [ ];
+        "Switch One Desktop to the Left" = [ ];
+        "Switch One Desktop to the Right" = [ ];
+        "Switch One Desktop Up" = [ ];
+        "Switch One Desktop Down" = [ ];
+      }
+      // desktopShortcuts;
     };
     configFile."kwinrc" = {
-      Desktops = { Number = 10; Rows = 1; };
-      MouseBindings = { CommandAllKey = "Meta"; CommandAll1 = "Move"; CommandAll3 = "Resize"; };
+      Desktops = {
+        Number = 10;
+        Rows = 1;
+      };
+      MouseBindings = {
+        CommandAllKey = "Meta";
+        CommandAll1 = "Move";
+        CommandAll3 = "Resize";
+      };
     };
   };
 }

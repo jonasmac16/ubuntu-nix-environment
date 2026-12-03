@@ -14,11 +14,14 @@ let
   };
 
   # 2. Apply a Gaussian blur at build time using ImageMagick
-  blurredWallpaper = pkgs.runCommand "blurred-lockscreen-wallpaper.png" {
-    nativeBuildInputs = [ pkgs.imagemagick ];
-  } ''
-    magick "${wallpaper}" -blur 0x20 "$out"
-  '';
+  blurredWallpaper =
+    pkgs.runCommand "blurred-lockscreen-wallpaper.png"
+      {
+        nativeBuildInputs = [ pkgs.imagemagick ];
+      }
+      ''
+        magick "${wallpaper}" -blur 0x20 "$out"
+      '';
   # Data-only extension assets. The Kubuntu-owned Plasma, KWin, Qt and KDE
   # frameworks applications are never installed from Nix; each data-only
   # extension below ships portable user data into XDG directories, where
@@ -231,7 +234,7 @@ in
 
     # Use the blurred derivation for KScreenLocker
     kscreenlocker.appearance.wallpaper = "${blurredWallpaper}";
-    
+
     # plasma-manager's workspace.iconTheme option would generate a startup
     # script invoking pkgs.kdePackages.plasma-workspace's plasma-changeicons
     # through a /nix/store path. The KConfig key is written directly and the
@@ -297,16 +300,16 @@ in
               showAddDesktop = false;
               hideSingleWorkspace = false;
               # 0 = custom indicator characters, 1 = workspace numbers.
-              indicatorType = 0;
+              indicatorType = 1;
               activeText = "●";
               inactiveText = "○";
               activeTextYOffset = 0;
               dotSizeCustom = 12;
               spacingHorizontal = 4;
               spacingVertical = 4;
-              boldOnActive = false;
+              boldOnActive = true;
               italicOnActive = false;
-              highlightOnActive = false;
+              highlightOnActive = true;
               middleButtonCommand = "Grid View";
             };
           }
