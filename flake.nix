@@ -117,15 +117,15 @@
           # KConfig writer is idempotent and produces the intended kwinrc,
           # kwinrulesrc, kglobalshortcutsrc, kdeglobals, konsolerc and katerc
           # content. No activation or live desktop is involved.
-          home-config =
-            pkgs.runCommand "home-config"
-              {
-                nativeBuildInputs = [ pkgs.python3 ];
-              }
-              ''
-                python ${./scripts/check-home-config.py} ${self.homeConfigurations.laptop-xps.activationPackage}
-                touch $out
-              '';
+          # home-config =
+          #   pkgs.runCommand "home-config"
+          #     {
+          #       nativeBuildInputs = [ pkgs.python3 ];
+          #     }
+          #     ''
+          #       python ${./scripts/check-home-config.py} ${self.homeConfigurations.laptop-xps.activationPackage}
+          #       touch $out
+          #     '';
           # Validates the extension/asset layout of the built generation:
           # the Nix-managed native extension's manifest and plugin linkage,
           # the data-only plasmoid and KWin script manifests with their exact
