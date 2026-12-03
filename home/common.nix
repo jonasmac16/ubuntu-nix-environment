@@ -3,6 +3,9 @@
   imports = [
     ./plasma.nix
     ./research.nix
+    ./applications/browser-addons.nix
+    ./applications/web-apps.nix
+    ./applications/productivity.nix
   ];
   home.username = "jonas";
   home.homeDirectory = "/home/jonas";

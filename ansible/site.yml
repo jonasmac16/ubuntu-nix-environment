@@ -230,6 +230,30 @@
           'systemctl status' for the reported units and restore the Kubuntu
           defaults; this playbook does not enable or start services.
 
+    - name: Install distro-integrated networking and FUSE tools
+      ansible.builtin.apt:
+        name:
+          - network-manager-openconnect
+          - sshfs
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install Tailscale from configured signed apt sources
+      ansible.builtin.apt:
+        name: tailscale
+        state: present
+      when: tailscale_enabled | default(false) | bool
+
+    - name: Enable Tailscale daemon
+      ansible.builtin.systemd_service:
+        name: tailscaled.service
+        enabled: true
+        state: started
+      when:
+        - tailscale_enabled | default(false) | bool
+        - not ansible_check_mode
+
     - name: Install the 2-in-1 screen-rotation sensor service
       # The Dell XPS 13 7390 2-in-1 needs iio-sensor-proxy for automatic
       # screen rotation and tablet-mode detection. kubuntu-desktop already
