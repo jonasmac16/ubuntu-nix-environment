@@ -57,29 +57,58 @@ user applications and configuration only. Verified facts behind the rebase:
 - Extension composition was verified by inspecting the pinned sources:
   Kröhnkite 0.9.9.2 is a `declarativescript` KWin package (pure QML/JS, no
   native library); Window Title Fork (`bd470d2f`) is pure QML; PlasMusic
-  Toolbar 4.3.1 is a `stdenvNoCC` data copy; **Kara (`64a843c8`) contains a
-  native C++ QML plugin linked to `KWin::kwin`/`LibTaskManager`, and Panel
-  Colorizer 8.0.0 is a CMake build against `plasma-desktop` plus a
-  self-contained Nix-wrapped Python helper.** No Kubuntu package exists for
-  either, so the repository owner decided to install and manage them from
-  Nix: plasma-manager's panel module installs both widget packages into the
-  profile, distro plasmashell discovers the applets through the
-  generic-Linux `XDG_DATA_DIRS` (profile share), and the compiled QML
-  modules resolve through a Home Manager-managed
+  Toolbar 4.3.1 is a `stdenvNoCC` data copy; **Nokara (`bf0d003`) is pure
+  QML/JavaScript with a kcfg configuration schema and no native library;
+  and Panel Colorizer 8.0.0 is a CMake build against `plasma-desktop` plus
+  a self-contained Nix-wrapped Python helper.** No Kubuntu package exists
+  for Panel Colorizer, so the repository owner decided to install and
+  manage it from Nix: plasma-manager's panel module installs the widget
+  package into the profile, distro plasmashell discovers the applet
+  through the generic-Linux `XDG_DATA_DIRS` (profile share), and the
+  compiled QML module resolves through a Home Manager-managed
   `~/.config/plasma-workspace/env/nix-native-extensions.sh` script. That
   mechanism is verified from source on both sides: Plasma 6.6's
   `startplasma.cpp` `runEnvironmentScripts()` sources
-  `plasma-workspace/env/*.sh`, and Kara's own upstream `install.sh` uses
-  exactly this route for a user-managed distro install. The script only
-  **appends** the profile's `lib/qt-6/qml` (containing only
-  `org/dhruv8sh/kara` and `org/kde/plasma/panelcolorizer` — unique import
-  names that cannot shadow distro modules) to `QML_IMPORT_PATH`/
-  `QML2_IMPORT_PATH`. The trade-off is explicit and live-gated: the plugins
-  are compiled against the Nix Plasma 6.8/Qt 6.12 stack while the distro
-  shell runs Plasma 6.6/Qt 6.10, so loading them on the real host is a
-  mandatory verification step (missing-symbol failures are possible and
-  documented as such). Every other native extension must still follow the
-  distro-native `.deb` route in the runbook.
+  `plasma-workspace/env/*.sh`. The script only **appends** the profile's
+  `lib/qt-6/qml` (containing only `org/kde/plasma/panelcolorizer` — a
+  unique import name that cannot shadow distro modules) to
+  `QML_IMPORT_PATH`/`QML2_IMPORT_PATH`. The trade-off is explicit and
+  live-gated: the plugin is compiled against the Nix Plasma 6.8/Qt 6.12
+  stack while the distro shell runs Plasma 6.6/Qt 6.10, so loading it on
+  the real host is a mandatory verification step (missing-symbol failures
+  are possible and documented as such). Every other native extension must
+  still follow the distro-native `.deb` route in the runbook.
+- **Nokara replaced the retired Kara applet** in the top panel's left side
+  (Kickoff → Nokara → Window Title). Kara's route was a native C++ QML
+  plugin installed into the Nix profile together with a second entry in the
+  `plasma-workspace/env` QML import path; Nokara needs neither, so the
+  profile now carries exactly one Nix-native extension and the env script
+  exactly one module. Nokara's applet ID is `com.n3thshan.nokara`, its
+  declared minimum Plasma API version is 6.6, and it is installed as
+  portable user data at
+  `~/.local/share/plasma/plasmoids/com.n3thshan.nokara` by a `stdenvNoCC`
+  data copy of the pinned revision's `metadata.json` and `contents/`. Its
+  declarative panel configuration (single row, wraparound, filled/open dot
+  characters, explicit spacing, Grid View on middle-click) is written
+  through plasma-manager's generic `config.General` support and asserted
+  in the generated panel script.
+- **Three upstream defects in Nokara's settings dialog** were found by
+  reading the pinned `contents/ui/configGeneral.qml` and recorded here so a
+  live tester does not read them as a regression of this configuration:
+  (a) the `radiusSlider` and the `hideSingleWorkspace` check box have no
+  `cfg_radiusFactor` / `cfg_hideSingleWorkspace` property aliases, so the
+  dialog does not write those two keys back; (b) the active/inactive
+  indicator text fields are initialised from `Plasmoid.configuration.activeDot`
+  and `Plasmoid.configuration.inactiveDot`, which do not exist in the
+  applet's kcfg schema (the schema's keys are `activeText` and
+  `inactiveText`), so those two fields can start out empty even though the
+  widget itself renders the configured characters. The **runtime** applet
+  (`contents/ui/DesktopRepresentation.qml`) reads `activeText` and
+  `inactiveText` correctly, so the declared dot characters do take effect
+  on the panel. The repository does not patch Nokara's settings UI.
+  `radiusFactor` is intentionally left at its upstream default because it
+  only sizes the highlight rectangle, which `highlightOnActive = false`
+  keeps hidden.
 - `home.stateVersion` is `"26.11"` (in the pinned Home Manager's enum) — an
   explicit, user-directed migration from `25.11`, checked against the
   pinned Home Manager's own `rl-2611.md` state-version delta (Darwin
@@ -87,13 +116,17 @@ user applications and configuration only. Verified facts behind the rebase:
   `programs.claude-code.configDir`): none of those options is used by this
   configuration, and the Linux Firefox `configPath` is pinned explicitly in
   `home/research.nix`.
-- `flake.lock` changed exactly once in the rebase plus one owner-directed
-  restoration: the `kara-source` input was removed with the first
-  Nix-no-build decision, then re-added — now **pinned by revision**
+- `flake.lock` changed exactly once in the rebase plus two owner-directed
+  changes: the `kara-source` input was removed with the first
+  Nix-no-build decision, then re-added — pinned by revision
   (`github:dhruv8sh/kara/64a843c…`) — when the owner chose to manage Kara
   and Panel Colorizer from Nix; the locked narHash
-  (`sha256-UZ3D4FtDuF4wT2EmnbioyHu19wVNYl0mQNZly5b4Mik=`) is identical to
-  the pre-rebase pin, and every other pin is byte-identical throughout.
+  (`sha256-UZ3D4FtDuF4wT2EmnbioyHu19wVNYl0mQNZly5b4Mik=`) was identical to
+  the pre-rebase pin. In the Kara → Nokara replacement the `kara-source`
+  node was removed and `nokara-source` was added at
+  `github:n3thshan/nokara/bf0d003b856bfdb8b43d6767488e794bfbb03c2d`
+  (`narHash` `sha256-Yll05cqrmUlBHTurbSi94qkEjQj8tDC9paBRjdLicOE=`); no
+  other input was touched, and every other pin is byte-identical throughout.
 - `targets.genericLinux.gpu` is disabled: the distro owns Mesa/GL, and the
   module's activation would otherwise advertise a `/run/opengl-driver`
   setup built from Nix. Consequence to verify live: Nix applications that
@@ -106,25 +139,36 @@ user applications and configuration only. Verified facts behind the rebase:
 builds all three Home Manager activation packages and the two sandboxed
 generation checks (`home-config`, `desktop-assets`). They verify the built
 outputs, not a live desktop: no Nix KDE application, session or portal
-runtime in the profile beyond the two sanctioned Nix-managed extensions,
-distro-only commands in the generated startup scripts, extension metadata
-and applet IDs, native-plugin exclusion from the data-only extensions plus
-linkage resolution of the two sanctioned natives, the wallpaper decode, the
-hotkey desktop entry, KConfig writer idempotence with exact
+runtime in the profile beyond the one sanctioned Nix-managed native
+extension, distro-only commands in the generated startup scripts, extension
+metadata and applet IDs, native-plugin exclusion from the data-only
+extensions plus linkage resolution of the sanctioned native, the wallpaper
+decode, the hotkey desktop entry, KConfig writer idempotence with exact
 `kwinrc`/`kwinrulesrc`/`kglobalshortcutsrc`/`kdeglobals`/`konsolerc`/`katerc`
-content, and the Bash autostart retry semantics. `scripts/test-deployment.py`
-stub-verifies the apply order (preflight → Ansible → build → activate →
-postflight), every fail-fast path, `--check` isolation and the lock pins.
-`scripts/check-kubuntu` is the read-only on-host runtime checker.
+content, the Nokara panel entry's position and declared configuration
+values, and the Bash autostart retry semantics.
+`scripts/test-deployment.py` stub-verifies the apply order (preflight →
+Ansible → build → activate → postflight), every fail-fast path, `--check`
+isolation and the lock pins. `scripts/check-kubuntu` is the read-only
+on-host runtime checker.
+
+The Kara → Nokara replacement was verified by the repository checks
+(`scripts/check` passing on the working tree, the built profile carrying
+only `luisbocanegra.panel.colorizer` as a Nix-native extension, the built
+user data carrying Nokara's complete QML assets and no `.so`, and the
+generated panel script containing the Kickoff → Nokara → Window Title order
+with all fifteen declared Nokara configuration values). **No live Plasma
+session was run**, so Nokara's rendering, desktop switching, Grid View and
+settings persistence on Plasma 6.6 remain unverified.
 
 Not verified here and never claimed: the real Kubuntu installer, a live
 SDDM→Plasma login, portals/file dialogs, session environment propagation
 through SDDM's `wayland-session` profile sourcing, extension loading in a
-6.6 session (including Kröhnkite tiling), the camera transaction and OEM
-boot on `laptop-xps`, `iio-sensor-proxy` behavior on the 2-in-1, and NVIDIA
-compute on the workstation. These run on the target hosts/VMs following
-`docs/kubuntu-migration.md`; `docs/validation.md` records their outcomes
-only after they are actually executed.
+6.6 session (including Nokara's behaviour and Kröhnkite tiling), the camera
+transaction and OEM boot on `laptop-xps`, `iio-sensor-proxy` behavior on
+the 2-in-1, and NVIDIA compute on the workstation. These run on the target
+hosts/VMs following `docs/kubuntu-migration.md`; `docs/validation.md`
+records their outcomes only after they are actually executed.
 
 ## Historical record: the retired Ubuntu-Server/Nix-Plasma architecture
 
@@ -143,7 +187,8 @@ documented migration only.
 | plasma-manager | `a19a2a029fa180911bd89c554dca1616e10f4c1d` |
 | Nix Plasma / KWin (retired) | 6.8.0 |
 | Kröhnkite | 0.9.9.2, maintained Codeberg source |
-| Kara source (Nix-managed) | upstream `64a843c82cfca7e278727aede3801a04dd95556c` (rev-pinned input) |
+| Kara source (retired; Nix-managed) | upstream `64a843c82cfca7e278727aede3801a04dd95556c` (rev-pinned input, removed 2026-12-03) |
+| Nokara source (current; data-only) | upstream `bf0d003b856bfdb8b43d6767488e794bfbb03c2d` (rev-pinned input) |
 | Window Title Fork | harunkrl fork, `bd470d2f8b860b28795f9c8a73aec1b98924c5d0` |
 | Panel Colorizer (Nix-managed) | 8.0.0 |
 | PlasMusic Toolbar | 4.3.1 |
@@ -334,9 +379,12 @@ notices, not playbook lint failures.
   `write_config.py`)
 - [Kröhnkite](https://codeberg.org/anametologin/Krohnkite) and its pinned
   0.9.9.2 package output (declarativescript, no native code)
-- [Kara](https://github.com/dhruv8sh/kara) (native plugin inspection at
-  `64a843c8`) and [Panel Colorizer](https://github.com/luisbocanegra/plasma-panel-colorizer)
-  (CMake build inspection) — the two Nix-managed native extensions
+- [Nokara](https://github.com/n3thshan/nokara) (pure QML/JavaScript
+  inspection at `bf0d003`) — the current data-only virtual-desktop applet —
+  and [Panel Colorizer](https://github.com/luisbocanegra/plasma-panel-colorizer)
+  (CMake build inspection) — the one Nix-managed native extension.
+- [Kara](https://github.com/dhruv8sh/kara) (historical; native plugin
+  inspection at `64a843c8`) — the retired applet Nokara replaced
 - [PlasMusic Toolbar](https://github.com/ccatterina/plasmusic-toolbar) and
   its stdenvNoCC nixpkgs packaging
 - [Window Title Plasma 6.6+ fork](https://github.com/harunkrl/plasma6-window-title-applet)

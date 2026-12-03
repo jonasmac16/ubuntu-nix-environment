@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  nokaraSource,
   windowTitleSource,
   ...
 }:
@@ -24,21 +25,23 @@ let
   #  - Kröhnkite's nixpkgs package builds the pinned Codeberg 0.9.9.2 source
   #    with tsc/kpackagetool6 at build time only; the installed script below
   #    is declarative QML/JavaScript with no native library.
+  #  - Nokara (n3thshan fork of the retired Kara applet, pinned flake input)
+  #    is pure QML/JavaScript with no native library; only its metadata.json
+  #    and contents/ are copied and linked as user data.
   #  - The Dracula KDE color scheme comes from the pinned dracula/gtk source
   #    data in nixpkgs (pure theme files, no binaries).
   #
-  # Kara and Panel Colorizer are the two deliberate Nix-managed exceptions
+  # Panel Colorizer is the single deliberate Nix-managed native exception
   # (no Kubuntu package exists upstream, and the repository owner chose the
-  # Nix route over dropping the widgets): plasma-manager's panel module
-  # installs their packages into home.packages automatically, so their
-  # applets land in the profile's share directory and distro plasmashell
-  # discovers them through the generic Linux XDG_DATA_DIRS integration. The
+  # Nix route over dropping the widget): plasma-manager's panel module
+  # installs its package into home.packages automatically, so its applet
+  # lands in the profile's share directory and distro plasmashell discovers
+  # it through the generic Linux XDG_DATA_DIRS integration. The
   # plasma-workspace/env script below adds the profile's QML import path so
-  # the compiled modules resolve — the same mechanism as Kara's own
-  # upstream install script. The trade-off is documented in
-  # docs/kubuntu-migration.md: these plugins are compiled against the
-  # pinned Nix Qt/KF6/Plasma and must be live-verified on the distro
-  # Plasma 6.6 host.
+  # the compiled module resolves. The trade-off is documented in
+  # docs/kubuntu-migration.md: the plugin is compiled against the pinned
+  # Nix Qt/KF6/Plasma and must be live-verified on the distro Plasma 6.6
+  # host.
   windowTitle = pkgs.stdenvNoCC.mkDerivation {
     pname = "plasma-window-title";
     version = "0.9.0-unstable-${windowTitleSource.shortRev}";
@@ -49,14 +52,29 @@ let
       cp -r metadata.json contents $out/share/plasma/plasmoids/org.kde.windowtitle/
     '';
   };
+  # Nokara is a pure-data Plasma applet: the pinned upstream revision ships
+  # only metadata.json and contents/ (QML, JavaScript and the kcfg schema),
+  # no compiled plugin. The derivation therefore copies data only — no build
+  # step and no upstream install script — and the applet is linked into the
+  # standard user XDG data directory below, exactly like Window Title and
+  # PlasMusic Toolbar.
+  nokara = pkgs.stdenvNoCC.mkDerivation {
+    pname = "plasma-nokara";
+    version = "v1-unstable-${nokaraSource.shortRev}";
+    src = nokaraSource;
+    dontBuild = true;
+    installPhase = ''
+      mkdir -p $out/share/plasma/plasmoids/com.n3thshan.nokara
+      cp -r metadata.json contents $out/share/plasma/plasmoids/com.n3thshan.nokara/
+    '';
+  };
 in
 {
-  # Independent user applications, plus the two Nix-managed extension
-  # packages installed automatically by plasma-manager's panel module (Kara,
-  # Panel Colorizer — see the extension comment above). Konsole, Kate,
-  # Dolphin, Spectacle and the whole Plasma workspace are Kubuntu packages;
-  # the Nix profile deliberately contains no KDE application, portal or
-  # session binaries.
+  # Independent user applications, plus the Nix-managed extension package
+  # installed automatically by plasma-manager's panel module (Panel Colorizer
+  # — see the extension comment above). Konsole, Kate, Dolphin, Spectacle
+  # and the whole Plasma workspace are Kubuntu packages; the Nix profile
+  # deliberately contains no KDE application, portal or session binaries.
   home.packages = [
     pkgs.noto-fonts
   ];
@@ -75,6 +93,8 @@ in
       "${windowTitle}/share/plasma/plasmoids/org.kde.windowtitle";
     "plasma/plasmoids/plasmusic-toolbar".source =
       "${pkgs.plasmusic-toolbar-data}/share/plasma/plasmoids/plasmusic-toolbar";
+    "plasma/plasmoids/com.n3thshan.nokara".source =
+      "${nokara}/share/plasma/plasmoids/com.n3thshan.nokara";
     "kwin/scripts/krohnkite".source = "${pkgs.kdePackages.krohnkite}/share/kwin/scripts/krohnkite";
     "color-schemes/Dracula.colors".source = "${pkgs.dracula-theme}/share/color-schemes/Dracula.colors";
     "konsole/Dracula.colorscheme".source = pkgs.fetchurl {
@@ -102,19 +122,18 @@ in
     executable = true;
   };
 
-  # Session environment for the two Nix-managed native extensions. Plasma's
-  # own startup sources ~/.config/plasma-workspace/env/*.sh (verified in
-  # Plasma 6.6's startplasma.cpp runEnvironmentScripts), which is also the
-  # route Kara's upstream install.sh takes. The script only appends the
-  # profile's QML directory, which contains exactly the two extension
-  # modules (org.dhruv8sh.kara, org.kde.plasma.panelcolorizer) — unique
-  # import names that no distro module uses, so nothing distro-owned is
-  # shadowed. No Qt plugin path, portal or session variables may ever be
-  # added here; check-home-config enforces the content.
+  # Session environment for the Nix-managed native extension. Plasma's own
+  # startup sources ~/.config/plasma-workspace/env/*.sh (verified in
+  # Plasma 6.6's startplasma.cpp runEnvironmentScripts). The script only
+  # appends the profile's QML directory, which contains exactly the one
+  # extension module (org.kde.plasma.panelcolorizer) — a unique import name
+  # that no distro module uses, so nothing distro-owned is shadowed. No Qt
+  # plugin path, portal or session variables may ever be added here;
+  # check-home-config enforces the content.
   xdg.configFile."plasma-workspace/env/nix-native-extensions.sh" = {
     text = ''
       # Managed by Home Manager: QML import path for the Nix-managed Plasma
-      # extensions (Kara, Panel Colorizer). Sourced by startplasma.
+      # extension (Panel Colorizer). Sourced by startplasma.
       nix_qml_import_path="${config.home.profileDirectory}/lib/qt-6/qml"
       export QML_IMPORT_PATH="''${QML_IMPORT_PATH:+$QML_IMPORT_PATH:}$nix_qml_import_path"
       export QML2_IMPORT_PATH="''${QML2_IMPORT_PATH:+$QML2_IMPORT_PATH:}$nix_qml_import_path"
@@ -276,10 +295,32 @@ in
         floating = true;
         widgets = [
           "org.kde.plasma.kickoff"
-          # Kara and Panel Colorizer are the Nix-managed native extensions:
-          # declaring them here makes plasma-manager install their packages
-          # (see the comment above and docs/kubuntu-migration.md).
-          "org.dhruv8sh.kara"
+          # Nokara replaces the retired Kara applet in the same left-side
+          # position. It is a pure-data applet linked as user data above,
+          # so it needs no profile package and no QML import-path entry.
+          {
+            name = "com.n3thshan.nokara";
+            config.General = {
+              # A single row of virtual-desktop indicators for the four
+              # configured desktops (kwinrc Desktops.Number = 4).
+              desktopWrapOn = true;
+              singleRow = true;
+              showAddDesktop = false;
+              hideSingleWorkspace = false;
+              # 0 = custom indicator characters, 1 = workspace numbers.
+              indicatorType = 0;
+              activeText = "●";
+              inactiveText = "○";
+              activeTextYOffset = 0;
+              dotSizeCustom = 12;
+              spacingHorizontal = 4;
+              spacingVertical = 4;
+              boldOnActive = false;
+              italicOnActive = false;
+              highlightOnActive = false;
+              middleButtonCommand = "Grid View";
+            };
+          }
           "org.kde.windowtitle"
           "org.kde.plasma.panelspacer"
           "plasmusic-toolbar"

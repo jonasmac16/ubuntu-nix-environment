@@ -21,23 +21,6 @@
         "url": "https://github.com/nix-community/home-manager"
       }
     },
-    "kara-source": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1789848499,
-        "narHash": "sha256-UZ3D4FtDuF4wT2EmnbioyHu19wVNYl0mQNZly5b4Mik=",
-        "owner": "dhruv8sh",
-        "repo": "kara",
-        "rev": "64a843c82cfca7e278727aede3801a04dd95556c",
-        "type": "github"
-      },
-      "original": {
-        "owner": "dhruv8sh",
-        "repo": "kara",
-        "rev": "64a843c82cfca7e278727aede3801a04dd95556c",
-        "type": "github"
-      }
-    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1792506237,
@@ -53,6 +36,23 @@
         "shallow": true,
         "type": "git",
         "url": "https://github.com/NixOS/nixpkgs"
+      }
+    },
+    "nokara-source": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1785818842,
+        "narHash": "sha256-Yll05cqrmUlBHTurbSi94qkEjQj8tDC9paBRjdLicOE=",
+        "owner": "n3thshan",
+        "repo": "nokara",
+        "rev": "bf0d003b856bfdb8b43d6767488e794bfbb03c2d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "n3thshan",
+        "repo": "nokara",
+        "rev": "bf0d003b856bfdb8b43d6767488e794bfbb03c2d",
+        "type": "github"
       }
     },
     "plasma-manager": {
@@ -82,8 +82,8 @@
     "root": {
       "inputs": {
         "home-manager": "home-manager",
-        "kara-source": "kara-source",
         "nixpkgs": "nixpkgs",
+        "nokara-source": "nokara-source",
         "plasma-manager": "plasma-manager",
         "window-title": "window-title"
       }

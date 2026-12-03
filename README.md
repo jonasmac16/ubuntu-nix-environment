@@ -23,24 +23,27 @@ Konsole/Kate preferences) and **data-only** extension assets under
 `~/.local/share`, discovered by the distro shell through standard XDG
 paths.
 
-The floating top panel contains Kickoff, Kara, Window Title Fork, flexible
+The floating top panel contains Kickoff, Nokara, Window Title Fork, flexible
 spacing, PlasMusic Toolbar, system tray and clock. Panel Colorizer supplies
 Dracula panel colors. Plasma uses the official Dracula color scheme with
 Breeze components; Kate and Konsole also use Dracula. Wofi uses matching
 CSS.
 
-> **Extension ownership:** Kröhnkite, Window Title and PlasMusic Toolbar are
-> pure data and ship as pinned user assets under `~/.local/share`. **Kara
-> and Panel Colorizer contain native Qt plugins and have no Kubuntu
-> packages**, so — by an explicit repository-owner decision — they are
-> installed and managed from Nix instead: plasma-manager installs their
-> pinned packages, and a Home Manager-managed
-> `~/.config/plasma-workspace/env/nix-native-extensions.sh` script (the
-> same mechanism as Kara's own upstream installer) adds the profile's QML
-> import path for the Plasma session. They are the **only** Nix-built
-> plugins distro Plasma ever loads. They are compiled against the pinned
-> Nix Qt/KF6/Plasma, so loading on the distro Plasma 6.6 / Qt 6.10 shell is
-> a mandatory live gate; see the
+> **Extension ownership:** Kröhnkite, Window Title, PlasMusic Toolbar and
+> **Nokara** are pure data and ship as pinned user assets under
+> `~/.local/share`. Nokara (`com.n3thshan.nokara`, upstream revision
+> `bf0d003b856bfdb8b43d6767488e794bfbb03c2d`) is a QML/JavaScript-only
+> virtual-desktop applet that replaced Kara in the same left-side panel
+> position; it needs no profile package and no QML import path.
+> **Panel Colorizer contains a native Qt plugin and has no Kubuntu
+> package**, so — by an explicit repository-owner decision — it is
+> installed and managed from Nix instead: plasma-manager installs its
+> pinned package, and a Home Manager-managed
+> `~/.config/plasma-workspace/env/nix-native-extensions.sh` script adds
+> the profile's QML import path for the Plasma session. It is the **only**
+> Nix-built plugin distro Plasma ever loads. It is compiled against the
+> pinned Nix Qt/KF6/Plasma, so loading on the distro Plasma 6.6 / Qt 6.10
+> shell is a mandatory live gate; see the
 > [compatibility matrix](docs/kubuntu-migration.md#3-extension-compatibility-matrix).
 
 The default wallpaper is [347106.jpg from GetWallpapers](https://getwallpapers.com/wallpaper/full/4/3/9/347106.jpg),
@@ -136,13 +139,15 @@ and then the user's `~/.bash_profile` (verified against the Resolute `sddm`
 packaging); Home Manager's generated `~/.bash_profile` chains to
 `~/.profile`, which sources `hm-session-vars.sh`. The Nix profile's data
 directories therefore reach the distro session for independent Nix
-applications and the two Nix-managed extension applets. The extensions'
-compiled QML modules resolve through Plasma's own
+applications and the one Nix-managed native extension applet. That
+extension's compiled QML module resolves through Plasma's own
 `~/.config/plasma-workspace/env/nix-native-extensions.sh` (sourced by
 `startplasma`); the global session variables stay free of Qt, QML and portal
-paths, which `scripts/check` enforces. plasma-manager's generated startup
-scripts run through the pinned-Bash autostart runner and call Kubuntu's
-packaged tools (`plasma-apply-*`, `qdbus6` through a user-local wrapper,
+paths, which `scripts/check` enforces. The data-only applets (Nokara,
+Window Title, PlasMusic Toolbar) are plain user data and need no session
+environment at all. plasma-manager's generated startup scripts run through
+the pinned-Bash autostart runner and call Kubuntu's packaged tools
+(`plasma-apply-*`, `qdbus6` through a user-local wrapper,
 `/usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons`). The generated file
 chain is verified by `scripts/check`; the live login behavior is part of the
 runbook's on-host checklist.
@@ -387,13 +392,28 @@ After a real login, verify (the runbook's checklist has the full list):
 - Wofi opens, floats (centered rule) and launches both distro and Nix
   applications; Kröhnkite tiles real windows and every assigned shortcut
   works; four virtual desktops exist.
-- **Kara and Panel Colorizer load from Nix into the distro shell**: both
-  render, their settings dialogs open, and `journalctl --user` shows no
-  missing-symbol or QML import errors for
-  `org.dhruv8sh.kara` / `org.kde.plasma.panelcolorizer`. If a plugin fails
-  to load because the distro Qt/Plasma lacks a symbol the Nix build
+- **Nokara appears and works**: it sits immediately after Kickoff on the left
+  of the top panel and shows the four configured virtual desktops as filled
+  (`●`) / open (`○`) dots with the declared spacing. Clicking an indicator
+  switches desktops, the wheel scrolls and wraps around at both ends,
+  middle-click opens Grid View, the settings dialog reflects the
+  declarative values, and the add/remove-desktop context actions work.
+  (The dialog's active/inactive text fields have a known upstream defect —
+  they may start out empty even though the panel renders the configured
+  `●`/`○` characters; see
+  [validation notes](docs/validation.md).) `journalctl --user -b` must show
+  no Nokara QML import or execution errors. Upstream issue
+  `n3thshan/nokara#1` reports spacing changes after a relogin on Plasma
+  6.7.5 — verify the spacing persists across a `plasmashell` restart and
+  another fresh login on Plasma 6.6.
+- **Panel Colorizer loads from Nix into the distro shell**: it renders, its
+  settings dialog opens, and `journalctl --user` shows no missing-symbol or
+  QML import errors for `org.kde.plasma.panelcolorizer`. If the plugin
+  fails to load because the distro Qt/Plasma lacks a symbol the Nix build
   references, that is a compatibility blocker to report (see the runbook's
   matrix) — not a silent failure.
+- **Kara is gone**: it no longer renders, no longer loads and no longer
+  appears in the activated Nix profile.
 - Dracula scheme, panel layout, wallpaper on all outputs, Konsole/Kate
   settings; lock/unlock uses the distro PAM stack.
 - Audio, network, suspend/resume and external monitors.

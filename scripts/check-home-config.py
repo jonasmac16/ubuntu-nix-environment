@@ -2,9 +2,9 @@
 
 Asserts the Kubuntu rebase's key properties against the built activation
 package: the profile contains no Nix KDE application/session/runtime beyond
-the two owner-approved Nix-managed extensions (Kara, Panel Colorizer),
+the one owner-approved Nix-managed native extension (Panel Colorizer),
 session variables inject no Qt/QML/KDE or portal paths, the Plasma session
-environment script only adds the extensions' QML import path, generated
+environment script only adds the extension's QML import path, generated
 startup scripts invoke only distro commands, the pinned KConfig writer is
 idempotent and produces the intended
 kwinrc/kwinrulesrc/kglobalshortcutrc/kdeglobals/konsolerc/katerc settings,
@@ -20,6 +20,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 generation = Path(sys.argv[1])
 files = generation / "home-files"
@@ -55,16 +56,16 @@ for executable in [
 for directory in ["share/kwin", "share/wayland-sessions", "etc/xdg"]:
     assert not (profile / directory).exists(), f"Nix profile ships the KDE directory {directory}"
 
-# The two owner-approved Nix-managed native extensions (Kara, Panel
-# Colorizer; no Kubuntu package exists upstream) are the only sanctioned
-# Nix widgets in the profile: plasma-manager's panel module installs them
-# automatically. Their plasmoids and compiled QML modules are asserted
-# exactly; any other Nix widget in these directories is a policy violation.
+# Panel Colorizer is the one owner-approved Nix-managed native extension
+# (no Kubuntu package exists upstream) and therefore the only sanctioned
+# Nix widget in the profile: plasma-manager's panel module installs it
+# automatically. Its plasmoid and compiled QML module are asserted exactly;
+# any other Nix widget in these directories is a policy violation. The exact
+# sets also reject stale Nix Kara artifacts from earlier generations.
 plasmoids = profile / "share/plasma/plasmoids"
 assert plasmoids.is_dir(), "the Nix-managed extension plasmoids are missing"
 assert sorted(path.name for path in plasmoids.iterdir()) == [
     "luisbocanegra.panel.colorizer",
-    "org.dhruv8sh.kara",
 ], sorted(path.name for path in plasmoids.iterdir())
 qml_root = profile / "lib/qt-6/qml"
 assert qml_root.is_dir(), "the Nix-managed extension QML modules are missing"
@@ -75,9 +76,15 @@ modules = sorted(
     for dirpath, _, filenames in os.walk(qml_root, followlinks=True)
     if "qmldir" in filenames
 )
-assert modules == ["org/dhruv8sh/kara", "org/kde/plasma/panelcolorizer"], modules
-for module in ["org/dhruv8sh/kara", "org/kde/plasma/panelcolorizer"]:
+assert modules == ["org/kde/plasma/panelcolorizer"], modules
+for module in ["org/kde/plasma/panelcolorizer"]:
     assert list((qml_root / module).glob("*.so")), f"the {module} plugin library is missing"
+# The retired Kara applet must not survive in the profile in any form.
+for stale in ["org.dhruv8sh.kara", "kara"]:
+    assert not (profile / "share/plasma/plasmoids" / stale).exists(), \
+        f"the stale Nix Kara artifact {stale} is still in the profile"
+    assert not (qml_root / stale).exists(), \
+        f"the stale Nix Kara QML module {stale} is still in the profile"
 dbus_services = profile / "share/dbus-1/services"
 if dbus_services.exists():
     assert not list(dbus_services.glob("org.kde.*")), "Nix profile ships org.kde D-Bus services"
@@ -133,12 +140,49 @@ for forbidden in [
 for relative, applet_id in [
     ("plasma/plasmoids/org.kde.windowtitle", "org.kde.windowtitle"),
     ("plasma/plasmoids/plasmusic-toolbar", "plasmusic-toolbar"),
+    ("plasma/plasmoids/com.n3thshan.nokara", "com.n3thshan.nokara"),
 ]:
     root = data / relative
     metadata = json.loads((root / "metadata.json").read_text())
     assert metadata["KPlugin"]["Id"] == applet_id, (relative, metadata["KPlugin"]["Id"])
     assert metadata["X-Plasma-API-Minimum-Version"].startswith("6."), (relative, metadata)
     assert (root / "contents/ui/main.qml").is_file(), relative
+
+# Nokara is the pinned, data-only replacement for the retired Kara applet:
+# its applet ID and Plasma 6 API declaration are exact, its configuration
+# schema is parseable, and it must ship no native library at all.
+nokara = data / "plasma/plasmoids/com.n3thshan.nokara"
+nokara_metadata = json.loads((nokara / "metadata.json").read_text())
+assert nokara_metadata["KPlugin"]["Id"] == "com.n3thshan.nokara", nokara_metadata
+assert nokara_metadata["X-Plasma-API-Minimum-Version"] == "6.6", nokara_metadata
+assert "Plasma/Applet" in nokara_metadata["KPlugin"]["ServiceTypes"], nokara_metadata
+nokara_config = ET.parse(nokara / "contents/config/main.xml").getroot()
+# The kcfg schema declares a default namespace; strip it so the entry
+# names can be matched directly.
+nokara_entries = {
+    entry.get("name"): entry.findtext("default")
+    for entry in nokara_config.iter()
+    if entry.tag.rsplit("}", 1)[-1] == "entry"
+}
+for key in [
+    "middleButtonCommand",
+    "desktopWrapOn",
+    "singleRow",
+    "showAddDesktop",
+    "hideSingleWorkspace",
+    "indicatorType",
+    "activeText",
+    "inactiveText",
+    "activeTextYOffset",
+    "dotSizeCustom",
+    "spacingHorizontal",
+    "spacingVertical",
+    "boldOnActive",
+    "italicOnActive",
+    "highlightOnActive",
+]:
+    assert key in nokara_entries, f"Nokara's configuration schema lacks {key}"
+assert not list(nokara.resolve().glob("**/*.so")), "the Nokara applet must not ship native plugins"
 kwin_script = data / "kwin/scripts/krohnkite"
 metadata = json.loads((kwin_script / "metadata.json").read_text())
 assert metadata["KPlugin"]["Id"] == "krohnkite"
@@ -187,12 +231,12 @@ assert "plasma-changeicons" not in apply_themes, "the icon theme must not apply 
 panels = (data / "plasma-manager/scripts/2_desktop_script_panels.sh").read_text()
 assert "qdbus org.kde.plasmashell" in panels
 
-# The panel layout keeps every intended applet, including the two
-# Nix-managed native extensions (docs/kubuntu-migration.md).
+# The panel layout keeps every intended applet, including the Nix-managed
+# native extension (docs/kubuntu-migration.md).
 panels_js = (data / "plasma-manager/data/desktop_script_panels.js").read_text()
 for applet in [
     "org.kde.plasma.kickoff",
-    "org.dhruv8sh.kara",
+    "com.n3thshan.nokara",
     "org.kde.windowtitle",
     "org.kde.plasma.panelspacer",
     "plasmusic-toolbar",
@@ -201,6 +245,45 @@ for applet in [
     "luisbocanegra.panel.colorizer",
 ]:
     assert applet in panels_js, f"panel script lost the {applet} applet"
+# The retired Kara applet must not reappear in the panel.
+assert "org.dhruv8sh.kara" not in panels_js, "the retired Kara applet is still in the panel"
+
+# Nokara replaces Kara in the same left-side position: immediately after
+# Kickoff and before Window Title.
+applet_order = [
+    match.group(1)
+    for match in re.finditer(r'panelWidgets\["([^"]+)"\] = panel\.addWidget', panels_js)
+]
+assert "com.n3thshan.nokara" in applet_order, applet_order
+nokara_index = applet_order.index("com.n3thshan.nokara")
+kickoff_index = applet_order.index("org.kde.plasma.kickoff")
+windowtitle_index = applet_order.index("org.kde.windowtitle")
+assert kickoff_index < nokara_index < windowtitle_index, applet_order
+
+# The declarative Nokara appearance and behaviour must reach the generated
+# panel script, so a missing or misgrouped configuration cannot pass.
+nokara_block = panels_js.split('panelWidgets["com.n3thshan.nokara"]', 1)[1]
+nokara_block = nokara_block.split('panelWidgets["org.kde.windowtitle"]', 1)[0]
+assert 'w.currentConfigGroup = ["General"];' in nokara_block, nokara_block
+for key, value in [
+    ("desktopWrapOn", "true"),
+    ("singleRow", "true"),
+    ("showAddDesktop", "false"),
+    ("hideSingleWorkspace", "false"),
+    ("indicatorType", "0"),
+    ("activeText", '"●"'),
+    ("inactiveText", '"○"'),
+    ("activeTextYOffset", "0"),
+    ("dotSizeCustom", "12"),
+    ("spacingHorizontal", "4"),
+    ("spacingVertical", "4"),
+    ("boldOnActive", "false"),
+    ("italicOnActive", "false"),
+    ("highlightOnActive", "false"),
+    ("middleButtonCommand", '"Grid View"'),
+]:
+    assert f'w.writeConfig("{key}", {value});' in nokara_block, \
+        f"the Nokara configuration is missing {key}={value}"
 
 # The hotkey commands keep their shortcuts without a Nix systemd wrapper.
 commands_entry = (profile / "share/applications/plasma-manager-commands.desktop").read_text()

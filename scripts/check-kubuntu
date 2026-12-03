@@ -183,26 +183,25 @@ done
 for directory in share/kwin share/wayland-sessions; do
   [[ -e $profile/$directory ]] && fail "the Nix profile ships the KDE directory '$directory'"
 done
-# Kara and Panel Colorizer are the two owner-approved Nix-managed native
-# extensions: no Kubuntu package exists upstream, so their plasmoids and
-# compiled QML modules live in the profile. Any other Nix widget in these
-# locations is a policy violation.
+# Panel Colorizer is the one owner-approved Nix-managed native extension:
+# no Kubuntu package exists upstream, so its plasmoid and compiled QML
+# module live in the profile. Any other Nix widget in these locations is a
+# policy violation, and stale artifacts of the retired Kara extension must
+# not survive in the activated profile.
 if [[ -d $profile/share/plasma/plasmoids ]]; then
   unexpected_plasmoids=$(find -L "$profile/share/plasma/plasmoids" -mindepth 1 -maxdepth 1 \
-    ! -name 'org.dhruv8sh.kara' ! -name 'luisbocanegra.panel.colorizer' -printf '%f\n')
+    ! -name 'luisbocanegra.panel.colorizer' -printf '%f\n')
   if [[ -n $unexpected_plasmoids ]]; then
     fail "the Nix profile ships unexpected plasmoids: ${unexpected_plasmoids//$'\n'/ }"
   fi
-  for applet in org.dhruv8sh.kara luisbocanegra.panel.colorizer; do
-    [[ -e $profile/share/plasma/plasmoids/$applet ]] ||
-      fail "the Nix-managed extension '$applet' is missing from the profile"
-  done
+  if [[ ! -e $profile/share/plasma/plasmoids/luisbocanegra.panel.colorizer ]]; then
+    fail "the Nix-managed extension 'luisbocanegra.panel.colorizer' is missing from the profile"
+  fi
 else
   fail "the Nix-managed extension plasmoids are missing from the profile"
 fi
 if [[ -d $profile/lib/qt-6/qml ]]; then
   managed_modules=(
-    'org/dhruv8sh/kara libkaraplugin.so'
     'org/kde/plasma/panelcolorizer libpanelcolorizerplugin.so'
   )
   for pair in "${managed_modules[@]}"; do
@@ -216,13 +215,25 @@ if [[ -d $profile/lib/qt-6/qml ]]; then
     fi
   done
   unexpected_modules=$(find -L "$profile/lib/qt-6/qml" -name qmldir \
-    ! -path '*/org/dhruv8sh/kara/*' ! -path '*/org/kde/plasma/panelcolorizer/*' -printf '%h\n')
+    ! -path '*/org/kde/plasma/panelcolorizer/*' -printf '%h\n')
   if [[ -n $unexpected_modules ]]; then
     fail "the Nix profile ships unexpected QML modules: ${unexpected_modules//$'\n'/ }"
   fi
 else
   fail "the Nix-managed extension QML modules are missing from the profile"
 fi
+# The retired Kara extension must be gone from the activated profile: its
+# applet and its compiled QML module were never data-only. A dangling
+# symlink is rejected too (-L), so a leftover link to a garbage-collected
+# store path cannot pass unnoticed.
+for stale in \
+  "$profile/share/plasma/plasmoids/org.dhruv8sh.kara" \
+  "$profile/lib/qt-6/qml/org/dhruv8sh/kara"; do
+  if [[ -e $stale || -L $stale ]]; then
+    fail "the stale Nix Kara artifact '$stale' is still present in the profile"
+  fi
+done
+ok "the activated profile carries no Kara artifact"
 shopt -s nullglob
 kde_services=("$profile/share/dbus-1/services/"org.kde.*)
 if ((${#kde_services[@]})); then
@@ -251,7 +262,7 @@ if [[ -x $env_script ]] && grep -q '^export QML_IMPORT_PATH=' "$env_script" &&
 else
   fail "the plasma-workspace extension environment script is missing or incomplete"
 fi
-ok "the Nix profile carries only the two managed extensions and no KDE runtime"
+ok "the Nix profile carries only the one managed extension and no KDE runtime"
 
 # Core KDE applications resolve to Kubuntu binaries.
 for executable in konsole kate dolphin spectacle systemsettings; do
@@ -268,12 +279,37 @@ data=${XDG_DATA_HOME:-$HOME/.local/share}
 for path in \
   plasma/plasmoids/org.kde.windowtitle \
   plasma/plasmoids/plasmusic-toolbar \
+  plasma/plasmoids/com.n3thshan.nokara \
   kwin/scripts/krohnkite \
   color-schemes/Dracula.colors \
   konsole/Dracula.colorscheme \
   konsole/Workstation.profile; do
   [[ -e $data/$path ]] || fail "the managed user data asset '$path' is missing"
 done
+# Nokara is a data-only applet: its manifest and entry point must be there,
+# and it must not carry a native library.
+nokara=$data/plasma/plasmoids/com.n3thshan.nokara
+if [[ -f $nokara/metadata.json && -f $nokara/contents/ui/main.qml ]]; then
+  ok "the Nokara applet assets are installed as user data"
+else
+  fail "the Nokara applet assets are incomplete under $nokara"
+fi
+if grep -q '"Id"[[:space:]]*:[[:space:]]*"com.n3thshan.nokara"' "$nokara/metadata.json" 2>/dev/null; then
+  ok "the Nokara manifest declares the com.n3thshan.nokara applet ID"
+else
+  fail "the Nokara manifest does not declare the com.n3thshan.nokara applet ID"
+fi
+if find -L "$nokara" -name '*.so' -print -quit 2>/dev/null | grep -q .; then
+  fail "the Nokara applet ships a native library; it must stay pure data"
+else
+  ok "the Nokara applet ships no native library"
+fi
+# The retired Kara applet must not linger in the user data either.
+if [[ -e $data/plasma/plasmoids/org.dhruv8sh.kara ]]; then
+  fail "the retired Kara applet is still present in the user data"
+else
+  ok "no stale Kara applet is present in the user data"
+fi
 if [[ -x $HOME/.local/bin/qdbus ]]; then
   ok "the qdbus wrapper is executable"
 else
@@ -292,20 +328,34 @@ ok "managed user data assets are linked"
 # the full checker from inside a Plasma Wayland login.
 if command -v kpackagetool6 >/dev/null 2>&1; then
   applets=$(kpackagetool6 --type=Plasma/Applet --list 2>/dev/null || true)
-  for applet in plasmusic-toolbar org.kde.windowtitle; do
-    if grep -q "$applet" <<<"$applets"; then
+  # The applet ID is the last whitespace-separated column of each listing
+  # line, so the match is anchored to a whole token and the dots in the ID
+  # are escaped to keep the match literal.
+  applet_listed() {
+    local literal=${1//./\\.}
+    grep -qE "(^|[[:space:]])${literal}([[:space:]]|$)" <<<"$applets"
+  }
+  for applet in plasmusic-toolbar org.kde.windowtitle com.n3thshan.nokara; do
+    if applet_listed "$applet"; then
       ok "the $applet applet is discoverable by kpackagetool6"
     else
       fail "the $applet applet is not discoverable by kpackagetool6"
     fi
   done
-  for managed in org.dhruv8sh.kara luisbocanegra.panel.colorizer; do
-    if grep -q "$managed" <<<"$applets"; then
-      ok "the Nix-managed extension $managed is discoverable by kpackagetool6"
-    else
-      warn "the Nix-managed extension $managed is not listed by kpackagetool6; verify XDG_DATA_DIRS includes the Nix profile inside the graphical session"
-    fi
-  done
+  # The retired Kara applet must no longer be discoverable.
+  if applet_listed 'org.dhruv8sh.kara'; then
+    fail "the retired Kara applet is still discoverable by kpackagetool6"
+  else
+    ok "the retired Kara applet is not discoverable"
+  fi
+  # The Nix-managed native extension is discovered through the profile's
+  # share directory, so it requires the graphical session's XDG_DATA_DIRS;
+  # a miss here is a warning, not a failure.
+  if applet_listed 'luisbocanegra.panel.colorizer'; then
+    ok "the Nix-managed extension luisbocanegra.panel.colorizer is discoverable by kpackagetool6"
+  else
+    warn "the Nix-managed extension luisbocanegra.panel.colorizer is not listed by kpackagetool6; verify XDG_DATA_DIRS includes the Nix profile inside the graphical session"
+  fi
   scripts=$(kpackagetool6 --type=KWin/Script --list 2>/dev/null || true)
   if grep -q krohnkite <<<"$scripts"; then
     ok "the krohnkite KWin script is discoverable by kpackagetool6"

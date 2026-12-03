@@ -64,11 +64,15 @@ at runtime only.
 
 ### What the clean install does *not* pre-verify
 
-- **Kara** and **Panel Colorizer** are Nix-managed native extensions (see
-  the compatibility matrix): their plugins are compiled against the pinned
+- **Panel Colorizer** is the one Nix-managed native extension (see the
+  compatibility matrix): its plugin is compiled against the pinned
   Nix Qt/KF6/Plasma while the distro shell runs Plasma 6.6/Qt 6.10, so
-  their actual loading and rendering is a mandatory live gate on the real
+  its actual loading and rendering is a mandatory live gate on the real
   host or VM — never claimed before it passes.
+- **Nokara** is a pinned data-only applet (pure QML/JavaScript, no native
+  library). Its build artifacts are verified by `scripts/check`, but its
+  rendering, desktop switching and settings persistence in the distro
+  Plasma 6.6 shell are likewise a live gate.
 - The NVIDIA compute driver on `workstation-orcrb` stays a deliberate
   manual choice; inspect `lspci -nnk`, `ubuntu-drivers list --gpgpu` and
   `nvidia-smi` before installing anything.
@@ -143,27 +147,28 @@ Kubuntu 26.04 / Plasma 6.6 host or VM.
 | Window Title Fork | `harunkrl/plasma6-window-title-applet` @ `bd470d2f8b860b28795f9c8a73aec1b98924c5d0` (flake input) | `org.kde.windowtitle` | Pure QML; standard `org.kde.plasma.*`/`taskmanager` imports | User data: `~/.local/share/plasma/plasmoids/org.kde.windowtitle` | **Shipped; live test pending.** The fork carries the private-API fixes required since Plasma 6.6, which is why this fork is pinned. |
 | PlasMusic Toolbar | `ccatterina/plasmusic-toolbar` `v4.3.1` via nixpkgs (`stdenvNoCC` data copy) | `plasmusic-toolbar` | Pure QML/JS, no native library | User data: `~/.local/share/plasma/plasmoids/plasmusic-toolbar` | **Shipped; live test pending** (MPRIS integration against distro `mpv`/media players). |
 | Dracula color scheme / Konsole scheme | `dracula/gtk` @ `71640b9456110f3bac2130d0b387a3154a9fb4d2` via nixpkgs `dracula-theme` (data files only) and dracula/konsole @ `d525667c` (fetchurl) | `Dracula` | Pure theme data | User data: `~/.local/share/color-schemes`, `~/.local/share/konsole` | Applied declaratively (`kdeglobals`, `konsolerc`, `katerc`); **live confirmation pending** that distro `plasma-apply-colorscheme` picks the user scheme up on login. |
-| **Kara** | `dhruv8sh/kara` @ `64a843c82cfca7e278727aede3801a04dd95556c` (flake input, rev-pinned; overrides nixpkgs' unbuildable 1.0.0) | `org.dhruv8sh.kara` | **Native C++ QML plugin** (`plugin/windowmodel.cpp`, linked to `KWin::kwin`, `PW::LibTaskManager`, `Plasma::Plasma`) | **Nix-managed by owner decision** (no Kubuntu package exists): plasma-manager installs the package into the profile; applet discovered via XDG_DATA_DIRS, compiled module via the `plasma-workspace/env` script — the same mechanism as Kara's own upstream `install.sh` | **Shipped from Nix; live load test mandatory and pending.** The plugin is compiled against the Nix Plasma 6.8/Qt 6.12 stack, while the distro shell runs Plasma 6.6/Qt 6.10: if loading fails on missing symbols, report the exact error — the documented fallbacks are below. |
-| **Panel Colorizer** | `luisbocanegra/plasma-panel-colorizer` `v8.0.0` via nixpkgs (CMake build against the Nix `plasma-desktop`) | `luisbocanegra.panel.colorizer` | **Native C++ QML plugin** plus a self-contained Nix-wrapped Python helper (`contents/ui/tools/service.py`) | **Nix-managed by owner decision** (no Kubuntu package exists): same profile + `plasma-workspace/env` wiring as Kara; the declared v8 `globalSettings` schema applies to it | **Shipped from Nix; live load test mandatory and pending** (same distro-Qt caveat as Kara; panel coloring must be confirmed visually). |
+| **Nokara** | `n3thshan/nokara` @ `bf0d003b856bfdb8b43d6767488e794bfbb03c2d` (flake input, rev-pinned) | `com.n3thshan.nokara` | **Pure QML/JavaScript** (`contents/ui/main.qml`, `DesktopRepresentation.qml`, `contents/config/main.xml` kcfg schema); no native library; `X-Plasma-API-Minimum-Version` 6.6 | **Data-only, Home Manager-managed**: `home/plasma.nix` copies only `metadata.json` and `contents/` into the store and links it as user data at `~/.local/share/plasma/plasmoids/com.n3thshan.nokara` — no profile package, no QML import-path entry, no Ansible package. Replaces the retired Kara applet in the top panel (Kickoff → Nokara → Window Title). | **Shipped as user data; live test mandatory and pending** on Plasma 6.6. Imports only distro-owned modules (`org.kde.taskmanager`, Plasma5Support, KCM, KConfig); a missing distro QML dependency is a separate, minimal Ansible change, never a Nix runtime injection. Upstream issue `n3thshan/nokara#1` (spacing lost after relogin on Plasma 6.7.5) is a targeted persistence check on Plasma 6.6, not a reason for a speculative patch. |
+| **Panel Colorizer** | `luisbocanegra/plasma-panel-colorizer` `v8.0.0` via nixpkgs (CMake build against the Nix `plasma-desktop`) | `luisbocanegra.panel.colorizer` | **Native C++ QML plugin** plus a self-contained Nix-wrapped Python helper (`contents/ui/tools/service.py`) | **Nix-managed by owner decision** (no Kubuntu package exists): plasma-manager's panel module installs the widget package into the profile, and `home/plasma.nix` wires the compiled module's QML import path through Plasma's own `plasma-workspace/env` script; the declared v8 `globalSettings` schema applies to it | **Shipped from Nix; live load test mandatory and pending** (the plugin is compiled against the Nix Plasma 6.8/Qt 6.12 stack while the distro shell runs Plasma 6.6/Qt 6.10: if loading fails on missing symbols, report the exact error — the documented fallbacks are below). |
 
-Policy: these two widgets are the **only** sanctioned Nix-built plugins that
-distro Plasma loads — the repository owner's explicit decision, taken because
-no `.deb` exists upstream and dropping the widgets was not acceptable. The
-compiled plugins carry the Nix Qt/KF6/Plasma in their RUNPATHs, so distro
-plasmashell mixes the Nix runtimes for these two applets: `QML_IMPORT_PATH`
+Policy: this widget is the **only** sanctioned Nix-built plugin that distro
+Plasma loads — the repository owner's explicit decision, taken because no
+`.deb` exists upstream and dropping the widget was not acceptable. The
+compiled plugin carries the Nix Qt/KF6/Plasma in its RUNPATH, so distro
+plasmashell mixes the Nix runtime for this one applet: `QML_IMPORT_PATH`
 is appended (never prepended) with the profile's QML directory, which
-contains only the two unique module names, and nothing distro-owned can be
-shadowed. Every other native extension must still follow the distro-native
-route below. **If a plugin fails to load on the real host** (for example
-`undefined symbol` from the distro Qt 6.10), report the exact journal error
-and choose deliberately between: keeping the widget absent (panel
-placeholder) until a compatible pin exists, or an explicit, separately
-reviewed nixpkgs pin update — never an untested silent change.
+contains only the unique `org/kde/plasma/panelcolorizer` module name, and
+nothing distro-owned can be shadowed. Every other native extension must
+still follow the distro-native route below. **If the plugin fails to load
+on the real host** (for example `undefined symbol` from the distro
+Qt 6.10), report the exact journal error and choose deliberately between:
+keeping the widget absent (panel placeholder) until a compatible pin
+exists, or an explicit, separately reviewed nixpkgs pin update — never an
+untested silent change.
 
 ### Distro-native route for any other native extension
 
-For any future extension with native code **other than** the two sanctioned
-Nix-managed ones above, build the upstream source into a `.deb` against the
+For any future extension with native code **other than** the one sanctioned
+Nix-managed widget above, build the upstream source into a `.deb` against the
 **installed** Kubuntu development headers (`kwin-dev`, `libplasma-dev`,
 `libkf6taskmanager-dev`, `extra-cmake-modules`), for example with
 `debuild`/`dpkg-buildpackage` in a clean build chroot of the same release:
@@ -175,7 +180,12 @@ Nix-managed ones above, build the upstream source into a `.deb` against the
    package's presence, and re-run the extension live tests.
 
 If a widget cannot be built this way, keep the blocker documented; only the
-two owner-approved extensions above may deviate to the Nix route.
+one owner-approved extension above may deviate to the Nix route.
+
+Pure-data extensions (no native code) need none of this: they are installed
+as pinned user assets under `~/.local/share` and are discovered by the
+distro shell through the standard XDG paths, as Nokara, Window Title and
+PlasMusic Toolbar are.
 
 ## 4. Manual hardware checklist (per host; never claimed from CI)
 

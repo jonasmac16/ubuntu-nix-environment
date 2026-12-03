@@ -1,7 +1,7 @@
 """Validate built asset and extension manifests without activating a profile.
 
-Checks the extension metadata of the linked user data and the two
-Nix-managed native extensions (Kara, Panel Colorizer), the native plugins'
+Checks the extension metadata of the linked user data and the one
+Nix-managed native extension (Panel Colorizer), the native plugin's
 shared-library linkage, the wallpaper's complete decoding, and the hotkey
 command desktop entry. Runtime behaviour of every widget in a real Kubuntu
 Plasma session is a separate, documented hardware/VM gate
@@ -21,12 +21,11 @@ files = generation / "home-files"
 profile = generation / "home-path"
 data = files / ".local/share"
 
-# The Nix-managed native extensions: no Kubuntu package exists upstream, so
-# the repository owner installs these two from Nix by explicit decision. The
-# profile carries their applets and compiled QML modules; loading them in
-# the distro Plasma 6.6 shell is the documented live gate.
+# The Nix-managed native extension: no Kubuntu package exists upstream, so
+# the repository owner installs it from Nix by explicit decision. The
+# profile carries its applet and compiled QML module; loading it in the
+# distro Plasma 6.6 shell is the documented live gate.
 for relative, applet_id in [
-    ("share/plasma/plasmoids/org.dhruv8sh.kara", "org.dhruv8sh.kara"),
     ("share/plasma/plasmoids/luisbocanegra.panel.colorizer", "luisbocanegra.panel.colorizer"),
 ]:
     root = profile / relative
@@ -35,18 +34,21 @@ for relative, applet_id in [
     assert metadata["X-Plasma-API-Minimum-Version"].startswith("6."), (relative, metadata)
     assert (root / "contents/ui/main.qml").is_file(), relative
 
-# The compiled QML modules must be present and their shared-library
+# The compiled QML module must be present and its shared-library
 # dependencies must resolve inside the build environment. Distros symbol
 # compatibility with the Kubuntu Qt/Plasma is part of the live gate, not a
 # build-time property.
 for module, library in [
-    ("lib/qt-6/qml/org/dhruv8sh/kara", "libkaraplugin.so"),
     ("lib/qt-6/qml/org/kde/plasma/panelcolorizer", "libpanelcolorizerplugin.so"),
 ]:
     plugin = profile / module / library
     assert plugin.is_file(), (module, library)
     result = subprocess.run(["ldd", str(plugin)], capture_output=True, text=True, check=True)
     assert "not found" not in result.stdout, result.stdout
+
+# The retired Kara extension must not survive in the profile in any form.
+for stale in ["share/plasma/plasmoids/org.dhruv8sh.kara", "lib/qt-6/qml/org/dhruv8sh/kara"]:
+    assert not (profile / stale).exists(), f"the stale Nix Kara artifact {stale} is still in the profile"
 
 # Data-only extension manifests: exact applet/script IDs, Plasma 6 API
 # declarations and a parseable configuration schema where the upstream ships
@@ -55,6 +57,7 @@ for module, library in [
 for relative, applet_id in [
     ("plasma/plasmoids/org.kde.windowtitle", "org.kde.windowtitle"),
     ("plasma/plasmoids/plasmusic-toolbar", "plasmusic-toolbar"),
+    ("plasma/plasmoids/com.n3thshan.nokara", "com.n3thshan.nokara"),
 ]:
     root = data / relative
     metadata = json.loads((root / "metadata.json").read_text())
@@ -64,6 +67,40 @@ for relative, applet_id in [
     config = root / "contents/config/main.xml"
     if config.is_file():
         ET.parse(config)
+
+# Nokara is the pinned, data-only replacement for the retired Kara applet:
+# exact applet ID, Plasma 6.6 API declaration and a parseable kcfg schema
+# whose entries back every declaratively configured value.
+nokara = data / "plasma/plasmoids/com.n3thshan.nokara"
+nokara_metadata = json.loads((nokara / "metadata.json").read_text())
+assert nokara_metadata["KPlugin"]["Id"] == "com.n3thshan.nokara", nokara_metadata
+assert nokara_metadata["X-Plasma-API-Minimum-Version"] == "6.6", nokara_metadata
+nokara_config = ET.parse(nokara / "contents/config/main.xml").getroot()
+# The kcfg schema declares a default namespace; strip it so the entry
+# names can be matched directly.
+nokara_entries = {
+    entry.get("name"): entry.findtext("default")
+    for entry in nokara_config.iter()
+    if entry.tag.rsplit("}", 1)[-1] == "entry"
+}
+for key in [
+    "middleButtonCommand",
+    "desktopWrapOn",
+    "singleRow",
+    "showAddDesktop",
+    "hideSingleWorkspace",
+    "indicatorType",
+    "activeText",
+    "inactiveText",
+    "activeTextYOffset",
+    "dotSizeCustom",
+    "spacingHorizontal",
+    "spacingVertical",
+    "boldOnActive",
+    "italicOnActive",
+    "highlightOnActive",
+]:
+    assert key in nokara_entries, f"Nokara's configuration schema lacks {key}"
 
 kwin_script = data / "kwin/scripts/krohnkite"
 metadata = json.loads((kwin_script / "metadata.json").read_text())
@@ -78,6 +115,7 @@ assert (kwin_script / "contents/ui/main.qml").is_file()
 for relative in [
     "plasma/plasmoids/org.kde.windowtitle",
     "plasma/plasmoids/plasmusic-toolbar",
+    "plasma/plasmoids/com.n3thshan.nokara",
     "kwin/scripts/krohnkite",
 ]:
     resolved = (data / relative).resolve()
