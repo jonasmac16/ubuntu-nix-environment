@@ -72,3 +72,15 @@ change floating windows or fullscreen behavior. Log out/in or reload
 Krohnkite after activation and verify the tile layout on the live desktop.
 The pinned Codeberg tag could not be retrieved during implementation;
 verify these option names against the installed script's config schema.
+
+## Tridactyl
+
+All hosts install Tridactyl from Mozilla Add-ons and expose the pinned
+tridactyl-native messenger to Firefox through Home Manager. No curl-based
+native installer is required. Edit home/applications/firefox/tridactylrc
+for custom mappings and settings; the initial file preserves defaults.
+After activation restart Firefox, open Tridactyl and run `:native` to check
+native messaging, then `:source` to load the managed configuration. Back
+up an existing ~/.config/tridactyl/tridactylrc before activation if present.
+Native messaging enables local operations requested by the extension; only
+add trusted commands to the configuration. Live testing is still required.
