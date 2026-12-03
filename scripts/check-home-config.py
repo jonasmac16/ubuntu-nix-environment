@@ -334,7 +334,6 @@ with tempfile.TemporaryDirectory() as temp:
     kwin = read_ini(home / ".config/kwinrc")
     assert kwin["Plugins"]["krohnkiteEnabled"] == "true"
     assert kwin["Script-krohnkite"]["floatingClass"] == "wofi"
-    assert kwin["Desktops"]["Number"] == "4"
     assert kwin["Windows"]["SeparateScreenFocus"] == "true"
     assert kwin["Windows"]["ActiveMouseScreen"] == "false"
 
@@ -346,15 +345,26 @@ with tempfile.TemporaryDirectory() as temp:
     assert rule["noborder"] == "true" and rule["noborderrule"] == "2"
 
     shortcuts = read_ini(home / ".config/kglobalshortcutsrc")
-    assert shortcuts["plasma-manager-commands.desktop"]["launch-wofi"].startswith("Meta+Space,")
-    assert shortcuts["plasma-manager-commands.desktop"]["launch-konsole"].startswith("Meta+Shift+Return,")
+    assert shortcuts["plasma-manager-commands.desktop"]["launch-wofi"].startswith("Meta+D,")
+    assert kwin["Plugins"]["move-windows-to-desktopsEnabled"] == "true"
+    assert kwin["Desktops"]["Number"] == "10"
+    script = files / ".local/share/kwin/scripts/move-windows-to-desktops"
+    assert json.loads((script / "metadata.json").read_text())["KPlugin"]["Id"] == "move-windows-to-desktops"
+    assert (script / "contents/code/main.js").is_file()
+    for n in range(1, 11):
+        key = str(n % 10)
+        for action, modifier in [("Switch to Desktop", "Meta"),
+                                 ("Window to Desktop", "Meta+Ctrl"),
+                                 ("Move with Window to Desktop", "Meta+Shift")]:
+            assert shortcuts["kwin"][f"{action} {n}"].startswith(f"{modifier}+{key},")
+    assert shortcuts["plasma-manager-commands.desktop"]["launch-konsole"].startswith("Meta+Return,")
     assert shortcuts["org.kde.krunner.desktop"]["_launch"] == "Alt+F2,,"
     for key, binding in [
-        ("KrohnkiteFocusRight", "Meta+Alt+L,,"),
-        ("KrohnkiteFocusLeft", "Meta+Alt+H,,"),
-        ("KrohnkiteDecrease", "Meta+Alt+D,,"),
-        ("KrohnkiteTileLayout", "Meta+Alt+T,,"),
-        ("KrohnkiteMonocleLayout", "Meta+Alt+M,,"),
+        ("KrohnkiteFocusRight", "Meta+Right,,"),
+        ("KrohnkiteFocusLeft", "Meta+Left,,"),
+        ("KrohnkiteDecrease", "Meta+Ctrl+D,,"),
+        ("KrohnkiteTileLayout", "Meta+Alt+2,,"),
+        ("KrohnkiteMonocleLayout", "Meta+Alt+4,,"),
         ("KrohnkiteRotate", "Meta+Alt+R,,"),
         ("KrohnkiteRotatePart", "Meta+Alt+Shift+R,,"),
     ]:

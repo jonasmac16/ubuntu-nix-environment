@@ -12,6 +12,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
+    kwin-scripts = {
+      url = "git+https://gitlab.com/carmanaught/kwin-scripts.git?rev=eb3dd9bcc0276d6a36bab8fb49fc2e061f9ac874";
+      flake = false;
+    };
     nokara-source = {
       # Pinned by revision so the lock keeps the exact upstream source even
       # though the default branch moves. Nokara is a pure-data Plasma applet
@@ -33,6 +37,7 @@
       home-manager,
       plasma-manager,
       nokara-source,
+      kwin-scripts,
       window-title,
     }:
     let
@@ -84,6 +89,7 @@
           extraSpecialArgs = {
             inherit hostname;
             windowTitleSource = window-title;
+            kwinScriptsSource = kwin-scripts;
             nokaraSource = nokara-source;
           };
           modules = [

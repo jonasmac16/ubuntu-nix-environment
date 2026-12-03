@@ -52,15 +52,27 @@ is needed. The repository references the image rather than redistributing it.
 
 | Shortcut | Action |
 | --- | --- |
-| Meta+Space | Wofi application launcher (`drun`) |
-| Meta+Shift+Return | Konsole (Kubuntu binary) |
-| Alt+F2 | KRunner |
-| Meta+Return | Kröhnkite: make master (script default) |
-| Meta+Alt+H / L | Kröhnkite: focus left / right |
-| Meta+J / K | Kröhnkite: focus down / up |
-| Meta+Alt+T / M | Kröhnkite: tile / monocle layout |
-| Meta+Alt+D | Kröhnkite: decrease |
-| Meta+Alt+R / Meta+Alt+Shift+R | Kröhnkite: rotate / rotate part |
+| Meta+D | Wofi application launcher |
+| Meta+Return | Konsole |
+| Meta+E / B | Dolphin / browser |
+| Alt+F2 / Meta+S | KRunner |
+| Meta+Space | Toggle floating |
+| Meta+Q / F | Close / maximize window |
+| Meta+J / K | Next / previous window |
+| Meta+Arrow | Directional focus |
+| Meta+Ctrl+Arrow | Move tiled window |
+| Meta+Shift+Arrow | Resize tiled window |
+| Meta+Ctrl+Return | Make master |
+| Meta+I / Meta+Ctrl+D | Increase / decrease master count |
+| Meta+Alt+1 through 9 | Select tiling layout |
+| Meta+Alt+L | Cycle layout |
+| Meta+1 through 9, 0 | Switch desktop |
+| Meta+Shift+1 through 9, 0 | Move window and follow |
+| Meta+Ctrl+1 through 9, 0 | Move window without following |
+| Meta+Tab / Meta+Shift+Tab | Next / previous desktop |
+| Meta+Print / Meta+Shift+Print | Full / region screenshot |
+
+Move-and-follow uses the pinned [Carmanaught KWin script](https://gitlab.com/carmanaught/kwin-scripts), installed by Home Manager. Ten virtual desktops are configured. See `home/plasma-keybindings.nix` for all bindings.
 
 Wofi uses its documented normal-window mode, a KWin placement rule (verified
 against the KWin 6.6 `PlacementPolicy` enum: centered = 5) and a Kröhnkite
@@ -391,9 +403,9 @@ After a real login, verify (the runbook's checklist has the full list):
   Wayland.
 - Wofi opens, floats (centered rule) and launches both distro and Nix
   applications; Kröhnkite tiles real windows and every assigned shortcut
-  works; four virtual desktops exist.
+  works; ten virtual desktops exist.
 - **Nokara appears and works**: it sits immediately after Kickoff on the left
-  of the top panel and shows the four configured virtual desktops as filled
+  of the top panel and shows the ten configured virtual desktops as filled
   (`●`) / open (`○`) dots with the declared spacing. Clicking an indicator
   switches desktops, the wheel scrolls and wraps around at both ends,
   middle-click opens Grid View, the settings dialog reflects the

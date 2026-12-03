@@ -7,10 +7,18 @@
   ...
 }:
 let
+  # 1. Fetch the wallpaper from an online source
   wallpaper = pkgs.fetchurl {
     url = "https://getwallpapers.com/wallpaper/full/4/3/9/347106.jpg";
     hash = "sha256-WBckmZfFnLGWpKTk3ln9NDVWEB+EQ6/ufWtCS7RU21M=";
   };
+
+  # 2. Apply a Gaussian blur at build time using ImageMagick
+  blurredWallpaper = pkgs.runCommand "blurred-lockscreen-wallpaper.png" {
+    nativeBuildInputs = [ pkgs.imagemagick ];
+  } ''
+    magick "${wallpaper}" -blur 0x20 "$out"
+  '';
   # Data-only extension assets. The Kubuntu-owned Plasma, KWin, Qt and KDE
   # frameworks applications are never installed from Nix; each data-only
   # extension below ships portable user data into XDG directories, where
@@ -75,6 +83,10 @@ in
   # — see the extension comment above). Konsole, Kate, Dolphin, Spectacle
   # and the whole Plasma workspace are Kubuntu packages; the Nix profile
   # deliberately contains no KDE application, portal or session binaries.
+  imports = [
+    ./plasma-keybindings.nix
+    ./plasma-move-follow.nix
+  ];
   home.packages = [
     pkgs.noto-fonts
   ];
@@ -216,6 +228,10 @@ in
       theme = "breeze-dark";
       cursor.theme = "Breeze_Light";
     };
+
+    # Use the blurred derivation for KScreenLocker
+    kscreenlocker.appearance.wallpaper = "${blurredWallpaper}";
+    
     # plasma-manager's workspace.iconTheme option would generate a startup
     # script invoking pkgs.kdePackages.plasma-workspace's plasma-changeicons
     # through a /nix/store path. The KConfig key is written directly and the
@@ -227,36 +243,9 @@ in
       '';
       priority = 1;
     };
-    hotkeys.commands = {
-      launch-wofi = {
-        key = "Meta+Space";
-        # Wofi is a Home Manager application; Konsole is a Kubuntu binary.
-        # Direct execution keeps the shortcut free of the generated
-        # systemd-cat wrapper, which would embed a Nix systemd path.
-        command = "${pkgs.wofi}/bin/wofi --show drun";
-        logs.enabled = false;
-      };
-      launch-konsole = {
-        key = "Meta+Shift+Return";
-        command = "/usr/bin/konsole";
-        logs.enabled = false;
-      };
-    };
-    shortcuts."org.kde.krunner.desktop"._launch = [ "Alt+F2" ];
-    # Preserve Plasma's lock, show-desktop, minimize and tile-editor shortcuts.
-    shortcuts.kwin = {
-      KrohnkiteFocusRight = "Meta+Alt+L";
-      KrohnkiteFocusLeft = "Meta+Alt+H";
-      KrohnkiteDecrease = "Meta+Alt+D";
-      KrohnkiteTileLayout = "Meta+Alt+T";
-      KrohnkiteMonocleLayout = "Meta+Alt+M";
-      KrohnkiteRotate = "Meta+Alt+R";
-      KrohnkiteRotatePart = "Meta+Alt+Shift+R";
-    };
     configFile = {
       "kwinrc".Plugins.krohnkiteEnabled = true;
       "kwinrc"."Script-krohnkite".floatingClass = "wofi";
-      "kwinrc".Desktops.Number = 4;
       "kwinrc".Windows.SeparateScreenFocus = true;
       "kwinrc".Windows.ActiveMouseScreen = false;
     };
@@ -301,8 +290,8 @@ in
           {
             name = "com.n3thshan.nokara";
             config.General = {
-              # A single row of virtual-desktop indicators for the four
-              # configured desktops (kwinrc Desktops.Number = 4).
+              # A single row of virtual-desktop indicators for the ten
+              # configured desktops (kwinrc Desktops.Number = 10).
               desktopWrapOn = true;
               singleRow = true;
               showAddDesktop = false;
