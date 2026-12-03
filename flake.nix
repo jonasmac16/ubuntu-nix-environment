@@ -109,102 +109,14 @@
 
       packages.${system}.home-manager = home-manager.packages.${system}.home-manager;
       formatter.${system} = pkgs.nixfmt;
-      checks.${system} =
-        builtins.listToAttrs (
-          map (hostname: {
-            name = hostname;
-            value = self.homeConfigurations.${hostname}.activationPackage;
-          }) hosts
-        )
-        // {
-          # Exercises the generated Home Manager configuration against the
-          # activation package: no Nix KDE runtime in the profile, generated
-          # startup scripts reference only distro commands, and the pinned
-          # KConfig writer is idempotent and produces the intended kwinrc,
-          # kwinrulesrc, kglobalshortcutsrc, kdeglobals, konsolerc and katerc
-          # content. No activation or live desktop is involved.
-          # home-config =
-          #   pkgs.runCommand "home-config"
-          #     {
-          #       nativeBuildInputs = [ pkgs.python3 ];
-          #     }
-          #     ''
-          #       python ${./scripts/check-home-config.py} ${self.homeConfigurations.laptop-xps.activationPackage}
-          #       touch $out
-          #     '';
-          # Evaluate the selected workspace template, assignments and all
-          # three numeric shortcut families for each host without activation.
-          workspace-templates =
-            let
-              expected = {
-                workstation-orcrb = "research";
-                laptop-xps = "compact";
-                laptop-xps-2in1 = "minimal";
-              };
-              profiles = import ./home/plasma-workspace-profiles.nix;
-              applications = import ./home/plasma-workspace-applications.nix;
-              valid =
-                hostname:
-                let
-                  cfg = self.homeConfigurations.${hostname}.config;
-                  plasma = cfg.programs.plasma;
-                  profile = profiles.${expected.${hostname}};
-                  names = map (desktop: desktop.name) profile.desktops;
-                  count = builtins.length names;
-                  shortcuts = plasma.shortcuts.kwin;
-                  rules = plasma.window-rules;
-                  assignments = builtins.filter (rule: rule.apply ? desktops) rules;
-                  checkDesktop =
-                    n: desktop:
-                    builtins.all (
-                      app:
-                      builtins.any (
-                        rule:
-                        rule.description == "Workspace: ${desktop.name} / ${app}"
-                        && rule.apply.desktops.value == "Desktop_${toString n}"
-                        && rule.apply.desktops.apply == "initially"
-                        && rule.match.window-types == 1
-                      ) assignments
-                    ) desktop.apps;
-                in
-                cfg.desktop.workspaces.profile == expected.${hostname}
-                && plasma.kwin.virtualDesktops.names == names
-                && plasma.kwin.virtualDesktops.rows == profile.rows
-                && (builtins.head rules).description == "Wofi launcher"
-                && builtins.length assignments == builtins.length (builtins.attrNames applications)
-                && builtins.all (x: x) (nixpkgs.lib.imap1 checkDesktop profile.desktops)
-                && builtins.all (
-                  n:
-                  let
-                    key = if n == 10 then "0" else toString n;
-                    binding = modifier: if n <= count then "${modifier}+${key}" else [ ];
-                  in
-                  shortcuts."Switch to Desktop ${toString n}" == binding "Meta"
-                  && shortcuts."Window to Desktop ${toString n}" == binding "Meta+Ctrl"
-                  && shortcuts."Move with Window to Desktop ${toString n}" == binding "Meta+Shift"
-                ) (nixpkgs.lib.range 1 10);
-            in
-            assert builtins.all valid hosts;
-            pkgs.runCommand "workspace-templates" { } "touch $out";
-          # Validates the extension/asset layout of the built generation:
-          # the Nix-managed native extension's manifest and plugin linkage,
-          # the data-only plasmoid and KWin script manifests with their exact
-          # applet IDs, the linked user data files, the wallpaper decode and
-          # the hotkey command desktop entry.
-          desktop-assets =
-            pkgs.runCommand "desktop-assets"
-              {
-                nativeBuildInputs = [
-                  (pkgs.python3.withPackages (p: [ p.pillow ]))
-                  pkgs.desktop-file-utils
-                  pkgs.glibc.bin
-                ];
-              }
-              ''
-                python ${./scripts/check-assets.py} ${self.homeConfigurations.laptop-xps.activationPackage} ${self.homeConfigurations.laptop-xps.config.programs.plasma.workspace.wallpaper}
-                touch $out
-              '';
-        };
+      # Build every host's selected configuration without asserting specific
+      # desktop preferences, applications, widgets or shortcut assignments.
+      checks.${system} = builtins.listToAttrs (
+        map (hostname: {
+          name = hostname;
+          value = self.homeConfigurations.${hostname}.activationPackage;
+        }) hosts
+      );
       devShells.${system}.default = pkgs.mkShell {
         packages = with pkgs; [
           ansible

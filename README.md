@@ -79,7 +79,7 @@ Move-and-follow uses the pinned [Carmanaught KWin script](https://gitlab.com/car
 | Host | Profile | Ordered desktops |
 | --- | --- | --- |
 | `workstation-orcrb` | `research` | Web, Literature, Writing, Code, Compute, Data, Figures, Comms, Media, System |
-| `laptop-xps` | `compact` | Web, Research, Writing, Development, Comms, Utilities |
+| `laptop-xps` | `research` | Web, Literature, Writing, Code, Compute, Data, Figures, Comms, Media, System |
 | `laptop-xps-2in1` | `minimal` | Web, Work, Code, Other |
 
 Select a different template with `desktop.workspaces.profile` in the host module.
@@ -368,16 +368,16 @@ configuration**; distro-level rollback uses apt and the previous kernel, as
 This runs shell syntax checks, ShellCheck, shfmt, nixfmt, YAML lint, Ansible
 syntax and lint, per-host inventory checks, the retired-task guard, the
 camera-scoping assertions, deployment orchestration tests, and
-`nix flake check`. Flake checks build all three Home Manager profiles and
-verify, against the actual generated outputs: that the profile contains no
-Nix KDE runtime, session or portal override; that generated startup scripts
-reference only distro commands; extension metadata and applet IDs; theme
-assets; the wallpaper decode; the hotkey desktop entry; and a sandboxed
-KConfig-writer run that checks byte-for-byte idempotence, preservation of an
-unrelated user key, the exact `kwinrc`/`kwinrulesrc` (KWin 6.6 centered
-placement = 5, force rule = 2)/`kglobalshortcutsrc`/`kdeglobals`/`konsolerc`/
-`katerc` content and the Bash autostart retry semantics. It never activates
-the real home profile.
+`nix flake check`. Flake checks evaluate and build all three Home Manager
+activation packages using the selected configuration, without asserting
+particular workspace profiles, shortcuts, applications, widgets, wallpapers
+or other desktop preferences. Nix module types and structural assertions
+still apply. No real home profile is activated.
+
+The older `scripts/check-home-config.py` and `scripts/check-assets.py` are
+optional snapshot diagnostics for the configuration they were written for;
+they are not part of the normal check or CI workflow and may need updating
+before manual use. System ownership and deployment guards remain in place.
 
 CI runs the same checks. Generic CI and the development host never execute
 the real Kubuntu installer or a live KDE desktop, so bootstrap's download,
