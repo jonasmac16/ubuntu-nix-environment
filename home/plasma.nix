@@ -249,7 +249,16 @@ in
     };
     configFile = {
       "kwinrc".Plugins.krohnkiteEnabled = true;
-      "kwinrc"."Script-krohnkite".floatingClass = "wofi";
+      "kwinrc"."Script-krohnkite" = {
+        floatingClass = "wofi";
+        # Hyprland-style gaps within the usable screen area.
+        tileLayoutGap = 5;
+        screenGapTop = 10;
+        screenGapBottom = 10;
+        screenGapLeft = 10;
+        screenGapRight = 10;
+        maximizeSoleTile = false;
+      };
       "kwinrc".Windows.SeparateScreenFocus = true;
       "kwinrc".Windows.ActiveMouseScreen = false;
     };

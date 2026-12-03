@@ -4,6 +4,7 @@
     ./plasma.nix
     ./research.nix
     ./applications/browser-addons.nix
+    ./applications/firefox-customization.nix
     ./applications/web-apps.nix
     ./applications/productivity.nix
   ];

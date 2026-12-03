@@ -34,3 +34,41 @@ Validation required: run scripts/check-static and nix flake check, then
 scripts/apply --check on each actual host. Verify PWA launches, Firefox
 extension installation, QuPath JavaFX launch, Fiji, VS Code Sync and VPN
 connectivity in a real session. No live host checks were run for this change.
+
+## Firefox customization
+
+Edit home/applications/firefox/userChrome.css for browser UI styles and
+userContent.css for page styles. The initial files are intentionally empty
+apart from comments. All hosts enable legacy stylesheets and can set
+desktop.firefox.preferences in common.nix or individual host files.
+
+For example, in the appropriate host module:
+
+```nix
+desktop.firefox = {
+  profilePath = "xxxxxxxx.default-release"; # Replace with actual directory
+  preferences = {
+    "browser.tabs.warnOnClose" = true;
+  };
+};
+```
+
+Find the existing profile's Root Directory in about:profiles. Leave
+profilePath null until ready to manage profile registration: Home Manager
+will otherwise generate profiles.ini and user.js and link the two CSS
+files. Back up profiles.ini and any existing user.js and CSS, close Firefox,
+and move conflicting files aside after reviewing their contents. Do not
+rename or delete the existing profile directory. Multiple registered
+profiles require adapting the native programs.firefox.profiles definition
+before opting in. Preferences are applied as changeable policy defaults
+even without profile management; with profile management they are also
+applied at startup via user.js. Restart Firefox after changes.
+
+## Krohnkite gaps
+
+All hosts use 5 logical pixels between tiles and 10 at each usable screen
+edge; a sole tile is not automatically maximized. These settings do not
+change floating windows or fullscreen behavior. Log out/in or reload
+Krohnkite after activation and verify the tile layout on the live desktop.
+The pinned Codeberg tag could not be retrieved during implementation;
+verify these option names against the installed script's config schema.
