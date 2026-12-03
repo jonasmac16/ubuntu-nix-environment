@@ -2,17 +2,14 @@
 
 Asserts the Kubuntu rebase's key properties against the built activation
 package: the profile contains no Nix KDE application/session/runtime beyond
-the one owner-approved Nix-managed extension (Panel Colorizer) and no Kara
-plasmoid or QML module at all — Kara is the Kubuntu-native Debian package,
-so any Nix copy in the profile is a policy violation while the panel layout
-keeps the org.dhruv8sh.kara applet ID. Session variables inject no
-Qt/QML/KDE or portal paths, the Plasma session environment script only adds
-the extension's QML import path, generated startup scripts invoke only
-distro commands, the pinned KConfig writer is idempotent and produces the
-intended kwinrc/kwinrulesrc/kglobalshortcutrc/kdeglobals/konsolerc/katerc
-settings, and the Bash autostart runner preserves failed-application
-retries. No activation, systemd calls, real user files, or live desktop are
-involved.
+the two owner-approved Nix-managed extensions (Kara, Panel Colorizer),
+session variables inject no Qt/QML/KDE or portal paths, the Plasma session
+environment script only adds the extensions' QML import path, generated
+startup scripts invoke only distro commands, the pinned KConfig writer is
+idempotent and produces the intended
+kwinrc/kwinrulesrc/kglobalshortcutrc/kdeglobals/konsolerc/katerc settings,
+and the Bash autostart runner preserves failed-application retries. No
+activation, systemd calls, real user files, or live desktop are involved.
 """
 import configparser
 import json
@@ -58,19 +55,17 @@ for executable in [
 for directory in ["share/kwin", "share/wayland-sessions", "etc/xdg"]:
     assert not (profile / directory).exists(), f"Nix profile ships the KDE directory {directory}"
 
-# The one owner-approved Nix-managed native extension (Panel Colorizer; no
-# Kubuntu package exists upstream) is the only sanctioned Nix widget in the
-# profile: plasma-manager's panel module installs it automatically. Kara is
-# the Kubuntu-native Debian package and must never appear here in any form;
-# its exact sets are asserted, so a stale Nix Kara copy fails the check.
-# Any other Nix widget in these directories is a policy violation too.
+# The two owner-approved Nix-managed native extensions (Kara, Panel
+# Colorizer; no Kubuntu package exists upstream) are the only sanctioned
+# Nix widgets in the profile: plasma-manager's panel module installs them
+# automatically. Their plasmoids and compiled QML modules are asserted
+# exactly; any other Nix widget in these directories is a policy violation.
 plasmoids = profile / "share/plasma/plasmoids"
 assert plasmoids.is_dir(), "the Nix-managed extension plasmoids are missing"
 assert sorted(path.name for path in plasmoids.iterdir()) == [
     "luisbocanegra.panel.colorizer",
+    "org.dhruv8sh.kara",
 ], sorted(path.name for path in plasmoids.iterdir())
-assert not (plasmoids / "org.dhruv8sh.kara").exists(), \
-    "the Nix profile ships a Kara plasmoid; Kara is the Kubuntu-native package"
 qml_root = profile / "lib/qt-6/qml"
 assert qml_root.is_dir(), "the Nix-managed extension QML modules are missing"
 # The profile is a symlinked build environment; walk it with symlink
@@ -80,10 +75,8 @@ modules = sorted(
     for dirpath, _, filenames in os.walk(qml_root, followlinks=True)
     if "qmldir" in filenames
 )
-assert modules == ["org/kde/plasma/panelcolorizer"], modules
-assert not (qml_root / "org/dhruv8sh/kara").exists(), \
-    "the Nix profile ships the Kara QML module; Kara is the Kubuntu-native package"
-for module in ["org/kde/plasma/panelcolorizer"]:
+assert modules == ["org/dhruv8sh/kara", "org/kde/plasma/panelcolorizer"], modules
+for module in ["org/dhruv8sh/kara", "org/kde/plasma/panelcolorizer"]:
     assert list((qml_root / module).glob("*.so")), f"the {module} plugin library is missing"
 dbus_services = profile / "share/dbus-1/services"
 if dbus_services.exists():
@@ -112,11 +105,9 @@ for forbidden in [
     assert forbidden not in session_vars, f"session variables export {forbidden}"
 assert 'XDG_DATA_DIRS' in session_vars, "generic Linux XDG_DATA_DIRS integration must stay for Nix applications"
 
-# The Nix-managed extension's session environment goes through Plasma's own
+# The Nix-managed extensions' session environment goes through Plasma's own
 # plasma-workspace/env mechanism (sourced by startplasma), not the global
-# session variables, and may only add the profile's QML import path — which
-# contains exactly the Panel Colorizer module now; the distro Kara package
-# needs no session wiring of any kind.
+# session variables, and may only add the profile's QML import path.
 env_script = files / ".config/plasma-workspace/env/nix-native-extensions.sh"
 assert env_script.is_file() and os.access(env_script, os.X_OK), \
     "the plasma-workspace extension environment script must be executable"
@@ -196,10 +187,8 @@ assert "plasma-changeicons" not in apply_themes, "the icon theme must not apply 
 panels = (data / "plasma-manager/scripts/2_desktop_script_panels.sh").read_text()
 assert "qdbus org.kde.plasmashell" in panels
 
-# The panel layout keeps every intended applet, including the Kara applet
-# ID: Kara is the Kubuntu-native Debian package now, so the ID stays in the
-# generated layout while the plugin itself comes from the distro .deb
-# (docs/kubuntu-migration.md).
+# The panel layout keeps every intended applet, including the two
+# Nix-managed native extensions (docs/kubuntu-migration.md).
 panels_js = (data / "plasma-manager/data/desktop_script_panels.js").read_text()
 for applet in [
     "org.kde.plasma.kickoff",

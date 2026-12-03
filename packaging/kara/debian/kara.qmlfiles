@@ -1,2 +1,0 @@
--rootPath debian/kara/usr/lib/${DEB_HOST_MULTIARCH}/qt6/qml/org/dhruv8sh/kara
--qmlFiles debian/kara/usr/share/plasma/plasmoids/org.dhruv8sh.kara/contents/**/*.qml

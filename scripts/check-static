@@ -2,9 +2,9 @@
 set -euo pipefail
 repo=$1
 python3 "$repo/scripts/test-deployment.py"
-shellcheck "$repo"/scripts/{apply,bootstrap,build-kara-deb,check,check-static,check-kubuntu}
-shfmt -d -i 2 -ci "$repo"/scripts/{apply,bootstrap,build-kara-deb,check,check-static,check-kubuntu}
-for script in "$repo"/scripts/{apply,bootstrap,build-kara-deb,check,check-static,check-kubuntu}; do bash -n "$script"; done
+shellcheck "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu}
+shfmt -d -i 2 -ci "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu}
+for script in "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu}; do bash -n "$script"; done
 nixfmt --check "$repo/flake.nix" "$repo"/home/*.nix "$repo"/home/hosts/*.nix
 yamllint -c "$repo/.yamllint" "$repo/ansible" "$repo/.github/workflows/check.yml"
 ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" --syntax-check

@@ -2,10 +2,8 @@
 # Read-only Kubuntu baseline and runtime checker for this repository.
 #
 # Modes:
-#   --preflight  Distro-side checks only, including the Kubuntu-native
-#                Kara package prerequisite from packaging/kara/source.env.
-#                Run by scripts/apply before Ansible and Home Manager
-#                activation.
+#   --preflight  Distro-side checks only. Run by scripts/apply before Ansible
+#                and Home Manager activation.
 #   (default)    Adds the activated-profile checks. Run by scripts/apply
 #                after activation, and usable manually at any time.
 #
@@ -16,10 +14,6 @@
 # for the live login validation that must run inside a Plasma Wayland
 # session on the real machine.
 set -euo pipefail
-
-# Script-relative repository root, so the shared Kara provenance is found
-# from any working directory.
-repo=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
 
 mode=full
 case "${1:-}" in
@@ -38,17 +32,6 @@ fail() {
 }
 ok() { printf 'check-kubuntu: ok: %s\n' "$1"; }
 warn() { printf 'check-kubuntu: WARN: %s\n' "$1" >&2; }
-
-# Shared Kara provenance (the single source of truth, also consumed by the
-# Ansible baseline play and scripts/build-kara-deb).
-kara_source_env=$repo/packaging/kara/source.env
-if [[ -r $kara_source_env ]]; then
-  # shellcheck disable=SC1090
-  source "$kara_source_env"
-else
-  fail "$kara_source_env is missing or unreadable; the Kara native-package version cannot be verified"
-fi
-: "${KARA_PACKAGE_VERSION:?KARA_PACKAGE_VERSION is required in packaging/kara/source.env}"
 
 # Distro packages the user configuration depends on (mirrors the Ansible play).
 kubuntu_required_packages=(
@@ -78,22 +61,6 @@ if ((${#missing[@]})); then
   fail "Kubuntu packages are missing: ${missing[*]}. This checker installs nothing; use the Kubuntu image or docs/kubuntu-migration.md."
 else
   ok "required Kubuntu packages are installed"
-fi
-
-# The Kubuntu-native Kara package is a deployment prerequisite, verified
-# against the shared provenance file. It is not part of kubuntu-desktop and
-# is never built or installed by this checker or by the Ansible play.
-kara_installed_version=$(dpkg-query -W -f='${Version}' kara 2>/dev/null || true)
-if [[ $kara_installed_version == "$KARA_PACKAGE_VERSION" ]]; then
-  ok "the Kubuntu-native Kara package $KARA_PACKAGE_VERSION is installed"
-  for path in \
-    /usr/share/plasma/plasmoids/org.dhruv8sh.kara/metadata.json \
-    /usr/lib/x86_64-linux-gnu/qt6/qml/org/dhruv8sh/kara/qmldir \
-    /usr/lib/x86_64-linux-gnu/qt6/qml/org/dhruv8sh/kara/libkaraplugin.so; do
-    [[ -f $path ]] || fail "the installed kara package is missing its packaged file $path"
-  done
-else
-  fail "the Kubuntu-native Kara package is '${kara_installed_version:-not installed}' instead of $KARA_PACKAGE_VERSION; build it with scripts/build-kara-deb on this Kubuntu 26.04 host and install it with 'sudo apt install ./.cache/kara-deb/kara_${KARA_PACKAGE_VERSION}_amd64.deb' (Kara is not part of kubuntu-desktop; see README.md and docs/kubuntu-migration.md)"
 fi
 
 # Distro-owned session entry points and helpers (verified against the
@@ -216,41 +183,46 @@ done
 for directory in share/kwin share/wayland-sessions; do
   [[ -e $profile/$directory ]] && fail "the Nix profile ships the KDE directory '$directory'"
 done
-# Panel Colorizer is the only owner-approved Nix-managed native extension:
-# no Kubuntu package exists upstream, so its plasmoid and compiled QML
-# module live in the profile. Kara is Kubuntu-native now and must never
-# appear here. Any other Nix widget in these locations is a policy
-# violation.
+# Kara and Panel Colorizer are the two owner-approved Nix-managed native
+# extensions: no Kubuntu package exists upstream, so their plasmoids and
+# compiled QML modules live in the profile. Any other Nix widget in these
+# locations is a policy violation.
 if [[ -d $profile/share/plasma/plasmoids ]]; then
   unexpected_plasmoids=$(find -L "$profile/share/plasma/plasmoids" -mindepth 1 -maxdepth 1 \
-    ! -name 'luisbocanegra.panel.colorizer' -printf '%f\n')
+    ! -name 'org.dhruv8sh.kara' ! -name 'luisbocanegra.panel.colorizer' -printf '%f\n')
   if [[ -n $unexpected_plasmoids ]]; then
     fail "the Nix profile ships unexpected plasmoids: ${unexpected_plasmoids//$'\n'/ }"
   fi
-  [[ -e $profile/share/plasma/plasmoids/luisbocanegra.panel.colorizer ]] ||
-    fail "the Nix-managed extension 'luisbocanegra.panel.colorizer' is missing from the profile"
+  for applet in org.dhruv8sh.kara luisbocanegra.panel.colorizer; do
+    [[ -e $profile/share/plasma/plasmoids/$applet ]] ||
+      fail "the Nix-managed extension '$applet' is missing from the profile"
+  done
 else
   fail "the Nix-managed extension plasmoids are missing from the profile"
 fi
-[[ -e $profile/share/plasma/plasmoids/org.dhruv8sh.kara ]] &&
-  fail "the Nix profile still ships a Kara plasmoid; Kara is the Kubuntu-native .deb and no Nix copy may remain (see docs/kubuntu-migration.md for the transition and rollback limits)"
 if [[ -d $profile/lib/qt-6/qml ]]; then
-  if [[ ! -e $profile/lib/qt-6/qml/org/kde/plasma/panelcolorizer/qmldir ]]; then
-    fail "the Nix-managed extension module 'org/kde/plasma/panelcolorizer' is missing from the profile"
-  fi
-  if [[ ! -e $profile/lib/qt-6/qml/org/kde/plasma/panelcolorizer/libpanelcolorizerplugin.so ]]; then
-    fail "the Nix-managed extension plugin 'org/kde/plasma/panelcolorizer/libpanelcolorizerplugin.so' is missing from the profile"
-  fi
+  managed_modules=(
+    'org/dhruv8sh/kara libkaraplugin.so'
+    'org/kde/plasma/panelcolorizer libpanelcolorizerplugin.so'
+  )
+  for pair in "${managed_modules[@]}"; do
+    module=${pair% *}
+    library=${pair#* }
+    if [[ ! -e $profile/lib/qt-6/qml/$module/qmldir ]]; then
+      fail "the Nix-managed extension module '$module' is missing from the profile"
+    fi
+    if [[ ! -e $profile/lib/qt-6/qml/$module/$library ]]; then
+      fail "the Nix-managed extension plugin '$module/$library' is missing from the profile"
+    fi
+  done
   unexpected_modules=$(find -L "$profile/lib/qt-6/qml" -name qmldir \
-    ! -path '*/org/kde/plasma/panelcolorizer/*' -printf '%h\n')
+    ! -path '*/org/dhruv8sh/kara/*' ! -path '*/org/kde/plasma/panelcolorizer/*' -printf '%h\n')
   if [[ -n $unexpected_modules ]]; then
     fail "the Nix profile ships unexpected QML modules: ${unexpected_modules//$'\n'/ }"
   fi
 else
   fail "the Nix-managed extension QML modules are missing from the profile"
 fi
-[[ -e $profile/lib/qt-6/qml/org/dhruv8sh/kara ]] &&
-  fail "the Nix profile still ships the Kara QML module; Kara is the Kubuntu-native .deb and no Nix copy may remain (see docs/kubuntu-migration.md for the transition and rollback limits)"
 shopt -s nullglob
 kde_services=("$profile/share/dbus-1/services/"org.kde.*)
 if ((${#kde_services[@]})); then
@@ -279,52 +251,7 @@ if [[ -x $env_script ]] && grep -q '^export QML_IMPORT_PATH=' "$env_script" &&
 else
   fail "the plasma-workspace extension environment script is missing or incomplete"
 fi
-ok "the Nix profile carries only the Panel Colorizer native extension and no KDE runtime"
-
-# The distro side must own Kara completely: dpkg-tracked plasmoid and
-# compiled-module files at the exact shared version, with a sanitized ldd
-# resolution. The ldd run uses an empty environment so it reflects what
-# distro plasmashell resolves, not this shell; build-time readelf
-# verification belongs to the native package gate (scripts/build-kara-deb),
-# so this runtime checker adds no binutils dependency.
-kara_module_dir=/usr/lib/x86_64-linux-gnu/qt6/qml/org/dhruv8sh/kara
-for path in \
-  /usr/share/plasma/plasmoids/org.dhruv8sh.kara/metadata.json \
-  $kara_module_dir/qmldir \
-  $kara_module_dir/libkaraplugin.so; do
-  kara_owner=$(dpkg -S "$path" 2>/dev/null || true)
-  if [[ -f $path ]] && grep -q '^kara: ' <<<"$kara_owner"; then
-    ok "the distro Kara file $path is dpkg-owned"
-  else
-    fail "the distro Kara file $path is missing or not owned by the installed kara package; reinstall the native package (see README.md)"
-  fi
-done
-if [[ $(dpkg-query -W -f='${Version}' kara 2>/dev/null || true) == "$KARA_PACKAGE_VERSION" ]]; then
-  ok "the installed kara package version matches the shared $KARA_PACKAGE_VERSION"
-else
-  fail "the installed kara package version does not match the shared $KARA_PACKAGE_VERSION; rebuild and reinstall the native package"
-fi
-if [[ -f $kara_module_dir/libkaraplugin.so ]]; then
-  kara_ldd=$(env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME="$HOME" ldd "$kara_module_dir/libkaraplugin.so" 2>&1 || true)
-  if [[ -z $kara_ldd ]] || grep -Eq 'not a dynamic executable|cannot execute' <<<"$kara_ldd"; then
-    fail "the distro Kara plugin could not be inspected with ldd; verify the installed native package (see README.md)"
-  elif grep -q 'not found' <<<"$kara_ldd"; then
-    fail "the distro Kara plugin has unresolved dependencies: $(grep 'not found' <<<"$kara_ldd")"
-  elif grep -q '/nix/store' <<<"$kara_ldd"; then
-    fail "the distro Kara plugin resolves a library under /nix/store"
-  else
-    ok "the distro Kara plugin resolves only distro libraries"
-  fi
-else
-  fail "the distro Kara plugin $kara_module_dir/libkaraplugin.so is missing; reinstall the native package (see README.md)"
-fi
-# Upstream's own installer (never used by this repository) writes this env
-# script; on a host where someone ran install.sh manually it would inject
-# a foreign QML path that conflicts with the native package. Report it for
-# manual cleanup — this checker never deletes files.
-if [[ -e $HOME/.config/plasma-workspace/env/kara.sh ]]; then
-  fail "the stale upstream Kara env script ~/.config/plasma-workspace/env/kara.sh exists and conflicts with the native package; remove it manually (upstream install.sh created it, not this repository)"
-fi
+ok "the Nix profile carries only the two managed extensions and no KDE runtime"
 
 # Core KDE applications resolve to Kubuntu binaries.
 for executable in konsole kate dolphin spectacle systemsettings; do
@@ -347,11 +274,6 @@ for path in \
   konsole/Workstation.profile; do
   [[ -e $data/$path ]] || fail "the managed user data asset '$path' is missing"
 done
-# No Kara copy may live in the user data directory either: the applet must
-# resolve only from the distro package's /usr/share payload.
-if [[ -e $data/plasma/plasmoids/org.dhruv8sh.kara ]]; then
-  fail "a Kara plasmoid copy exists under ${data}/plasma/plasmoids; Kara must come only from the distro package. Remove the user-local copy manually — this repository never installed it (see docs/kubuntu-migration.md)"
-fi
 if [[ -x $HOME/.local/bin/qdbus ]]; then
   ok "the qdbus wrapper is executable"
 else
@@ -365,13 +287,9 @@ fi
 ok "managed user data assets are linked"
 
 # Extension discovery through the packaged KPackage tool, when available.
-# The Nix-managed native (Panel Colorizer) is discovered through the
-# profile's share directory, so it requires the graphical session's
-# XDG_DATA_DIRS and stays a warning. The distro Kara package installs
-# under /usr/share/plasma/plasmoids, which kpackagetool6 always searches,
-# so its discovery is required whenever the tool exists — and together
-# with the profile and user-data rejections above it pins the discovery
-# to exactly /usr/share/plasma/plasmoids/org.dhruv8sh.kara.
+# The Nix-managed natives are discovered through the profile's share
+# directory, so this requires the graphical session's XDG_DATA_DIRS; run
+# the full checker from inside a Plasma Wayland login.
 if command -v kpackagetool6 >/dev/null 2>&1; then
   applets=$(kpackagetool6 --type=Plasma/Applet --list 2>/dev/null || true)
   for applet in plasmusic-toolbar org.kde.windowtitle; do
@@ -381,17 +299,13 @@ if command -v kpackagetool6 >/dev/null 2>&1; then
       fail "the $applet applet is not discoverable by kpackagetool6"
     fi
   done
-  if grep -q 'org.dhruv8sh.kara' <<<"$applets"; then
-    ok "the distro Kara applet is discoverable by kpackagetool6"
-  else
-    fail "the distro Kara applet is not discoverable by kpackagetool6; verify the installed kara package and its /usr/share/plasma/plasmoids payload"
-  fi
-  managed=luisbocanegra.panel.colorizer
-  if grep -q "$managed" <<<"$applets"; then
-    ok "the Nix-managed extension $managed is discoverable by kpackagetool6"
-  else
-    warn "the Nix-managed extension $managed is not listed by kpackagetool6; verify XDG_DATA_DIRS includes the Nix profile inside the graphical session"
-  fi
+  for managed in org.dhruv8sh.kara luisbocanegra.panel.colorizer; do
+    if grep -q "$managed" <<<"$applets"; then
+      ok "the Nix-managed extension $managed is discoverable by kpackagetool6"
+    else
+      warn "the Nix-managed extension $managed is not listed by kpackagetool6; verify XDG_DATA_DIRS includes the Nix profile inside the graphical session"
+    fi
+  done
   scripts=$(kpackagetool6 --type=KWin/Script --list 2>/dev/null || true)
   if grep -q krohnkite <<<"$scripts"; then
     ok "the krohnkite KWin script is discoverable by kpackagetool6"

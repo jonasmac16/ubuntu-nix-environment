@@ -27,27 +27,18 @@ let
   #  - The Dracula KDE color scheme comes from the pinned dracula/gtk source
   #    data in nixpkgs (pure theme files, no binaries).
   #
-  # Kara and Panel Colorizer used to be two Nix-managed exceptions; only
-  # Panel Colorizer still is (no Kubuntu package exists upstream, and the
-  # repository owner chose the Nix route over dropping the widget):
-  # plasma-manager's panel module installs its package into home.packages
-  # automatically, so its applet lands in the profile's share directory and
-  # distro plasmashell discovers it through the generic Linux
-  # XDG_DATA_DIRS integration. The plasma-workspace/env script below adds
-  # the profile's QML import path so the compiled module resolves. The
-  # trade-off is documented in docs/kubuntu-migration.md: this plugin is
-  # compiled against the pinned Nix Qt/KF6/Plasma and must be
-  # live-verified on the distro Plasma 6.6 host.
-  #
-  # Kara, by contrast, is Kubuntu-native now: the same panel keeps the
-  # org.dhruv8sh.kara applet ID (so the generated layout is unchanged), but
-  # the widget itself is a Debian package built against the installed
-  # Kubuntu Qt/KF6/Plasma/KWin stack (packaging/kara/source.env pins the
-  # source; scripts/build-kara-deb builds it; the administrator installs
-  # the .deb before apply, and Ansible/check-kubuntu verify it). The flake
-  # overlay neutralizes plasma-manager's automatic Kara package install, so
-  # nothing Kara-related lives in the Nix profile and distro plasmashell
-  # discovers the applet at /usr/share/plasma/plasmoids.
+  # Kara and Panel Colorizer are the two deliberate Nix-managed exceptions
+  # (no Kubuntu package exists upstream, and the repository owner chose the
+  # Nix route over dropping the widgets): plasma-manager's panel module
+  # installs their packages into home.packages automatically, so their
+  # applets land in the profile's share directory and distro plasmashell
+  # discovers them through the generic Linux XDG_DATA_DIRS integration. The
+  # plasma-workspace/env script below adds the profile's QML import path so
+  # the compiled modules resolve — the same mechanism as Kara's own
+  # upstream install script. The trade-off is documented in
+  # docs/kubuntu-migration.md: these plugins are compiled against the
+  # pinned Nix Qt/KF6/Plasma and must be live-verified on the distro
+  # Plasma 6.6 host.
   windowTitle = pkgs.stdenvNoCC.mkDerivation {
     pname = "plasma-window-title";
     version = "0.9.0-unstable-${windowTitleSource.shortRev}";
@@ -60,13 +51,12 @@ let
   };
 in
 {
-  # Independent user applications, plus the one Nix-managed extension
-  # package installed automatically by plasma-manager's panel module
-  # (Panel Colorizer — see the extension comment above; Kara is the
-  # Kubuntu-native .deb, so it never appears here). Konsole, Kate,
-  # Dolphin, Spectacle and the whole Plasma workspace are Kubuntu
-  # packages; the Nix profile deliberately contains no KDE application,
-  # portal or session binaries.
+  # Independent user applications, plus the two Nix-managed extension
+  # packages installed automatically by plasma-manager's panel module (Kara,
+  # Panel Colorizer — see the extension comment above). Konsole, Kate,
+  # Dolphin, Spectacle and the whole Plasma workspace are Kubuntu packages;
+  # the Nix profile deliberately contains no KDE application, portal or
+  # session binaries.
   home.packages = [
     pkgs.noto-fonts
   ];
@@ -112,21 +102,19 @@ in
     executable = true;
   };
 
-  # Session environment for the Nix-managed native extension. Plasma's own
-  # startup sources ~/.config/plasma-workspace/env/*.sh (verified in
-  # Plasma 6.6's startplasma.cpp runEnvironmentScripts). The script only
-  # appends the profile's QML directory, which contains exactly one
-  # extension module now — org.kde.plasma.panelcolorizer, a unique import
-  # name no distro module uses, so nothing distro-owned is shadowed. Kara
-  # needs no part of this: its QML module and plasmoid come from the
-  # Kubuntu-native .deb under /usr and resolve through the distro's own
-  # import path. No Qt plugin path, portal or session variables may ever be
-  # added here; check-home-config enforces the content. The filename keeps
-  # its historical name so no unrelated profile migration is involved.
+  # Session environment for the two Nix-managed native extensions. Plasma's
+  # own startup sources ~/.config/plasma-workspace/env/*.sh (verified in
+  # Plasma 6.6's startplasma.cpp runEnvironmentScripts), which is also the
+  # route Kara's upstream install.sh takes. The script only appends the
+  # profile's QML directory, which contains exactly the two extension
+  # modules (org.dhruv8sh.kara, org.kde.plasma.panelcolorizer) — unique
+  # import names that no distro module uses, so nothing distro-owned is
+  # shadowed. No Qt plugin path, portal or session variables may ever be
+  # added here; check-home-config enforces the content.
   xdg.configFile."plasma-workspace/env/nix-native-extensions.sh" = {
     text = ''
       # Managed by Home Manager: QML import path for the Nix-managed Plasma
-      # extension (Panel Colorizer). Sourced by startplasma.
+      # extensions (Kara, Panel Colorizer). Sourced by startplasma.
       nix_qml_import_path="${config.home.profileDirectory}/lib/qt-6/qml"
       export QML_IMPORT_PATH="''${QML_IMPORT_PATH:+$QML_IMPORT_PATH:}$nix_qml_import_path"
       export QML2_IMPORT_PATH="''${QML2_IMPORT_PATH:+$QML2_IMPORT_PATH:}$nix_qml_import_path"
@@ -288,13 +276,9 @@ in
         floating = true;
         widgets = [
           "org.kde.plasma.kickoff"
-          # The Kara applet ID stays so the generated panel layout is
-          # unchanged; the loaded widget is the Kubuntu-native Debian
-          # package (packaging/kara, scripts/build-kara-deb), never a Nix
-          # copy — the flake overlay neutralizes plasma-manager's automatic
-          # package install for it. Panel Colorizer remains the only
-          # Nix-managed native extension (see the comment above and
-          # docs/kubuntu-migration.md).
+          # Kara and Panel Colorizer are the Nix-managed native extensions:
+          # declaring them here makes plasma-manager install their packages
+          # (see the comment above and docs/kubuntu-migration.md).
           "org.dhruv8sh.kara"
           "org.kde.windowtitle"
           "org.kde.plasma.panelspacer"
