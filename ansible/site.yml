@@ -241,6 +241,9 @@
           - breeze_sddm_theme.stat.exists
         fail_msg: Install the Kubuntu Breeze SDDM theme before applying.
 
+    - name: Prepare the blurred SDDM background
+      ansible.builtin.import_tasks: tasks/sddm-wallpaper.yml
+
     - name: Select Breeze for the SDDM login screen without restarting SDDM
       ansible.builtin.copy:
         dest: /etc/sddm.conf.d/90-workstation-theme.conf
