@@ -373,6 +373,11 @@
             state: present
             install_recommends: false
 
+    - name: Configure laptop battery power management with TLP
+      when: tlp_enabled | default(false) | bool
+      tags: [tlp]
+      ansible.builtin.import_tasks: tasks/tlp.yml
+
     - name: Load encrypted legacy provisioning variables
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/vault/secrets.vault"
