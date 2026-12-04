@@ -46,26 +46,38 @@ import pathlib
 import sys
 
 path = pathlib.Path(sys.argv[1])
-source = path.read_text()
-gate = "    if (!xPref.get(ChromeLoader.PREF_ENABLE_HIDING_ICON_BAR)) return;\\n"
-if source.count(gate) != 1:
-    raise SystemExit("FirefoxPWA hide-toolbar gate changed; review pinned upstream source.")
-source = source.replace(gate, "    // Managed by Home Manager: always hide standalone PWA toolbar.\\n")
-lines = source.splitlines(keepends=True)
-for index, line in enumerate(lines):
-    if line.lstrip().startswith("let shownByDefault ="):
-        if index < 2:
-            raise SystemExit("FirefoxPWA toolbar startup block changed; review pinned upstream source.")
-        lines[index - 2:index + 1] = [
-            "    Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');\\n",
-            "    let shownByDefault = false;\\n",
-        ]
-        path.write_text("".join(lines))
-        break
-else:
-    raise SystemExit("FirefoxPWA toolbar startup line not found.")
-PY
-    '';
+lines = path.read_text().splitlines(keepends=True)
+
+gate_matches = [
+    index for index, line in enumerate(lines)
+    if line.strip().startswith("if (!xPref.get(ChromeLoader.PREF_ENABLE_HIDING_ICON_BAR))")
+]
+if len(gate_matches) != 1:
+    raise SystemExit(
+        f"Expected one FirefoxPWA toolbar preference gate, found {len(gate_matches)}; "
+        "review the pinned upstream source."
+    )
+gate_index = gate_matches[0]
+lines[gate_index] = "    // Managed by Home Manager: always hide standalone PWA toolbar.\\n"
+
+visibility_matches = [
+    index for index, line in enumerate(lines)
+    if line.lstrip().startswith("let shownByDefault =")
+]
+if len(visibility_matches) != 1:
+    raise SystemExit(
+        f"Expected one FirefoxPWA toolbar visibility setting, found {len(visibility_matches)}; "
+        "review the pinned upstream source."
+    )
+visibility_index = visibility_matches[0]
+if visibility_index < 2:
+    raise SystemExit("FirefoxPWA toolbar startup block is shorter than expected.")
+lines[visibility_index - 2:visibility_index + 1] = [
+    "    Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');\\n",
+    "    let shownByDefault = false;\\n",
+]
+path.write_text("".join(lines))
+PY    '';
   });
 in
 {
