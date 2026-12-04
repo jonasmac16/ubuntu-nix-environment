@@ -366,13 +366,7 @@ in
           "plasmusic-toolbar"
           {
             name = "org.kde.windowtitle";
-            config.Substitutions = {
-              # Suppress the widget label entirely when the active window has
-              # no title instead of falling back to the application name.
-              subsMatchApp = [ ".*" ];
-              subsMatchTitle = [ "^$" ];
-              subsReplace = [ "" ];
-            };
+            config.Appearance.altTxt = ""; # "When title unavailable"
           }
           "org.kde.plasma.panelspacer"
           # Nokara replaces the retired Kara applet in the same left-side
