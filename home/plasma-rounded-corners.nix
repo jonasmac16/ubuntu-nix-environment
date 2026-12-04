@@ -1,5 +1,23 @@
 { ... }:
 {
+  # Reconcile the effect after the global theme and desktop scripts run.
+  # Use distro KWin over D-Bus, never a Nix-built native plugin.
+  programs.plasma.startup.startupScript.restore-rounded-corners = {
+    priority = 8;
+    runAlways = true;
+    text = ''
+      /usr/bin/kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled true
+      /usr/bin/qdbus6 org.kde.KWin /KWin reconfigure
+      if ! /usr/bin/qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadedEffects | grep -Fxq kwin4_effect_shapecorners; then
+        /usr/bin/qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kwin4_effect_shapecorners
+      fi
+      if ! /usr/bin/qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadedEffects | grep -Fxq kwin4_effect_shapecorners; then
+        echo "Rounded Corners failed to load; check the native kwin-effect-roundcorners package and KWin journal." >&2
+        exit 1
+      fi
+    '';
+  };
+
   # The native effect is installed by Ansible against distro KWin.
   programs.plasma.configFile."kwinrc" = {
     Plugins.kwin4_effect_shapecornersEnabled = true;
