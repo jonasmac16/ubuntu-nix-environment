@@ -21,8 +21,10 @@ let
       };
     };
   };
+  };
   policyFile = pkgs.writeText "firefoxpwa-policies.json" (builtins.toJSON pwaPolicies);
   pwaRuntime = pkgs.firefoxpwa-unwrapped.overrideAttrs (old: {
+    nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.python3 ];
     postInstall = old.postInstall + ''
       distribution="$out/share/firefoxpwa/runtime/distribution"
       mkdir -p "$distribution"
