@@ -39,18 +39,6 @@ for argument in "$@"; do
   esac
 done
 
-# Use the legacy vault password file if present; otherwise prompt. Explicit
-# caller arguments take precedence. Never put the password in NIX_CONFIG.
-vault_args=(--ask-vault-pass)
-if [[ -f $HOME/.ansible/vault_pass ]]; then
-  vault_args=(--vault-password-file "$HOME/.ansible/vault_pass")
-fi
-for argument in "$@"; do
-  case "$argument" in
-    --ask-vault-pass | --vault-password-file | --vault-password-file=* | --vault-id | --vault-id=*) vault_args=() ;;
-  esac
-done
-
 # Use the original vault password file if present, otherwise prompt.
 # Honour explicit Ansible vault options and environment configuration.
 vault_args=()
@@ -60,7 +48,7 @@ for argument in "$@"; do
     --ask-vault-pass | --vault-password-file | --vault-password-file=* | --vault-id | --vault-id=*) explicit_vault=1 ;;
   esac
 done
-if ((!explicit_vault)) && [[ -z ${ANSIBLE_VAULT_PASSWORD_FILE:-} && -z ${ANSIBLE_VAULT_IDENTITY_LIST:-} ]]; then
+if ((! explicit_vault)) && [[ -z ${ANSIBLE_VAULT_PASSWORD_FILE:-} && -z ${ANSIBLE_VAULT_IDENTITY_LIST:-} ]]; then
   if [[ -f $HOME/.ansible/vault_pass ]]; then
     vault_args=(--vault-password-file "$HOME/.ansible/vault_pass")
   else
