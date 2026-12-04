@@ -1,0 +1,14 @@
+---
+# External storage infrastructure configurations
+# NOTE: NAS SMB/NFS mounts are currently DISABLED (commented out in
+# ansible/tasks/network-shares.yml and home/network-shares.nix). Set these up later by filling
+# in the real values and uncommenting them.
+# nfs_share_server: "192.168.1.100"
+# nfs_share_src: "/volume1/nfs_data"
+# nfs_local_path: "/mnt/nas/nfs"
+#
+# smb_share_server: "192.168.1.100"
+# smb_share_src: "//192.168.1.100/smb_data"
+# smb_local_path: "/mnt/nas/smb"
+
+{}

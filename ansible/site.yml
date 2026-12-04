@@ -604,6 +604,28 @@
         cache_valid_time: 3600
       when: sensor_profile | default('') == 'iio'
 
+    - name: Load encrypted legacy network and SSH vault
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/vault/secrets.vault"
+      no_log: true
+      when: vault_provisioning_enabled | default(true) | bool
+
+    - name: Provision vaulted network profiles
+      ansible.builtin.include_tasks: tasks/vault-network.yml
+      when:
+        - vault_provisioning_enabled | default(true) | bool
+        - not ansible_check_mode
+
+    - name: Provision vaulted SSH configuration
+      ansible.builtin.include_tasks: tasks/vault-ssh.yml
+      when:
+        - vault_provisioning_enabled | default(true) | bool
+        - not ansible_check_mode
+
+    # NAS mounts remain disabled; uncomment after reviewing variables.
+    # - name: Configure NAS shares
+    #   ansible.builtin.import_tasks: tasks/network-shares.yml
+
 - name: Configure the laptop-xps Intel IPU7 camera stack
   # The second play is scoped by the laptop-xps inventory name so the camera
   # tasks are never exposed to the other hosts; every task still requires the

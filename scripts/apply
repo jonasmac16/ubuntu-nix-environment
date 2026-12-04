@@ -51,6 +51,23 @@ for argument in "$@"; do
   esac
 done
 
+# Use the original vault password file if present, otherwise prompt.
+# Honour explicit Ansible vault options and environment configuration.
+vault_args=()
+explicit_vault=0
+for argument in "$@"; do
+  case "$argument" in
+    --ask-vault-pass | --vault-password-file | --vault-password-file=* | --vault-id | --vault-id=*) explicit_vault=1 ;;
+  esac
+done
+if ((!explicit_vault)) && [[ -z ${ANSIBLE_VAULT_PASSWORD_FILE:-} && -z ${ANSIBLE_VAULT_IDENTITY_LIST:-} ]]; then
+  if [[ -f $HOME/.ansible/vault_pass ]]; then
+    vault_args=(--vault-password-file "$HOME/.ansible/vault_pass")
+  else
+    vault_args=(--ask-vault-pass)
+  fi
+fi
+
 if ((check_only)); then
   "$kubuntu_checker" --preflight
   nix develop --no-update-lock-file "path:$repo" --command \
