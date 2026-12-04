@@ -16,7 +16,7 @@
       - >-
         tlp_transaction.stdout is not search('(?m)^Remv (?!power-profiles-daemon(?::[^ ]+)?(?: |$))')
       - >-
-        tlp_transaction.stdout is not search('(?m)^Inst (?!tlp(?::[^ ]+)?(?: |$))[^ ]+ +' ~ ('[' | regex_escape))
+        tlp_transaction.stdout_lines | select('match', '^Inst ') | reject('match', '^Inst tlp(?::[^ ]+)? ') | reject('match', '^Inst [^ ]+ +[(]') | list | length == 0
     fail_msg: >-
       TLP installation would remove another package or upgrade an existing
       system package. Refusing to alter the Kubuntu desktop or perform system
