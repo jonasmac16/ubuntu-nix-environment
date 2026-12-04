@@ -1,7 +1,37 @@
-{ ... }:
+{ pkgs, ... }:
+let
+  # The pinned Nixpkgs FirefoxPWA package embeds a separate immutable
+  # Firefox runtime. Regular Firefox enterprise policies do not reach it.
+  pwaPolicies = {
+    policies.ExtensionSettings = {
+      "uBlock0@raymondhill.net" = {
+        installation_mode = "force_installed";
+        install_url = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi";
+      };
+      "{446900e4-71c2-419f-a6a7-df9c091e268b}" = {
+        installation_mode = "force_installed";
+        install_url = "https://addons.mozilla.org/firefox/downloads/latest/bitwarden-password-manager/latest.xpi";
+      };
+    };
+  };
+  policyFile = pkgs.writeText "firefoxpwa-policies.json" (builtins.toJSON pwaPolicies);
+  pwaRuntime = pkgs.firefoxpwa-unwrapped.overrideAttrs (old: {
+    postInstall = old.postInstall + ''
+      distribution="$out/share/firefoxpwa/runtime/distribution"
+      mkdir -p "$distribution"
+      if [ -f "$distribution/policies.json" ]; then
+        ${pkgs.jq}/bin/jq -s '.[0] * .[1]' "$distribution/policies.json" "${policyFile}" > "$distribution/policies.json.new"
+        mv "$distribution/policies.json.new" "$distribution/policies.json"
+      else
+        cp "${policyFile}" "$distribution/policies.json"
+      fi
+    '';
+  });
+in
 {
   programs.firefoxpwa = {
     enable = true;
+    package = pkgs.wrapFirefox pwaRuntime { };
     profiles."01J00000000000000000000000" = {
       name = "Web applications";
       sites = {
