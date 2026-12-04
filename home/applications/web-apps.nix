@@ -46,8 +46,8 @@ in
           desktopEntry.icon = ./icons/microsoft-outlook.svg;
         };
         "01J00000000000000000000003" = {
-          name = "Oxford SharePoint";
-          url = "https://oxforduniversity.sharepoint.com/";
+          name = "ACMT SharePoint";
+          url = "https://unioxfordnexus.sharepoint.com/sites/Oncology-Gordon-WeeksFisherTeam";
           desktopEntry.icon = ./icons/microsoft-sharepoint.svg;
         };
         "01J00000000000000000000004" = {
@@ -57,7 +57,7 @@ in
         };
         "01J00000000000000000000005" = {
           name = "Oxford OneDrive";
-          url = "https://www.microsoft365.com/launch/onedrive";
+          url = "https://unioxfordnexus-my.sharepoint.com/";
           desktopEntry.icon = ./icons/microsoft-onedrive.svg;
         };
         "01J00000000000000000000006" = {
