@@ -11,16 +11,16 @@ let
         };
       };
       ExtensionSettings = {
-      "uBlock0@raymondhill.net" = {
-        installation_mode = "force_installed";
-        install_url = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi";
-      };
-      "{446900e4-71c2-419f-a6a7-df9c091e268b}" = {
-        installation_mode = "force_installed";
-        install_url = "https://addons.mozilla.org/firefox/downloads/latest/bitwarden-password-manager/latest.xpi";
+        "uBlock0@raymondhill.net" = {
+          installation_mode = "force_installed";
+          install_url = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi";
+        };
+        "{446900e4-71c2-419f-a6a7-df9c091e268b}" = {
+          installation_mode = "force_installed";
+          install_url = "https://addons.mozilla.org/firefox/downloads/latest/bitwarden-password-manager/latest.xpi";
+        };
       };
     };
-  };
   };
   policyFile = pkgs.writeText "firefoxpwa-policies.json" (builtins.toJSON pwaPolicies);
   pwaRuntime = pkgs.firefoxpwa-unwrapped.overrideAttrs (old: {
@@ -42,18 +42,19 @@ import pathlib
 import sys
 
 path = pathlib.Path(sys.argv[1])
-source = path.read_text()
-old = """    const collapsedSet = Services.xulStore.hasValue(window.document.documentURI, iconBar.id, 'collapsed');
-    const collapsedValue = Services.xulStore.getValue(window.document.documentURI, iconBar.id, 'collapsed');
-    let shownByDefault = !collapsedSet || !(collapsedValue === 'true' || collapsedValue === '');
-"""
-new = """    Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');
-    let shownByDefault = false;
-"""
-if source.count(old) != 1:
-    raise SystemExit("FirefoxPWA icon-bar startup code changed; review the upstream patch before updating.")
-path.write_text(source.replace(old, new))
-PY
+lines = path.read_text().splitlines(keepends=True)
+for index, line in enumerate(lines):
+    if line.lstrip().startswith("let shownByDefault ="):
+        if index < 2:
+            raise SystemExit("FirefoxPWA icon-bar startup block changed; review upstream before updating.")
+        lines[index - 2:index + 1] = [
+            "    Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');\\n",
+            "    let shownByDefault = false;\\n",
+        ]
+        path.write_text("".join(lines))
+        break
+else:
+    raise SystemExit("FirefoxPWA icon-bar startup code changed; review upstream before updating.")
     '';
   });
 in
