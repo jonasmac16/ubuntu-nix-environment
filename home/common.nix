@@ -37,7 +37,7 @@
   # Remove Kubuntu 26.04's two /etc/skel onboarding links from the user's
   # desktop. Keep this narrowly scoped; user-created desktop files are untouched.
   home.activation.removeKubuntuOnboardingLinks = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    rm -f -- "$HOME/Desktop/org.kubuntu.driver.manager.desktop" "$HOME/Desktop/org.kubuntu.web.home.desktop"
+    rm -f -- "$HOME/Desktop/org.kubuntu.driver.manager.desktop" "$HOME/Desktop/org.kubuntu.web.home.desktop" "$HOME/Desktop/org.kfocus.web.howtos"
   '';
 
   programs.home-manager.enable = true;
