@@ -21,9 +21,8 @@ let
   desktopShortcuts =
     bindings "Switch to Desktop " "Meta"
     // bindings "Window to Desktop " "Meta+Ctrl";
-  # The third-party Move-with-Window action is not consistently registered by
-  # KWin on startup. Clear its old global-accelerator bindings and use native
-  # KWin D-Bus actions via KDE command shortcuts below.
+  # Clear the retired third-party Move-with-Window actions. The replacement
+  # KWin script registers Meta+Shift+N directly through registerShortcut().
   clearedMoveFollowShortcuts = lib.genAttrs
     (map (n: "Move with Window to Desktop ${toString n}") desktops)
     (_: [ ]);
