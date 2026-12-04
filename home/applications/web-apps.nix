@@ -58,7 +58,8 @@ if source.count(gate) != 1 or source.count(default) != 1:
 source = source.replace(gate, "    // Managed by Home Manager: always hide the standalone PWA toolbar.\\n")
 source = source.replace(default, forced)
 path.write_text(source)
-PY    '';
+PY
+    '';
   });
 in
 {
