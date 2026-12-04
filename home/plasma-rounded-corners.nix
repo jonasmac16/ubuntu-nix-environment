@@ -10,7 +10,7 @@
       OutlineThickness = 2;
       InactiveOutlineThickness = 2;
       # KConfig QColor uses comma-separated RGB values (Dracula).
-      OutlineColor = "189,147,249"; # Dracula purple
+      OutlineColor = "255,184,108"; # Dracula orange
       InactiveOutlineColor = "98,114,164"; # Dracula comment
       ActiveOutlineUseCustom = true;
       InactiveOutlineUseCustom = true;
