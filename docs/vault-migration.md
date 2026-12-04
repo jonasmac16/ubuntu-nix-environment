@@ -29,3 +29,11 @@ Runtime validation requires the original vault password and actual target
 hosts. The old vault may not contain a key for laptop-xps-2in1; inspect
 the mappings locally before use. Do not paste decrypted vault contents
 into logs or chat.
+
+SSH provisioning now runs immediately after vault loading, before Wi-Fi,
+VPN, Tailscale and camera provisioning, so a later failure cannot prevent
+alias generation. To repair SSH only, run scripts/apply HOST --tags vault_ssh
+(note this still runs the wrapper's preflight and Home Manager activation),
+or run the playbook directly with --tags vault_ssh and the vault password.
+The effective OpenSSH configuration is checked with ssh -G for each alias;
+only the count of verified aliases is printed. Check mode skips SSH writes.

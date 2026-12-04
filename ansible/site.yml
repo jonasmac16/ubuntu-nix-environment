@@ -299,6 +299,13 @@
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/vault/secrets.vault"
       no_log: true
+      tags: [vault_ssh]
+
+    - name: Restore vault-backed SSH configuration before network enrolment
+      ansible.builtin.import_tasks: tasks/vault-ssh.yml
+      become: false
+      tags: [vault_ssh]
+      when: not ansible_check_mode
 
     - name: Configure vault-backed home wireless network profile
       community.general.nmcli:
@@ -1005,71 +1012,3 @@
       when:
         - camera_profile | default('') == 'intel-ipu7'
         - not ansible_check_mode
-
-- name: Restore vault-backed user SSH configuration
-  hosts: all
-  become: false
-  tasks:
-    - name: Ensure SSH directories exist
-      ansible.builtin.file:
-        path: "/home/jonas/.ssh{{ item }}"
-        state: directory
-        mode: "0700"
-      loop: ["", /config.d]
-
-    - name: Resolve host-specific SSH key material
-      ansible.builtin.set_fact:
-        host_ssh_private_key: >-
-          {{ (vault_host_ssh_private_keys | default({}))[inventory_hostname]
-             | default(vault_ssh_private_key | default('')) }}
-        host_ssh_public_key: >-
-          {{ (vault_host_ssh_public_keys | default({}))[inventory_hostname]
-             | default('') }}
-      no_log: true
-
-    - name: Restore SSH private key without replacing an existing key
-      ansible.builtin.copy:
-        dest: /home/jonas/.ssh/id_ed25519
-        content: "{{ host_ssh_private_key }}"
-        mode: "0600"
-        force: false
-      no_log: true
-      diff: false
-      when: host_ssh_private_key | length > 0
-
-    - name: Restore SSH public key without replacing an existing key
-      ansible.builtin.copy:
-        dest: /home/jonas/.ssh/id_ed25519.pub
-        content: "{{ host_ssh_public_key }}"
-        mode: "0644"
-        force: false
-      no_log: true
-      diff: false
-      when: host_ssh_public_key | length > 0
-
-    - name: Require populated SSH host definitions in the vault
-      ansible.builtin.assert:
-        that:
-          - vault_ssh_hosts is defined
-          - vault_ssh_hosts is mapping
-          - vault_ssh_hosts | length > 0
-        fail_msg: The active ansible/vault/secrets.vault has no populated vault_ssh_hosts mapping.
-        quiet: true
-
-    - name: Deploy SSH host definitions from Vault
-      ansible.builtin.template:
-        src: ssh_config_hosts.j2
-        dest: /home/jonas/.ssh/config.d/10-vault-hosts
-        mode: "0600"
-      no_log: true
-      diff: false
-
-    - name: Include vault SSH host definitions before existing defaults
-      ansible.builtin.blockinfile:
-        path: /home/jonas/.ssh/config
-        create: true
-        mode: "0600"
-        insertbefore: BOF
-        marker: "# {mark} ANSIBLE VAULT SSH HOSTS"
-        block: |
-          Include ~/.ssh/config.d/10-vault-hosts

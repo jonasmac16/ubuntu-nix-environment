@@ -1,54 +1,92 @@
 ---
-- name: Provision vaulted SSH configuration as the local user
-  become: false
-  no_log: true
-  diff: false
-  vars:
-    vault_ssh_home: "{{ lookup('ansible.builtin.env', 'HOME') }}"
+- name: Require populated SSH host definitions in the vault
+  ansible.builtin.assert:
+    that:
+      - vault_ssh_hosts is defined
+      - vault_ssh_hosts is mapping
+      - vault_ssh_hosts | length > 0
+    fail_msg: The active ansible/vault/secrets.vault has no populated vault_ssh_hosts mapping.
+    quiet: true
+
+- name: Ensure SSH directories exist
+  ansible.builtin.file:
+    path: "/home/jonas/.ssh{{ item }}"
+    state: directory
+    mode: "0700"
+  loop: ["", /config.d]
+
+- name: Resolve host-specific SSH key material
+  ansible.builtin.set_fact:
     host_ssh_private_key: >-
       {{ (vault_host_ssh_private_keys | default({}))[inventory_hostname]
-         | default(vault_ssh_private_key | default('') if inventory_hostname in ['workstation-orcrb', 'laptop-xps'] else '') }}
-    host_ssh_public_key: "{{ (vault_host_ssh_public_keys | default({}))[inventory_hostname] | default('') }}"
-  block:
-    - name: Create SSH directories
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: directory
-        mode: '0700'
-      loop:
-        - "{{ vault_ssh_home }}/.ssh"
-        - "{{ vault_ssh_home }}/.ssh/config.d"
+         | default(vault_ssh_private_key | default('')) }}
+    host_ssh_public_key: >-
+      {{ (vault_host_ssh_public_keys | default({}))[inventory_hostname]
+         | default('') }}
+  no_log: true
 
-    - name: Install per-host SSH private key
-      ansible.builtin.copy:
-        dest: "{{ vault_ssh_home }}/.ssh/id_ed25519"
-        content: "{{ host_ssh_private_key }}"
-        mode: '0600'
-        backup: false
-      when: host_ssh_private_key | length > 0
+- name: Restore SSH private key without replacing an existing key
+  ansible.builtin.copy:
+    dest: /home/jonas/.ssh/id_ed25519
+    content: "{{ host_ssh_private_key }}"
+    mode: "0600"
+    force: false
+  no_log: true
+  diff: false
+  when: host_ssh_private_key | length > 0
 
-    - name: Install per-host SSH public key
-      ansible.builtin.copy:
-        dest: "{{ vault_ssh_home }}/.ssh/id_ed25519.pub"
-        content: "{{ host_ssh_public_key }}"
-        mode: '0644'
-      when:
-        - host_ssh_private_key | length > 0
-        - host_ssh_public_key | length > 0
+- name: Restore SSH public key without replacing an existing key
+  ansible.builtin.copy:
+    dest: /home/jonas/.ssh/id_ed25519.pub
+    content: "{{ host_ssh_public_key }}"
+    mode: "0644"
+    force: false
+  no_log: true
+  diff: false
+  when: host_ssh_public_key | length > 0
 
-    - name: Deploy SSH host definitions
-      ansible.builtin.template:
-        src: "{{ playbook_dir }}/templates/ssh_config_hosts.j2"
-        dest: "{{ vault_ssh_home }}/.ssh/config.d/10-vault-hosts"
-        mode: '0600'
-      when: vault_ssh_hosts | default({}) | length > 0
+- name: Deploy SSH host definitions from Vault
+  ansible.builtin.template:
+    dest: /home/jonas/.ssh/config.d/10-vault-hosts
+    src: "{{ playbook_dir }}/templates/ssh_config_hosts.j2"
+    mode: "0600"
+  no_log: true
+  diff: false
 
-    - name: Include vaulted SSH host definitions before existing rules
-      ansible.builtin.blockinfile:
-        path: "{{ vault_ssh_home }}/.ssh/config"
-        create: true
-        insertbefore: BOF
-        marker: "# {mark} ANSIBLE VAULT HOSTS"
-        block: "Include config.d/10-vault-hosts"
-        mode: '0600'
-      when: vault_ssh_hosts | default({}) | length > 0
+- name: Include vault SSH host definitions before existing defaults
+  ansible.builtin.blockinfile:
+    path: /home/jonas/.ssh/config
+    create: true
+    mode: "0600"
+    insertbefore: BOF
+    marker: "# {mark} ANSIBLE VAULT SSH HOSTS"
+    block: |
+      Include ~/.ssh/config.d/10-vault-hosts
+
+- name: Verify all vaulted SSH aliases are resolved by OpenSSH
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/ssh
+      - -G
+      - "{{ item }}"
+  loop: "{{ vault_ssh_hosts.keys() | list }}"
+  register: vault_ssh_resolved
+  changed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Verify effective SSH destination and user for every vaulted alias
+  ansible.builtin.assert:
+    that:
+      - ('hostname ' ~ (vault_ssh_hosts[item.item].hostname | string | lower)) in (item.stdout_lines | map('lower') | list)
+      - ('user ' ~ (vault_ssh_hosts[item.item].user | string)) in item.stdout_lines
+      - vault_ssh_hosts[item.item].port is not defined or ('port ' ~ (vault_ssh_hosts[item.item].port | string)) in item.stdout_lines
+    quiet: true
+  loop: "{{ vault_ssh_resolved.results | default([]) }}"
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Report number of verified vault SSH aliases
+  ansible.builtin.debug:
+    msg: "Configured and verified {{ vault_ssh_hosts | length }} SSH aliases."
+  when: not ansible_check_mode
