@@ -26,7 +26,7 @@ This repository is a public, reproducible Kubuntu 26.04 LTS workstation configur
 ## Secrets
 
 - Never commit passwords, tokens, keys, Bitwarden exports/sessions, `.env` secrets, or decrypted credentials. `.gitignore` is not a security boundary.
-- Bitwarden Cloud and the official `bw` CLI are the secret authority. Commit references and consumer configuration only; retrieve secrets at runtime, never during Nix evaluation.
+- Bitwarden Cloud and the official `bw` CLI are the secret authority for new application credentials. The owner explicitly requested migration of the existing encrypted Ansible Vault for legacy Wi-Fi, VPN, Tailscale, SSH and future NAS provisioning. Only its encrypted ciphertext may be committed; never decrypt it into the repository or Nix store. Commit references and consumer configuration only; retrieve secrets at runtime, never during Nix evaluation.
 - Keep materialized credentials ephemeral and restrictive, preferably under `$XDG_RUNTIME_DIR`. CI must not require production vault access.
 
 ## Desktop And Hardware

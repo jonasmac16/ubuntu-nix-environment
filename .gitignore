@@ -4,3 +4,8 @@ result
 result-*
 __pycache__/
 PLAN.md
+
+# Never commit local vault passwords or decrypted copies.
+vault_pass
+vault_pass.txt
+*.decrypted

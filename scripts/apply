@@ -39,11 +39,23 @@ for argument in "$@"; do
   esac
 done
 
+# Use the legacy vault password file if present; otherwise prompt. Explicit
+# caller arguments take precedence. Never put the password in NIX_CONFIG.
+vault_args=(--ask-vault-pass)
+if [[ -f $HOME/.ansible/vault_pass ]]; then
+  vault_args=(--vault-password-file "$HOME/.ansible/vault_pass")
+fi
+for argument in "$@"; do
+  case "$argument" in
+    --ask-vault-pass | --vault-password-file | --vault-password-file=* | --vault-id | --vault-id=*) vault_args=() ;;
+  esac
+done
+
 if ((check_only)); then
   "$kubuntu_checker" --preflight
   nix develop --no-update-lock-file "path:$repo" --command \
     ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" \
-    --limit "$host" --ask-become-pass "$@"
+    --limit "$host" --ask-become-pass "${vault_args[@]}" "$@"
   printf '%s\n' 'Check complete: nothing was applied. Home Manager was not built or activated.'
   exit 0
 fi
@@ -57,7 +69,7 @@ fi
 #    Home Manager is not built or activated when this stage fails.
 nix develop --no-update-lock-file "path:$repo" --command \
   ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" \
-  --limit "$host" --ask-become-pass "$@"
+  --limit "$host" --ask-become-pass "${vault_args[@]}" "$@"
 
 # 3. Build and activate the pinned Home Manager generation, never updating
 #    the lock file.
