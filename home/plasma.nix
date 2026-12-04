@@ -271,7 +271,27 @@ in
     configFile = {
       "ksmserverrc".General.loginMode = "emptySession";
       "plasmanotifyrc".Notifications.PopupPosition = "TopCenter";
-      "kwinrc".Plugins.krohnkiteEnabled = true;
+      "kwinrc".Plugins = {
+        krohnkiteEnabled = true;
+        wobblywindowsEnabled = false;
+      };
+      "kwinrc".ElectricBorders = {
+        Bottom = "None";
+        BottomLeft = "None";
+        BottomRight = "None";
+        Left = "None";
+        Right = "None";
+        Top = "None";
+        TopLeft = "None";
+        TopRight = "None";
+      };
+      "kwinrc".Windows = {
+        SeparateScreenFocus = true;
+        ActiveMouseScreen = false;
+        ElectricBorders = 0;
+        ElectricBorderMaximize = false;
+        ElectricBorderTiling = false;
+      };
       "kwinrc"."Script-krohnkite" = {
         floatingClass = "wofi";
         # Hyprland-style gaps within the usable screen area.
@@ -285,8 +305,6 @@ in
         # effect draws the Dracula outlines independently of decorations.
         noTileBorder = true;
       };
-      "kwinrc".Windows.SeparateScreenFocus = true;
-      "kwinrc".Windows.ActiveMouseScreen = false;
     };
     window-rules = [
       {
