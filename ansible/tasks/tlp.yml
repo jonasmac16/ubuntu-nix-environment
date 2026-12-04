@@ -13,8 +13,10 @@
 - name: Protect Kubuntu packages during TLP installation
   ansible.builtin.assert:
     that:
-      - tlp_transaction.stdout is not search('(?m)^Remv (?!power-profiles-daemon(?::[^ ]+)?(?: |$))')
-      - tlp_transaction.stdout is not search('(?m)^Inst (?!tlp(?::[^ ]+)?(?: |$))[^ ]+ +[[]')
+      - >-
+        tlp_transaction.stdout is not search('(?m)^Remv (?!power-profiles-daemon(?::[^ ]+)?(?: |$))')
+      - >-
+        tlp_transaction.stdout is not search('(?m)^Inst (?!tlp(?::[^ ]+)?(?: |$))[^ ]+ +[[]')
     fail_msg: >-
       TLP installation would remove another package or upgrade an existing
       system package. Refusing to alter the Kubuntu desktop or perform system
