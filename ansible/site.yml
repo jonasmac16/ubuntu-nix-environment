@@ -949,7 +949,9 @@
     - name: Show parsed OEM camera candidates
       ansible.builtin.debug:
         var: camera_candidates
-      when: camera_profile | default('') == 'intel-ipu7'
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - not ansible_check_mode
 
     - name: Require resolvable OEM camera package candidates
       ansible.builtin.assert:
