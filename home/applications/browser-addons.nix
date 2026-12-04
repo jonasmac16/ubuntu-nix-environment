@@ -11,7 +11,8 @@
     "consent-o-matic"
     "darkreader"
     "istilldontcareaboutcookies"
-    "tridactyl"
+    # Mozilla Add-ons lists Tridactyl under the slug tridactyl-vim.
+    "tridactyl-vim"
     "ublock-origin"
   ];
 
