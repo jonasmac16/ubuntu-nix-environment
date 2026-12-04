@@ -8,10 +8,10 @@
       InactiveCornerRadius = 10;
       UseSquircleShape = false;
       OutlineThickness = 2;
-      InactiveOutlineThickness = 1;
+      InactiveOutlineThickness = 2;
       # KConfig QColor uses comma-separated RGB values (Dracula).
-      OutlineColor = "189,147,249";
-      InactiveOutlineColor = "98,114,164";
+      OutlineColor = "189,147,249"; # Dracula purple
+      InactiveOutlineColor = "98,114,164"; # Dracula comment
       ActiveOutlineUseCustom = true;
       InactiveOutlineUseCustom = true;
       ActiveOutlineUsePalette = false;
@@ -24,6 +24,8 @@
       InactiveSecondOutlineThickness = 0;
       OuterOutlineThickness = 0;
       InactiveOuterOutlineThickness = 0;
+      IncludeNormalWindows = true;
+      IncludeDialogs = true;
       DisableRoundTile = false;
       DisableOutlineTile = false;
       DisableRoundMaximize = true;

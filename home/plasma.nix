@@ -260,7 +260,8 @@ in
         screenGapLeft = 10;
         screenGapRight = 10;
         maximizeSoleTile = false;
-        # no borders
+        # Suppress native titlebar decorations on tiles; the Rounded Corners
+        # effect draws the Dracula outlines independently of decorations.
         noTileBorder = true;
       };
       "kwinrc".Windows.SeparateScreenFocus = true;

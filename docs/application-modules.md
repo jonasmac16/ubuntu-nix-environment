@@ -131,7 +131,7 @@ the kwinrc Round-Corners group through plasma-manager; the settings are
 based on upstream v0.11.0's schema. The package itself follows apt updates.
 
 Defaults: 10 px corner radius, 2 px active Dracula purple (#bd93f9) outline,
-1 px inactive Dracula muted blue (#6272a4) outline, no secondary outlines.
+2 px inactive Dracula muted blue (#6272a4) outline, no secondary outlines.
 Tiled windows retain rounding and outlines; maximized and fullscreen windows
 do not. Native decoration shadows are left at their upstream default.
 
@@ -154,3 +154,9 @@ module. Home Manager writes ~/.config/nix/nix.conf with
 Existing system Nix settings are preserved. Back up and merge any existing
 user nix.conf before activation; Home Manager does not force replacement.
 Bootstrap/apply retain their existing explicit feature flags for first use.
+
+All six FirefoxPWA launchers have explicit local SVG desktop icons. The
+Microsoft and ChatGPT icons are sourced from a pinned dashboard-icons
+revision; BioRender uses an original DNA pictogram. Existing PWA IDs and
+URLs are preserved. Launcher icons are declarative; runtime window/taskbar
+matching depends on FirefoxPWA and Plasma and must be checked live.
