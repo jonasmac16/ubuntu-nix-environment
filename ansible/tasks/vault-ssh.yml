@@ -5,7 +5,9 @@
   diff: false
   vars:
     vault_ssh_home: "{{ lookup('ansible.builtin.env', 'HOME') }}"
-    host_ssh_private_key: "{{ (vault_host_ssh_private_keys | default({}))[inventory_hostname] | default('') }}"
+    host_ssh_private_key: >-
+      {{ (vault_host_ssh_private_keys | default({}))[inventory_hostname]
+         | default(vault_ssh_private_key | default('') if inventory_hostname in ['workstation-orcrb', 'laptop-xps'] else '') }}
     host_ssh_public_key: "{{ (vault_host_ssh_public_keys | default({}))[inventory_hostname] | default('') }}"
   block:
     - name: Create SSH directories

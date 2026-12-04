@@ -13,8 +13,8 @@ All hosts receive Home-WiFi and Work-WiFi if their vault values exist,
 the AnyConnect profile and conditional Tailscale enrollment. An existing
 authenticated tailnet is not reconfigured. SSH host aliases are included
 before existing config rules. Per-host SSH keys are installed when present;
-the legacy shared private-key fallback is deliberately not applied to new
-hosts, to avoid copying a different machine's identity. Back up any existing
+the legacy shared private-key fallback is retained only for the two original
+hosts and deliberately not applied to new hosts, to avoid copying a different machine's identity. Back up any existing
 id_ed25519 and id_ed25519.pub before first apply; the per-host key takes
 precedence. The new 2-in-1 may need its own key entry in the vault.
 Secrets are suppressed in task logging and diffs. NetworkManager and SSH

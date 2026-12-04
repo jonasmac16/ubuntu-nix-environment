@@ -32,20 +32,56 @@
         - vault_work_wifi_ssid | default('') | length > 0
         - vault_work_wifi_password | default('') | length > 0
 
-    - name: Configure AnyConnect profile
-      community.general.nmcli:
-        conn_name: AnyConnect
-        type: vpn
-        vpn_type: openconnect
-        ifname: "*"
-        vpn:
-          gateway: "{{ vault_anyconnect_gateway }}"
-          useragent: "{{ vault_anyconnect_user_agent }}"
-        autoconnect: false
-        state: present
+    - name: Inspect existing AnyConnect profile
+      ansible.builtin.command:
+        argv: [nmcli, --get-values, vpn.data, connection, show, id, AnyConnect]
+      register: vault_anyconnect_profile
+      changed_when: false
+      failed_when: false
       when:
         - vault_anyconnect_gateway | default('') | length > 0
         - vault_anyconnect_user_agent | default('') | length > 0
+
+    - name: Create AnyConnect OpenConnect profile
+      ansible.builtin.command:
+        argv:
+          - nmcli
+          - connection
+          - add
+          - type
+          - vpn
+          - vpn-type
+          - openconnect
+          - con-name
+          - AnyConnect
+          - ifname
+          - "*"
+          - connection.autoconnect
+          - "no"
+          - vpn.data
+          - "gateway={{ vault_anyconnect_gateway }},useragent={{ vault_anyconnect_user_agent }}"
+      changed_when: true
+      when:
+        - not vault_anyconnect_profile.skipped | default(false)
+        - vault_anyconnect_profile.rc != 0
+
+    - name: Reconcile AnyConnect gateway and user agent
+      ansible.builtin.command:
+        argv:
+          - nmcli
+          - connection
+          - modify
+          - id
+          - AnyConnect
+          - +vpn.data
+          - "gateway={{ vault_anyconnect_gateway }},useragent={{ vault_anyconnect_user_agent }}"
+      changed_when: true
+      when:
+        - not vault_anyconnect_profile.skipped | default(false)
+        - vault_anyconnect_profile.rc == 0
+        - >-
+          ('gateway = ' ~ vault_anyconnect_gateway) not in (vault_anyconnect_profile.stdout | default(''))
+          or ('useragent = ' ~ vault_anyconnect_user_agent) not in (vault_anyconnect_profile.stdout | default(''))
 
 - name: Query Tailscale backend state
   ansible.builtin.command: tailscale status --json
