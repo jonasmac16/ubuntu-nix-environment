@@ -69,6 +69,7 @@ in
     ];
 
     programs.plasma = {
+      kwin.effects.desktopSwitching.animation = "off";
       # The pinned kwin module generates Desktop_1 ... Desktop_N IDs.
       # Keep the desktop count and names in one place, not in shortcuts.
       kwin.virtualDesktops = {
