@@ -269,6 +269,7 @@ in
       priority = 2;
     };
     configFile = {
+      "ksmserverrc".General.loginMode = "emptySession";
       "plasmanotifyrc".Notifications.PopupPosition = "TopCenter";
       "kwinrc".Plugins.krohnkiteEnabled = true;
       "kwinrc"."Script-krohnkite" = {
