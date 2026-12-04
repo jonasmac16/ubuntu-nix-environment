@@ -118,3 +118,29 @@ For pipelines that support it, select their Apptainer profile (often
 a pipeline that defines container images. Verify actual container execution
 on Ubuntu, including AppArmor/user namespaces and GPU support if needed.
 Do not disable AppArmor globally to fix a runtime error.
+
+## Rounded windows and outlines
+
+All hosts use KDE Rounded Corners (matinlotfali/KDE-Rounded-Corners).
+Ansible adds the upstream project's Launchpad PPA for resolute and installs
+kwin-effect-roundcorners. This is a third-party apt source, not Ubuntu's
+official archive. No Nix KWin or Qt plugin is loaded. Home Manager writes
+the kwinrc Round-Corners group through plasma-manager; the settings are
+based on upstream v0.11.0's schema. The package itself follows apt updates.
+
+Defaults: 10 px corner radius, 2 px active Dracula purple (#bd93f9) outline,
+1 px inactive Dracula muted blue (#6272a4) outline, no secondary outlines.
+Tiled windows retain rounding and outlines; maximized and fullscreen windows
+do not. Native decoration shadows are left at their upstream default.
+
+After applying, log out and back in and check System Settings > Window
+Management > Desktop Effects > Rounded Corners. Run
+`qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadedEffects`
+and check for kwin4_effect_shapecorners. Verify tiled, floating, maximized
+and fullscreen windows. KWin upgrades can invalidate the effect ABI;
+check for a matching PPA rebuild if the effect stops loading. No automatic
+source builds or KWin restarts are performed. To disable, set the plugin
+enable flag false and reapply; remove the apt package and PPA separately
+if desired. First-run check mode skips package resolution when the PPA
+has not actually been added. Live compatibility and apt installation
+remain unverified.

@@ -88,6 +88,7 @@ in
   # deliberately contains no KDE application, portal or session binaries.
   imports = [
     ./plasma-keybindings.nix
+    ./plasma-rounded-corners.nix
     ./plasma-workspaces.nix
     ./plasma-move-follow.nix
   ];

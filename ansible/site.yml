@@ -230,6 +230,24 @@
           'systemctl status' for the reported units and restore the Kubuntu
           defaults; this playbook does not enable or start services.
 
+    - name: Configure the upstream Rounded Corners package source
+      # A native KWin effect must be built against Kubuntu's KWin ABI.
+      # Use the upstream project's Launchpad PPA, not Nix Qt/KWin.
+      ansible.builtin.apt_repository:
+        repo: ppa:matinlotfali/kde-rounded-corners
+        state: present
+        update_cache: true
+        codename: resolute
+      register: rounded_corners_repository
+
+    - name: Install the distro-built Rounded Corners effect
+      ansible.builtin.apt:
+        name: kwin-effect-roundcorners
+        state: present
+        install_recommends: false
+      # A first-run simulation cannot resolve packages from a simulated source.
+      when: not ansible_check_mode or not rounded_corners_repository.changed
+
     - name: Install distro-integrated networking and FUSE tools
       ansible.builtin.apt:
         name:
