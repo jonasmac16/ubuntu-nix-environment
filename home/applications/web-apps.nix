@@ -43,12 +43,12 @@ import sys
 
 path = pathlib.Path(sys.argv[1])
 source = path.read_text()
-old = """    let shownByDefault = !collapsedSet || !(collapsedValue === 'true' || collapsedValue === '');
+old = """    const collapsedSet = Services.xulStore.hasValue(window.document.documentURI, iconBar.id, 'collapsed');
+    const collapsedValue = Services.xulStore.getValue(window.document.documentURI, iconBar.id, 'collapsed');
+    let shownByDefault = !collapsedSet || !(collapsedValue === 'true' || collapsedValue === '');
 """
-new = """    let shownByDefault = collapsedSet ? !(collapsedValue === 'true' || collapsedValue === '') : false;
-    if (!collapsedSet) {
-      Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');
-    }
+new = """    Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');
+    let shownByDefault = false;
 """
 if source.count(old) != 1:
     raise SystemExit("FirefoxPWA icon-bar startup code changed; review the upstream patch before updating.")
