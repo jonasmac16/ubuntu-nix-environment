@@ -20,12 +20,29 @@ let
     );
   desktopShortcuts =
     bindings "Switch to Desktop " "Meta"
-    // bindings "Window to Desktop " "Meta+Ctrl"
-    // bindings "Move with Window to Desktop " "Meta+Shift";
+    // bindings "Window to Desktop " "Meta+Ctrl";
+  # The third-party Move-with-Window action is not consistently registered by
+  # KWin on startup. Clear its old global-accelerator bindings and use native
+  # KWin D-Bus actions via KDE command shortcuts below.
+  clearedMoveFollowShortcuts = lib.genAttrs
+    (map (n: "Move with Window to Desktop ${toString n}") desktops)
+    (_: [ ]);
+  moveAndFollowCommands = lib.listToAttrs (map (n: {
+    name = "move-and-follow-desktop-${toString n}";
+    value = {
+      key = "Meta+Shift+${key n}";
+      logs.enabled = false;
+      command = ''
+        /usr/bin/qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut "Window to Desktop ${toString n}" &&
+        /usr/bin/qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut "Switch to Desktop ${toString n}"
+      '';
+    };
+  }) (lib.range 1 desktopCount));
 in
 {
   programs.plasma = {
     hotkeys.commands = {
+      } // moveAndFollowCommands // {
       launch-wofi = {
         key = "Meta+D";
         logs.enabled = false;
@@ -169,7 +186,8 @@ in
         "Switch One Desktop Up" = [ ];
         "Switch One Desktop Down" = [ ];
       }
-      // desktopShortcuts;
+      // desktopShortcuts
+      // clearedMoveFollowShortcuts;
     };
     configFile."kwinrc" = {
       MouseBindings = {
