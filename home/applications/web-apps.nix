@@ -48,14 +48,15 @@ for index, line in enumerate(lines):
         if index < 2:
             raise SystemExit("FirefoxPWA icon-bar startup block changed; review upstream before updating.")
         lines[index - 2:index + 1] = [
-            "    Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');\\n",
-            "    let shownByDefault = false;\\n",
+            "    Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');\n",
+            "    let shownByDefault = false;\n",
         ]
         path.write_text("".join(lines))
         break
 else:
     raise SystemExit("FirefoxPWA icon-bar startup code changed; review upstream before updating.")
-    '';
+PY
+    '';;
   });
 in
 {
