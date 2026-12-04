@@ -248,6 +248,7 @@ in
       priority = 1;
     };
     configFile = {
+      "plasmanotifyrc".Notifications.PopupPosition = "TopCenter";
       "kwinrc".Plugins.krohnkiteEnabled = true;
       "kwinrc"."Script-krohnkite" = {
         floatingClass = "wofi";
