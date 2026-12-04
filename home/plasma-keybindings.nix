@@ -41,8 +41,7 @@ let
 in
 {
   programs.plasma = {
-    hotkeys.commands = {
-      } // moveAndFollowCommands // {
+    hotkeys.commands = moveAndFollowCommands // {
       launch-wofi = {
         key = "Meta+D";
         logs.enabled = false;
