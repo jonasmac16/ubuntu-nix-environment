@@ -294,17 +294,18 @@ in
         Top = "None";
       };
       "kwinrc"."Effect-overview" = {
-        BorderActivate = [ ];
-        GridBorderActivate = [ ];
+        # KConfig IntList values are cleared with an empty scalar, not a Nix list.
+        BorderActivate = "";
+        GridBorderActivate = "";
       };
       "kwinrc"."Effect-windowview" = {
-        BorderActivate = [ ];
-        BorderActivateAll = [ ];
-        BorderActivateClass = [ ];
+        BorderActivate = "";
+        BorderActivateAll = "";
+        BorderActivateClass = "";
       };
       "kwinrc".TabBox = {
-        BorderActivate = [ ];
-        BorderAlternativeActivate = [ ];
+        BorderActivate = "";
+        BorderAlternativeActivate = "";
       };
       "kwinrc".Windows = {
         SeparateScreenFocus = true;
