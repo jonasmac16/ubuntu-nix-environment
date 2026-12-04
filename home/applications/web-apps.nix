@@ -58,7 +58,7 @@ if len(gate_matches) != 1:
         "review the pinned upstream source."
     )
 gate_index = gate_matches[0]
-lines[gate_index] = "    // Managed by Home Manager: always hide standalone PWA toolbar.\\n"
+lines[gate_index] = "    // Managed by Home Manager: always hide standalone PWA toolbar.\n"
 
 visibility_matches = [
     index for index, line in enumerate(lines)
@@ -73,8 +73,8 @@ visibility_index = visibility_matches[0]
 if visibility_index < 2:
     raise SystemExit("FirefoxPWA toolbar startup block is shorter than expected.")
 lines[visibility_index - 2:visibility_index + 1] = [
-    "    Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');\\n",
-    "    let shownByDefault = false;\\n",
+    "    Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');\n",
+    "    let shownByDefault = false;\n",
 ]
 path.write_text("".join(lines))
 PY    '';
