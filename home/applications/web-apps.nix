@@ -64,7 +64,8 @@ for index, line in enumerate(lines):
         break
 else:
     raise SystemExit("FirefoxPWA toolbar startup line not found.")
-PY    '';
+PY
+    '';
   });
 in
 {
