@@ -254,7 +254,7 @@ in
       "kwinrc"."Script-krohnkite" = {
         floatingClass = "wofi";
         # Hyprland-style gaps within the usable screen area.
-        tileLayoutGap = 5;
+        screenGapBetween = 5;
         screenGapTop = 10;
         screenGapBottom = 10;
         screenGapLeft = 10;
