@@ -316,7 +316,7 @@ in
               inactiveText = "○";
               activeTextYOffset = 0;
               dotSizeCustom = 12;
-              spacingHorizontal = 4;
+              spacingHorizontal = 10;
               spacingVertical = 4;
               boldOnActive = true;
               italicOnActive = false;
