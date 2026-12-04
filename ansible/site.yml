@@ -304,11 +304,50 @@
         update_cache: true
         cache_valid_time: 3600
 
-    - name: Install Tailscale from configured signed apt sources
+    - name: Configure the official Tailscale stable repository
+      # Scope the vendor key to this source; never add it to global trust.
+      # python3-debian is installed by the preceding Rounded Corners tasks.
+      ansible.builtin.deb822_repository:
+        name: tailscale
+        types: [deb]
+        uris: https://pkgs.tailscale.com/stable/ubuntu
+        suites: [resolute]
+        components: [main]
+        signed_by: https://pkgs.tailscale.com/stable/ubuntu/resolute.noarmor.gpg
+        state: present
+      register: tailscale_repository
+      when:
+        - tailscale_enabled | default(false) | bool
+        - not ansible_check_mode or not rounded_corners_debian.changed
+
+    - name: Remove the superseded official Tailscale source list
+      ansible.builtin.file:
+        path: /etc/apt/sources.list.d/tailscale.list
+        state: absent
+      register: tailscale_legacy_source
+      when:
+        - tailscale_enabled | default(false) | bool
+        - not tailscale_repository.skipped | default(false)
+
+    - name: Refresh apt metadata for Tailscale
+      ansible.builtin.apt:
+        update_cache: true
+      when:
+        - tailscale_enabled | default(false) | bool
+        - not ansible_check_mode
+        - tailscale_repository.changed or tailscale_legacy_source.changed
+
+    - name: Install Tailscale from the official signed apt source
       ansible.builtin.apt:
         name: tailscale
         state: present
-      when: tailscale_enabled | default(false) | bool
+      when:
+        - tailscale_enabled | default(false) | bool
+        - >-
+          not ansible_check_mode or
+          (not (tailscale_repository.skipped | default(false))
+           and not tailscale_repository.changed
+           and not tailscale_legacy_source.changed)
 
     - name: Enable Tailscale daemon
       ansible.builtin.systemd_service:

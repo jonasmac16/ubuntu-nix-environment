@@ -23,9 +23,12 @@ Fiji's bundled updater is disabled by its pinned Nix package. QuPath uses the
 official pinned Linux release inside a private FHS environment.
 
 Ansible owns sshfs (FUSE helper), OpenConnect's NetworkManager plugin (Cisco
-AnyConnect protocol) and tailscaled. Before applying, ensure the official
-signed Tailscale apt repository for Ubuntu 26.04 is configured if the package
-is not available from existing apt sources; see https://tailscale.com/download/linux .
+AnyConnect protocol) and tailscaled. Ansible configures the official Tailscale stable DEB822 apt
+source for Ubuntu 26.04 (resolute), with a repository-scoped vendor signing
+key, removes the superseded tailscale.list, and refreshes apt metadata before
+installing. First-run check mode skips package installation when the source
+is not yet available. The vendor endpoint and live installation require
+verification on the target host.
 Set tailscale_enabled false in inventory to opt out. No VPN credentials or
 connection profiles are provisioned. Authenticate separately using tailscale up
 and KDE's network settings. No automatic OneDrive sync is enabled.
