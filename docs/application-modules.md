@@ -142,3 +142,12 @@ source builds or KWin restarts are performed. To disable, set the plugin
 enable flag false and reapply; remove the apt package and PPA separately
 if desired. First-run check mode skips source creation if python3-debian is missing\nand skips package resolution when the PPA has not actually been added. Live compatibility and apt installation
 remain unverified.
+
+## Graphics and interactive Nix
+
+All hosts receive GIMP and Inkscape from the pinned nixpkgs via the productivity
+module. Home Manager writes ~/.config/nix/nix.conf with
+`extra-experimental-features = nix-command flakes` for interactive commands.
+Existing system Nix settings are preserved. Back up and merge any existing
+user nix.conf before activation; Home Manager does not force replacement.
+Bootstrap/apply retain their existing explicit feature flags for first use.

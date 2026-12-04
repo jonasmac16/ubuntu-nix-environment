@@ -39,4 +39,10 @@
   targets.genericLinux.enable = true;
   fonts.fontconfig.enable = true;
   xdg.enable = true;
+
+  # Enable the modern Nix CLI and flakes for interactive user commands.
+  # Keep the system daemon and its configuration distro/installer-owned.
+  xdg.configFile."nix/nix.conf".text = ''
+    extra-experimental-features = nix-command flakes
+  '';
 }
