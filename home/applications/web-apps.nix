@@ -48,18 +48,23 @@ import sys
 path = pathlib.Path(sys.argv[1])
 source = path.read_text()
 gate = "    if (!xPref.get(ChromeLoader.PREF_ENABLE_HIDING_ICON_BAR)) return;\\n"
-default = "    let shownByDefault = !collapsedSet || !(collapsedValue === 'true' || collapsedValue === '');\\n"
-forced = (
-    "    Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');\\n"
-    "    let shownByDefault = false;\\n"
-)
-if source.count(gate) != 1 or source.count(default) != 1:
-    raise SystemExit("FirefoxPWA icon-bar code changed; review pinned upstream source before updating.")
-source = source.replace(gate, "    // Managed by Home Manager: always hide the standalone PWA toolbar.\\n")
-source = source.replace(default, forced)
-path.write_text(source)
-PY
-    '';
+if source.count(gate) != 1:
+    raise SystemExit("FirefoxPWA hide-toolbar gate changed; review pinned upstream source.")
+source = source.replace(gate, "    // Managed by Home Manager: always hide standalone PWA toolbar.\\n")
+lines = source.splitlines(keepends=True)
+for index, line in enumerate(lines):
+    if line.lstrip().startswith("let shownByDefault ="):
+        if index < 2:
+            raise SystemExit("FirefoxPWA toolbar startup block changed; review pinned upstream source.")
+        lines[index - 2:index + 1] = [
+            "    Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');\\n",
+            "    let shownByDefault = false;\\n",
+        ]
+        path.write_text("".join(lines))
+        break
+else:
+    raise SystemExit("FirefoxPWA toolbar startup line not found.")
+PY    '';
   });
 in
 {
