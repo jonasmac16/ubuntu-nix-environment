@@ -285,6 +285,27 @@ in
         TopLeft = "None";
         TopRight = "None";
       };
+      # Edge-triggered effects have separate KWin bindings from the
+      # physical border actions above. Empty IntLists mean ElectricNone.
+      "kwinrc".TouchEdges = {
+        Bottom = "None";
+        Left = "None";
+        Right = "None";
+        Top = "None";
+      };
+      "kwinrc"."Effect-overview" = {
+        BorderActivate = [ ];
+        GridBorderActivate = [ ];
+      };
+      "kwinrc"."Effect-windowview" = {
+        BorderActivate = [ ];
+        BorderActivateAll = [ ];
+        BorderActivateClass = [ ];
+      };
+      "kwinrc".TabBox = {
+        BorderActivate = [ ];
+        BorderAlternativeActivate = [ ];
+      };
       "kwinrc".Windows = {
         SeparateScreenFocus = true;
         ActiveMouseScreen = false;
