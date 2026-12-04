@@ -161,6 +161,13 @@ Apply order, each stage aborting the whole run on failure:
 `./scripts/apply <host> --check --diff` runs the Ansible playbook simulation
 only; Home Manager is never built or activated with `--check`.
 
+For user-space changes only, after a successful full apply, run
+`./scripts/apply --home-only` (or `./scripts/apply laptop-xps --home-only`).
+This skips Ansible and its password prompts, retains preflight/postflight,
+and builds and activates the pinned Home Manager generation. Do not use it
+when system prerequisites or Ansible configuration have changed. It cannot
+be combined with Ansible options, including `--check`.
+
 Apply forcibly replaces the existing Bash startup files: Home Manager
 overwrites `~/.bashrc`, `~/.profile`, and `~/.bash_profile` without creating
 backup copies. Any differing existing contents in those files are permanently
