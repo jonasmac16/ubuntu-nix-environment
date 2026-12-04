@@ -79,6 +79,19 @@ exit 0
     assert lines[3] == "activate", calls
     assert lines[4] == "checker full", calls
 
+    # Home-only skips Ansible and preserves the build and verification stages.
+    for args in [["laptop-xps", "--home-only"], ["--home-only"]]:
+        code, calls = run(args, TEST_ANSIBLE_FAIL="1")
+        assert code == 0, calls
+        lines = calls.splitlines()
+        assert len(lines) == 4 and lines[0] == "checker --preflight", calls
+        assert lines[1].startswith("nix build") and "--no-update-lock-file" in lines[1], calls
+        assert lines[2:] == ["activate", "checker full"], calls
+    for args in [["--home-only", "--check"], ["laptop-xps", "--check", "--home-only"]]:
+        assert run(args) == (2, ""), args
+    code, calls = run(["--home-only"], TEST_BUILD_FAIL="1")
+    assert code != 0 and "activate" not in calls and "checker full" not in calls, calls
+
     # Caller-supplied Ansible options are forwarded to the playbook.
     code, calls = run(["workstation-orcrb", "--extra-vars", "k=v"], TEST_HOST="workstation-orcrb")
     assert code == 0, calls
