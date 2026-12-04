@@ -266,6 +266,30 @@ require target discovery before adding host-specific settings. The 2-in-1's
 `iio-sensor-proxy` (screen rotation) is verified/installed by the baseline play,
 scoped by the inventory's `sensor_profile`.
 
+### Laptop battery power management
+
+Both laptop inventory profiles enable TLP from the Ubuntu archive. Ansible
+simulates the package transaction even in check mode and refuses any removal
+except power-profiles-daemon or any upgrade of an existing package other than
+TLP. If the distro desktop metapackage depends on power-profiles-daemon,
+installation is blocked rather than removing that metapackage. TLP 1.8 does
+not provide the Plasma power-profile selector; screen brightness, suspend
+and battery reporting remain under the normal desktop components.
+
+The repository configures automatic AC/battery switching, full CPU performance
+and turbo on AC, and an 80% Intel P-state limit, disabled turbo, power-biased
+EPP, Wi-Fi power saving and PCIe runtime power management on battery. USB
+autosuspend is disabled to protect docks and peripherals. Firmware platform
+profiles, suspend mode and charge thresholds are not forced. The workstation
+is unaffected.
+
+Run a full apply (or `./scripts/apply "$(hostname -s)" --check --diff` first).
+Verify on each laptop with `sudo tlp-stat -s`, `sudo tlp-stat -p` and
+`sudo tlp-stat -c` while plugged in and unplugged. The managed drop-in is
+`/etc/tlp.d/99-workstation.conf`; explicit settings in an existing
+`/etc/tlp.conf` take precedence and must be reconciled locally. No PPA or
+automatic system upgrade is introduced.
+
 ### laptop-xps camera and OEM kernel
 
 `laptop-xps` is the 2024 Dell XPS 13 9350 (Core Ultra 200V, Lunar Lake). Its
