@@ -1,0 +1,64 @@
+---
+# The source checksum and Gaussian blur match home/plasma.nix.
+# Use the native image tool and a system-readable asset, not a user home path.
+- name: Install native ImageMagick for SDDM wallpaper generation
+  ansible.builtin.apt:
+    name: imagemagick
+    state: present
+    install_recommends: false
+
+- name: Create the system wallpaper directory
+  ansible.builtin.file:
+    path: /usr/local/share/workstation-wallpapers
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download the pinned desktop wallpaper for SDDM
+  ansible.builtin.get_url:
+    url: https://getwallpapers.com/wallpaper/full/4/3/9/347106.jpg
+    checksum: "sha256:5817249997c59cb196a4a4e4de59fd343556101f8443afee7d6b424bb454db53"
+    dest: /usr/local/share/workstation-wallpapers/desktop.jpg
+    owner: root
+    group: root
+    mode: "0644"
+  register: sddm_wallpaper_source
+  when: not ansible_check_mode
+
+- name: Inspect the blurred SDDM wallpaper
+  ansible.builtin.stat:
+    path: /usr/local/share/workstation-wallpapers/blurred-20.png
+  register: sddm_wallpaper_blurred
+
+- name: Generate the blurred SDDM wallpaper
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/convert
+      - /usr/local/share/workstation-wallpapers/desktop.jpg
+      - -blur
+      - 0x20
+      - /usr/local/share/workstation-wallpapers/blurred-20.png
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - sddm_wallpaper_source.changed or not sddm_wallpaper_blurred.stat.exists
+
+- name: Ensure the greeter can read the blurred wallpaper
+  ansible.builtin.file:
+    path: /usr/local/share/workstation-wallpapers/blurred-20.png
+    owner: root
+    group: root
+    mode: "0644"
+  when: not ansible_check_mode or sddm_wallpaper_blurred.stat.exists
+
+- name: Set the Breeze login background without editing vendor theme files
+  ansible.builtin.copy:
+    dest: /usr/share/sddm/themes/breeze/theme.conf.user
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [General]
+      type=image
+      background=/usr/local/share/workstation-wallpapers/blurred-20.png
