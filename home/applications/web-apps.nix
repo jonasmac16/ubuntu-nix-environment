@@ -56,7 +56,7 @@ for index, line in enumerate(lines):
 else:
     raise SystemExit("FirefoxPWA icon-bar startup code changed; review upstream before updating.")
 PY
-    '';;
+    '';
   });
 in
 {
