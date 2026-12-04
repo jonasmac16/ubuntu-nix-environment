@@ -230,23 +230,70 @@
           'systemctl status' for the reported units and restore the Kubuntu
           defaults; this playbook does not enable or start services.
 
-    - name: Configure the upstream Rounded Corners package source
-      # A native KWin effect must be built against Kubuntu's KWin ABI.
-      # Use the upstream project's Launchpad PPA, not Nix Qt/KWin.
-      ansible.builtin.apt_repository:
-        repo: ppa:matinlotfali/kde-rounded-corners
+    - name: Install the deb822 repository module dependency
+      ansible.builtin.apt:
+        name: python3-debian
         state: present
-        update_cache: true
-        codename: resolute
+      register: rounded_corners_debian
+
+    - name: Read Rounded Corners signing key identity from Launchpad
+      ansible.builtin.uri:
+        url: https://api.launchpad.net/1.0/~matinlotfali/+archive/ubuntu/kde-rounded-corners
+        return_content: true
+      register: rounded_corners_ppa
+      check_mode: false
+      changed_when: false
+
+    - name: Require a valid Launchpad signing key fingerprint
+      ansible.builtin.assert:
+        that:
+          - rounded_corners_ppa.json.signing_key_fingerprint | default('') is match('^[A-Fa-f0-9]{40}$')
+        quiet: true
+
+    - name: Configure the upstream Rounded Corners package source
+      # Scope the Launchpad-published signing key to this repository.
+      # A fresh check-mode run cannot import python3-debian until installed.
+      ansible.builtin.deb822_repository:
+        name: kde-rounded-corners
+        types: [deb]
+        uris: https://ppa.launchpadcontent.net/matinlotfali/kde-rounded-corners/ubuntu
+        suites: [resolute]
+        components: [main]
+        signed_by: >-
+          https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x{{ rounded_corners_ppa.json.signing_key_fingerprint }}
+        state: present
       register: rounded_corners_repository
+      when: not ansible_check_mode or not rounded_corners_debian.changed
+
+    - name: Remove the old playbook-managed Rounded Corners source list
+      # apt_repository generated these filenames from the PPA URI.
+      # Do not remove unrelated sources or global trust keys automatically.
+      ansible.builtin.file:
+        path: "/etc/apt/sources.list.d/{{ item }}.list"
+        state: absent
+      loop:
+        - ppa_launchpad_net_matinlotfali_kde_rounded_corners_ubuntu
+        - ppa_launchpadcontent_net_matinlotfali_kde_rounded_corners_ubuntu
+      register: rounded_corners_legacy
+      when: not rounded_corners_repository.skipped | default(false)
+
+    - name: Refresh apt metadata for the Rounded Corners source
+      ansible.builtin.apt:
+        update_cache: true
+      when:
+        - not ansible_check_mode
+        - rounded_corners_repository.changed or rounded_corners_legacy.changed
 
     - name: Install the distro-built Rounded Corners effect
       ansible.builtin.apt:
         name: kwin-effect-roundcorners
         state: present
         install_recommends: false
-      # A first-run simulation cannot resolve packages from a simulated source.
-      when: not ansible_check_mode or not rounded_corners_repository.changed
+      when: >-
+        not ansible_check_mode or
+        (not (rounded_corners_repository.skipped | default(false))
+         and not rounded_corners_repository.changed
+         and not rounded_corners_legacy.changed)
 
     - name: Install distro-integrated networking and FUSE tools
       ansible.builtin.apt:

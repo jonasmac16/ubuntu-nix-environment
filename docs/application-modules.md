@@ -122,8 +122,7 @@ Do not disable AppArmor globally to fix a runtime error.
 ## Rounded windows and outlines
 
 All hosts use KDE Rounded Corners (matinlotfali/KDE-Rounded-Corners).
-Ansible adds the upstream project's Launchpad PPA for resolute and installs
-kwin-effect-roundcorners. This is a third-party apt source, not Ubuntu's
+Ansible adds the upstream project's Launchpad PPA for resolute using\nansible.builtin.deb822_repository and installs kwin-effect-roundcorners.\nThe signing key is discovered from the HTTPS Launchpad API and scoped to\nthe source via Signed-By; it is not a repository-pinned fingerprint.\nThe old playbook-generated .list filenames are removed; any manually added\nPPA entries or old globally trusted signing keys require administrator review. This is a third-party apt source, not Ubuntu's
 official archive. No Nix KWin or Qt plugin is loaded. Home Manager writes
 the kwinrc Round-Corners group through plasma-manager; the settings are
 based on upstream v0.11.0's schema. The package itself follows apt updates.
@@ -141,6 +140,5 @@ and fullscreen windows. KWin upgrades can invalidate the effect ABI;
 check for a matching PPA rebuild if the effect stops loading. No automatic
 source builds or KWin restarts are performed. To disable, set the plugin
 enable flag false and reapply; remove the apt package and PPA separately
-if desired. First-run check mode skips package resolution when the PPA
-has not actually been added. Live compatibility and apt installation
+if desired. First-run check mode skips source creation if python3-debian is missing\nand skips package resolution when the PPA has not actually been added. Live compatibility and apt installation
 remain unverified.
