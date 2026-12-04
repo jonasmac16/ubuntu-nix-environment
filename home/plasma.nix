@@ -229,6 +229,9 @@ in
     overrideConfig = false;
     workspace = {
       wallpaper = wallpaper;
+      # Apply the distro global theme first, then override its palette with Dracula.
+      lookAndFeel = "org.kde.breezedark.desktop";
+      widgetStyle = "breeze";
       colorScheme = "Dracula";
       theme = "breeze-dark";
       cursor.theme = "Breeze_Light";
