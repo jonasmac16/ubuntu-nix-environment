@@ -260,6 +260,8 @@ in
         screenGapLeft = 10;
         screenGapRight = 10;
         maximizeSoleTile = false;
+        # no borders
+        noTileBorder = true;
       };
       "kwinrc".Windows.SeparateScreenFocus = true;
       "kwinrc".Windows.ActiveMouseScreen = false;
