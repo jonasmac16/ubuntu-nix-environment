@@ -1,7 +1,7 @@
 # Legacy Ansible Vault migration
 
 The encrypted vault is copied unchanged from ubuntu_nix_setup commit
-47049bc7f585a5c412d807ae03b3135be365e1de, ansible/group_vars/all/secrets.yml, to ansible/vault/secrets.yml.
+47049bc7f585a5c412d807ae03b3135be365e1de, ansible/group_vars/all/secrets.yml, to ansible/vault/secrets.vault (the sole active vault).
 It is included explicitly during execution so syntax/list/CI checks do not
 need the production password. The pinned Ansible distribution supplies
 community.general.nmcli; verify collection availability in the dev shell.
