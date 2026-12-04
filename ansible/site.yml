@@ -331,18 +331,30 @@
         - name: Extract KWin release and Rounded Corners package versions
           ansible.builtin.set_fact:
             rounded_corners_kwin_release: >-
-              {{ rounded_corners_kwin.stdout | regex_search('^(?:[0-9]+:)?([0-9]+\\.[0-9]+\\.[0-9]+)') | default('', true) | regex_replace('^[0-9]+:', '') }}
+              {{ rounded_corners_kwin.stdout | regex_search('^(?:[0-9]+:)?[0-9]+[.][0-9]+[.][0-9]+') | default('', true) | regex_replace('^[0-9]+:', '') }}
             rounded_corners_candidate: >-
-              {{ rounded_corners_policy.stdout_lines | select('match', '^\\s*Candidate:') | first | default('') | regex_replace('^\\s*Candidate:\\s*', '') }}
+              {{ rounded_corners_policy.stdout_lines | map('trim') | select('match', '^Candidate:') | first | default('') | regex_replace('^Candidate:', '') | trim }}
             rounded_corners_installed: >-
-              {{ rounded_corners_policy.stdout_lines | select('match', '^\\s*Installed:') | first | default('') | regex_replace('^\\s*Installed:\\s*', '') }}
+              {{ rounded_corners_policy.stdout_lines | map('trim') | select('match', '^Installed:') | first | default('') | regex_replace('^Installed:', '') | trim }}
+
+        - name: Require parseable Rounded Corners package metadata
+          ansible.builtin.assert:
+            that:
+              - rounded_corners_kwin_release | length > 0
+              - rounded_corners_candidate | length > 0
+              - rounded_corners_installed | length > 0
+            fail_msg: >-
+              Could not parse KWin or Rounded Corners package metadata.
+              KWin: {{ rounded_corners_kwin.stdout }};
+              APT policy: {{ rounded_corners_policy.stdout }}.
+              Check the package indexes and version format.
+            quiet: true
 
         - name: Require a Rounded Corners build matching installed KWin
           ansible.builtin.assert:
             that:
-              - rounded_corners_kwin_release | length > 0
-              - rounded_corners_candidate is search('\\.' ~ (rounded_corners_kwin_release | regex_escape) ~ '~kubuntu')
-              - rounded_corners_installed == '(none)' or rounded_corners_installed is search('\\.' ~ (rounded_corners_kwin_release | regex_escape) ~ '~kubuntu')
+              - ('.' ~ rounded_corners_kwin_release ~ '~kubuntu') in rounded_corners_candidate
+              - rounded_corners_installed == '(none)' or ('.' ~ rounded_corners_kwin_release ~ '~kubuntu') in rounded_corners_installed
             fail_msg: >-
               Rounded Corners compatibility check failed.
               Installed KWin: {{ rounded_corners_kwin.stdout }};
