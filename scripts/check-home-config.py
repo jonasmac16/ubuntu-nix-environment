@@ -223,10 +223,10 @@ for script in scripts:
     assert "/nix/store" not in text, f"{script.name} references a Nix store path"
 apply_themes = (data / "plasma-manager/scripts/1_script_apply_themes.sh").read_text()
 assert "plasma-apply-desktoptheme breeze-dark" in apply_themes
-assert "plasma-apply-cursortheme Breeze_Light" in apply_themes
+assert "plasma-apply-cursortheme Dracula-cursors" in apply_themes
 assert "plasma-apply-colorscheme Dracula" in apply_themes
-apply_icons = (data / "plasma-manager/scripts/1_script_apply-icons.sh").read_text()
-assert "/usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons breeze-dark" in apply_icons
+apply_icons = (data / "plasma-manager/scripts/2_script_apply-icons.sh").read_text()
+assert "/usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons Tela-dracula-dark" in apply_icons
 assert "plasma-changeicons" not in apply_themes, "the icon theme must not apply through a Nix store path"
 panels = (data / "plasma-manager/scripts/2_desktop_script_panels.sh").read_text()
 assert "qdbus org.kde.plasmashell" in panels
@@ -383,7 +383,7 @@ with tempfile.TemporaryDirectory() as temp:
     ]:
         assert shortcuts["kwin"][key] == binding, key
 
-    assert read_ini(home / ".config/kdeglobals")["Icons"]["Theme"] == "breeze-dark"
+    assert read_ini(home / ".config/kdeglobals")["Icons"]["Theme"] == "Tela-dracula-dark"
     assert read_ini(home / ".config/konsolerc")["Desktop Entry"]["DefaultProfile"] == "Workstation.profile"
     katerc = read_ini(home / ".config/katerc")
     assert katerc["KTextEditor Renderer"]["Text Font"].startswith("Noto Sans Mono,")

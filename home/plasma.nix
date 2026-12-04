@@ -102,10 +102,23 @@ in
   # injecting Nix GL drivers into the distro session is out of scope.
   targets.genericLinux.gpu.enable = false;
 
+  gtk = {
+    enable = true;
+    theme = {
+      name = "Dracula";
+      package = pkgs.dracula-theme;
+    };
+    iconTheme.name = "Tela-dracula-dark";
+    cursorTheme.name = "Dracula-cursors";
+  };
+
   # Portable extension and theme assets as user data. Symlinks point into
   # the pinned store paths; Kubuntu's plasmashell/KWin resolve them through
   # the standard XDG user data location, so no Nix runtime is involved.
   xdg.dataFile = {
+    "icons/Tela-dracula".source = "${pkgs.tela-icon-theme}/share/icons/Tela-dracula";
+    "icons/Tela-dracula-dark".source = "${pkgs.tela-icon-theme}/share/icons/Tela-dracula-dark";
+    "icons/Dracula-cursors".source = "${pkgs.dracula-theme}/share/icons/Dracula-cursors";
     "plasma/plasmoids/org.kde.windowtitle".source =
       "${windowTitle}/share/plasma/plasmoids/org.kde.windowtitle";
     "plasma/plasmoids/plasmusic-toolbar".source =
@@ -229,9 +242,12 @@ in
     overrideConfig = false;
     workspace = {
       wallpaper = wallpaper;
+      # Apply the distro global theme first, then override its palette with Dracula.
+      lookAndFeel = "org.kde.breezedark.desktop";
+      widgetStyle = "breeze";
       colorScheme = "Dracula";
       theme = "breeze-dark";
-      cursor.theme = "Breeze_Light";
+      cursor.theme = "Dracula-cursors";
     };
 
     # Use the blurred derivation for KScreenLocker
@@ -241,12 +257,12 @@ in
     # script invoking pkgs.kdePackages.plasma-workspace's plasma-changeicons
     # through a /nix/store path. The KConfig key is written directly and the
     # distro helper from Kubuntu's plasma-workspace runs instead.
-    configFile."kdeglobals".Icons.Theme = "breeze-dark";
+    configFile."kdeglobals".Icons.Theme = "Tela-dracula-dark";
     startup.startupScript.apply-icons = {
       text = ''
-        /usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons breeze-dark
+        /usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons Tela-dracula-dark
       '';
-      priority = 1;
+      priority = 2;
     };
     configFile = {
       "plasmanotifyrc".Notifications.PopupPosition = "TopCenter";

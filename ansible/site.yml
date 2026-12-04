@@ -230,6 +230,25 @@
           'systemctl status' for the reported units and restore the Kubuntu
           defaults; this playbook does not enable or start services.
 
+    - name: Verify the distro Breeze SDDM theme is installed
+      ansible.builtin.stat:
+        path: /usr/share/sddm/themes/breeze/metadata.desktop
+      register: breeze_sddm_theme
+
+    - name: Require the native Breeze SDDM theme
+      ansible.builtin.assert:
+        that:
+          - breeze_sddm_theme.stat.exists
+        fail_msg: Install the Kubuntu Breeze SDDM theme before applying.
+
+    - name: Select Breeze for the SDDM login screen without restarting SDDM
+      ansible.builtin.copy:
+        dest: /etc/sddm.conf.d/90-workstation-theme.conf
+        mode: "0644"
+        content: |
+          [Theme]
+          Current=breeze
+
     - name: Install the deb822 repository module dependency
       ansible.builtin.apt:
         name: python3-debian
