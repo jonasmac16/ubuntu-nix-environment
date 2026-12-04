@@ -168,6 +168,14 @@ and builds and activates the pinned Home Manager generation. Do not use it
 when system prerequisites or Ansible configuration have changed. It cannot
 be combined with Ansible options, including `--check`.
 
+The full apply checks the installed KWin release against the installed and
+candidate Rounded Corners PPA package build targets before installing the
+effect. A mismatch or unrecognised package version stops provisioning.
+Use normal Kubuntu system updates to synchronise the packages, reboot, then
+rerun the full apply. Home-only mode skips this Ansible guard. A first-run
+check-mode simulation with a newly configured PPA defers the guard until
+real APT indexes are available.
+
 Apply forcibly replaces the existing Bash startup files: Home Manager
 overwrites `~/.bashrc`, `~/.profile`, and `~/.bash_profile` without creating
 backup copies. Any differing existing contents in those files are permanently
