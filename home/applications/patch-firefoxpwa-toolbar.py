@@ -29,7 +29,7 @@ def main() -> None:
     indent = lines[gate_index][: len(lines[gate_index]) - len(lines[gate_index].lstrip())]
     lines[gate_index] = (
         indent
-        + "// Managed by Home Manager: always hide standalone PWA toolbar.\\n"
+        + "// Managed by Home Manager: always hide standalone PWA toolbar.\n"
     )
 
     visibility_matches = [
@@ -50,8 +50,8 @@ def main() -> None:
     indent = lines[visibility_index][: len(lines[visibility_index]) - len(lines[visibility_index].lstrip())]
     lines[visibility_index - 2 : visibility_index + 1] = [
         indent
-        + "Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');\\n",
-        indent + "let shownByDefault = false;\\n",
+        + "Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');\n",
+        indent + "let shownByDefault = false;\n",
     ]
 
     path.write_text("".join(lines))
