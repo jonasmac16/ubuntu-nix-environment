@@ -22,7 +22,13 @@ in
 
   config = lib.mkMerge [
     {
-      desktop.firefox.preferences."toolkit.legacyUserProfileCustomizations.stylesheets" = true;
+      desktop.firefox.preferences = {
+        "toolkit.legacyUserProfileCustomizations.stylesheets" = true;
+        # Keep Firefox open when its final tab is closed.
+        "browser.tabs.closeWindowWithLastTab" = false;
+        # Use Bitwarden rather than Firefox built-in password storage.
+        "signon.rememberSignons" = false;
+      };
       programs.firefox.policies.Preferences = lib.mapAttrs (_: value: {
         Value = value;
         Status = "default";

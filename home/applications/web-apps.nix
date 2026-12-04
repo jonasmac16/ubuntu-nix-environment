@@ -3,7 +3,14 @@ let
   # The pinned Nixpkgs FirefoxPWA package embeds a separate immutable
   # Firefox runtime. Regular Firefox enterprise policies do not reach it.
   pwaPolicies = {
-    policies.ExtensionSettings = {
+    policies = {
+      Preferences = {
+        "firefoxpwa.enableHidingIconBar" = {
+          Value = true;
+          Status = "locked";
+        };
+      };
+      ExtensionSettings = {
       "uBlock0@raymondhill.net" = {
         installation_mode = "force_installed";
         install_url = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi";
@@ -25,6 +32,26 @@ let
       else
         cp "${policyFile}" "$distribution/policies.json"
       fi
+
+      # Start the shared PWA profile with the icon bar hidden. FirefoxPWA's
+      # Ctrl+Alt toggle remains available. Fail if pinned upstream code moves.
+      python3 - "$out/share/firefoxpwa/userchrome/profile/chrome/pwa/content/browser.sys.mjs" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+source = path.read_text()
+old = """    let shownByDefault = !collapsedSet || !(collapsedValue === 'true' || collapsedValue === '');
+"""
+new = """    let shownByDefault = collapsedSet ? !(collapsedValue === 'true' || collapsedValue === '') : false;
+    if (!collapsedSet) {
+      Services.xulStore.setValue(window.document.documentURI, iconBar.id, 'collapsed', 'true');
+    }
+"""
+if source.count(old) != 1:
+    raise SystemExit("FirefoxPWA icon-bar startup code changed; review the upstream patch before updating.")
+path.write_text(source.replace(old, new))
+PY
     '';
   });
 in
