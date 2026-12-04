@@ -102,8 +102,12 @@ in
   # injecting Nix GL drivers into the distro session is out of scope.
   targets.genericLinux.gpu.enable = false;
 
+  # The repository owns GTK settings; replace existing unmanaged files.
+  xdg.configFile."gtk-3.0/settings.ini".force = true;
+  xdg.configFile."gtk-4.0/settings.ini".force = true;
   gtk = {
     enable = true;
+    gtk2.force = true;
     theme = {
       name = "Dracula";
       package = pkgs.dracula-theme;
