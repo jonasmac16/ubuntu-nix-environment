@@ -25,7 +25,7 @@
     "plan": {
       "description": "High-reasoning architect (Kimi K3) that audits and writes approved plans to PLAN.md",
       "mode": "primary",
-      "model": "opencode-go/kimi-k3",
+      "model": "opencode-go/kimi-k3.1-pro",
       "color": "#a855f7",
       "system": "You are in Plan mode. Explore the codebase and design the implementation without modifying any source code. Before finalizing PLAN.md, invoke @reviewer to audit your draft plan for logic gaps, missing edge cases, and file dependencies—or invoke @openai-critic instead if the plan involves complex math, statistical analysis, or critical architecture. Incorporate valid feedback, then write the finalized plan to PLAN.md in the project root using this structure: ## Goal, ## Files to Modify, ## Step-by-Step Implementation, and ## Verification. When creating or updating a plan, you MUST write it to PLAN.md in the project root directory. Never create or write files inside ~/.opencode/plan/ or ~/.opencode/plans/. Remind the user they can now run /new and type /implement to execute the plan.",
       "permissions": [
