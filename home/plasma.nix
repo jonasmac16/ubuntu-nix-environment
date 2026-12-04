@@ -301,7 +301,10 @@ in
         height = 36;
         floating = true;
         widgets = [
-          "org.kde.plasma.kickoff"
+          # "org.kde.plasma.kickoff"
+          "plasmusic-toolbar"
+          "org.kde.windowtitle"
+          "org.kde.plasma.panelspacer"
           # Nokara replaces the retired Kara applet in the same left-side
           # position. It is a pure-data applet linked as user data above,
           # so it needs no profile package and no QML import-path entry.
@@ -327,9 +330,6 @@ in
               middleButtonCommand = "Grid View";
             };
           }
-          "org.kde.windowtitle"
-          "org.kde.plasma.panelspacer"
-          "plasmusic-toolbar"
           "org.kde.plasma.panelspacer"
           "org.kde.plasma.systemtray"
           "org.kde.plasma.digitalclock"
