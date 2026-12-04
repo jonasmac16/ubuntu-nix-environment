@@ -4,9 +4,6 @@
   home.packages = [ pkgs.vscode ];
   programs.opencode = {
     enable = true;
-    settings = {
-      "$schema" = "https://opencode.ai/config.json";
-      autoupdate = false;
-    };
+    settings = builtins.fromJSON (builtins.readFile ./opencode.json);
   };
 }
