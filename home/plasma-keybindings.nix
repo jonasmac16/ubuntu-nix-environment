@@ -32,8 +32,11 @@ let
     value = {
       key = "Meta+Shift+${key n}";
       logs.enabled = false;
-      command = ''
-        /usr/bin/qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut "Window to Desktop ${toString n}" &&
+      # Desktop-entry Exec fields cannot contain shell operators or quoted
+      # multi-command strings. Keep the D-Bus sequence in a real executable.
+      command = pkgs.writeShellScript "move-and-follow-desktop-${toString n}" ''
+        set -e
+        /usr/bin/qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut "Window to Desktop ${toString n}"
         /usr/bin/qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut "Switch to Desktop ${toString n}"
       '';
     };
