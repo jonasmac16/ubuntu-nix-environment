@@ -10,4 +10,3 @@
 # smb_share_server: "192.168.1.100"
 # smb_share_src: "//192.168.1.100/smb_data"
 # smb_local_path: "/mnt/nas/smb"
-
