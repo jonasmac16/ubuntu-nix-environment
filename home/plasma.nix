@@ -338,7 +338,7 @@ in
       {
         location = "top";
         height = 36;
-        floating = true;
+        floating = false;
         widgets = [
           # "org.kde.plasma.kickoff"
           "plasmusic-toolbar"
