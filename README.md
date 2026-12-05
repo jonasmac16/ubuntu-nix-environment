@@ -117,7 +117,7 @@ exception for that runtime; remove it once Zotero's package uses a supported ESR
 
 ## Automated dependency updates
 
-The weekly flake-lock updater, its PR workflow and verification boundary are documented in [`docs/flake-updates.md`](docs/flake-updates.md).
+The weekly flake-lock updater, Kubuntu 26.04 integration run and PR workflow are documented in [docs/flake-updates.md](docs/flake-updates.md).
 
 ## Install and apply
 

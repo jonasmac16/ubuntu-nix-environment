@@ -383,7 +383,10 @@
 
     - name: Load encrypted legacy provisioning variables
       ansible.builtin.include_vars:
-        file: "{{ playbook_dir }}/vault/secrets.vault"
+        # Production uses the encrypted Vault by default. Integration CI
+        # supplies a temporary, throwaway fixture and never reads production
+        # credentials.
+        file: "{{ ansible_vault_file | default(playbook_dir ~ '/vault/secrets.vault') }}"
       no_log: true
       tags: [vault_ssh]
 
