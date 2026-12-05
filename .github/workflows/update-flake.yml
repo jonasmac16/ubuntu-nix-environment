@@ -122,9 +122,15 @@ jobs:
           vault_anyconnect_user_agent: "Kubuntu-Integration-Test"
           vault_tailscale_authkey: ""
           EOF
+          sudo install -o jonas -g jonas -d /home/jonas/ubuntu-nix-environment
+          # Keep the GitHub checkout runner-owned. Copy it into the CI user's
+          # home so every parent directory of the flake is traversable by Nix.
+          sudo cp -a "$GITHUB_WORKSPACE/." /home/jonas/ubuntu-nix-environment/
+          sudo chown -R jonas:jonas /home/jonas/ubuntu-nix-environment
           sudo chown jonas:jonas "$RUNNER_TEMP/kubuntu-ci-vars.yml"
           sudo chmod 0600 "$RUNNER_TEMP/kubuntu-ci-vars.yml"
-          sudo chown -R jonas:jonas "$GITHUB_WORKSPACE"
+          sudo install -o jonas -g jonas -m 0600 \
+            "$RUNNER_TEMP/kubuntu-ci-vars.yml" /home/jonas/kubuntu-ci-vars.yml
           if getent group nix-users >/dev/null; then
             sudo usermod -aG nix-users jonas
           fi
@@ -135,7 +141,7 @@ jobs:
           RUNNER_TEMP: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          repo="$GITHUB_WORKSPACE"
+          repo=/home/jonas/ubuntu-nix-environment
           nix_bin=/nix/var/nix/profiles/default/bin/nix
           for host in workstation-orcrb laptop-xps laptop-xps-2in1; do
             echo "::group::Ansible apply for $host"
@@ -149,11 +155,10 @@ jobs:
                 -i "$repo/.github/kubuntu-integration-inventory.yml" \
                 "$repo/ansible/site.yml" \
                 --limit "$host" \
-                -e "ansible_vault_file=$RUNNER_TEMP/kubuntu-ci-vars.yml"
+                -e "ansible_vault_file=/home/jonas/kubuntu-ci-vars.yml"
             echo "::endgroup::"
           done
-          # Restore checkout ownership so the PR action can update Git metadata.
-          sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
+          # The GitHub checkout remains runner-owned for the PR action.
 
       - name: Verify Kubuntu baseline after Ansible convergence
         run: sudo bash scripts/check-kubuntu --preflight

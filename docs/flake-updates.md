@@ -35,8 +35,10 @@ the production playbook's fail-closed hardware assertions must not be bypassed
 or mocked. The 2-in-1 sensor package task runs, but actual accelerometer and
 screen-rotation behaviour cannot be tested without that hardware.
 
-The integration VM uses dummy SSH, Wi-Fi, VPN and Tailscale variables created
-in RUNNER_TEMP. No production Vault key, ciphertext or credential is
+The integration VM copies the checkout into /home/jonas/ubuntu-nix-environment
+for the unprivileged Ansible/Nix user. The original GitHub checkout remains
+owned by the runner for the PR action. Dummy SSH, Wi-Fi, VPN and Tailscale
+variables are created in RUNNER_TEMP and copied into the CI user's home. No production Vault key, ciphertext or credential is
 available to the workflow. It does not join a real Wi-Fi network, VPN or
 tailnet.
 
