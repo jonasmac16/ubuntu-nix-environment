@@ -1,8 +1,13 @@
-{ ... }:
+{ lib, ... }:
 {
   imports = [
     ./plasma.nix
     ./research.nix
+    # ./network-shares.nix # NAS shares remain disabled.
+    ./applications/browser-addons.nix
+    ./applications/firefox-customization.nix
+    ./applications/web-apps.nix
+    ./applications/productivity.nix
   ];
   home.username = "jonas";
   home.homeDirectory = "/home/jonas";
@@ -22,10 +27,19 @@
   # these paths still aborts activation and needs manual resolution; the
   # forced paths are prefix-matched by Home Manager.
   home.file = {
+    # NAS mounts remain disabled; enable alongside ansible/site.yml.
+    # "NAS-NFS".source = config.lib.file.mkOutOfStoreSymlink "/mnt/nas/nfs";
+    # "NAS-SMB".source = config.lib.file.mkOutOfStoreSymlink "/mnt/nas/smb";
     ".bashrc".force = true;
     ".profile".force = true;
     ".bash_profile".force = true;
   };
+  # Remove Kubuntu 26.04's two /etc/skel onboarding links from the user's
+  # desktop. Keep this narrowly scoped; user-created desktop files are untouched.
+  home.activation.removeKubuntuOnboardingLinks = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    rm -f -- "$HOME/Desktop/org.kubuntu.driver.manager.desktop" "$HOME/Desktop/org.kubuntu.web.home.desktop" "$HOME/Desktop/org.kfocus.web.howtos.desktop"
+  '';
+
   programs.home-manager.enable = true;
   programs.bash.enable = true;
   # Keep the generic Linux integration that independent Nix applications
@@ -35,4 +49,10 @@
   targets.genericLinux.enable = true;
   fonts.fontconfig.enable = true;
   xdg.enable = true;
+
+  # Enable the modern Nix CLI and flakes for interactive user commands.
+  # Keep the system daemon and its configuration distro/installer-owned.
+  xdg.configFile."nix/nix.conf".text = ''
+    extra-experimental-features = nix-command flakes
+  '';
 }

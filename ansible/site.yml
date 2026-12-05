@@ -230,6 +230,467 @@
           'systemctl status' for the reported units and restore the Kubuntu
           defaults; this playbook does not enable or start services.
 
+    - name: Verify the distro Breeze SDDM theme is installed
+      ansible.builtin.stat:
+        path: /usr/share/sddm/themes/breeze/metadata.desktop
+      register: breeze_sddm_theme
+
+    - name: Require the native Breeze SDDM theme
+      ansible.builtin.assert:
+        that:
+          - breeze_sddm_theme.stat.exists
+        fail_msg: Install the Kubuntu Breeze SDDM theme before applying.
+
+    - name: Prepare the blurred SDDM background
+      ansible.builtin.import_tasks: tasks/sddm-wallpaper.yml
+
+    - name: Select Breeze for the SDDM login screen without restarting SDDM
+      ansible.builtin.copy:
+        dest: /etc/sddm.conf.d/90-workstation-theme.conf
+        mode: "0644"
+        content: |
+          [Theme]
+          Current=breeze
+
+    - name: Install the deb822 repository module dependency
+      ansible.builtin.apt:
+        name: python3-debian
+        state: present
+      register: rounded_corners_debian
+
+    - name: Read Rounded Corners signing key identity from Launchpad
+      ansible.builtin.uri:
+        url: https://api.launchpad.net/1.0/~matinlotfali/+archive/ubuntu/kde-rounded-corners
+        return_content: true
+      register: rounded_corners_ppa
+      check_mode: false
+      changed_when: false
+
+    - name: Require a valid Launchpad signing key fingerprint
+      ansible.builtin.assert:
+        that:
+          - rounded_corners_ppa.json.signing_key_fingerprint | default('') is match('^[A-Fa-f0-9]{40}$')
+        quiet: true
+
+    - name: Configure the upstream Rounded Corners package source
+      # Scope the Launchpad-published signing key to this repository.
+      # A fresh check-mode run cannot import python3-debian until installed.
+      ansible.builtin.deb822_repository:
+        name: kde-rounded-corners
+        types: [deb]
+        uris: https://ppa.launchpadcontent.net/matinlotfali/kde-rounded-corners/ubuntu
+        suites: [resolute]
+        components: [main]
+        signed_by: >-
+          https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x{{ rounded_corners_ppa.json.signing_key_fingerprint }}
+        state: present
+      register: rounded_corners_repository
+      when: not ansible_check_mode or not rounded_corners_debian.changed
+
+    - name: Remove the old playbook-managed Rounded Corners source list
+      # apt_repository generated these filenames from the PPA URI.
+      # Do not remove unrelated sources or global trust keys automatically.
+      ansible.builtin.file:
+        path: "/etc/apt/sources.list.d/{{ item }}.list"
+        state: absent
+      loop:
+        - ppa_launchpad_net_matinlotfali_kde_rounded_corners_ubuntu
+        - ppa_launchpadcontent_net_matinlotfali_kde_rounded_corners_ubuntu
+      register: rounded_corners_legacy
+      when: not rounded_corners_repository.skipped | default(false)
+
+    - name: Refresh apt metadata for the Rounded Corners source
+      ansible.builtin.apt:
+        update_cache: true
+      when:
+        - not ansible_check_mode
+        - rounded_corners_repository.changed or rounded_corners_legacy.changed
+
+    - name: Verify and install the native Rounded Corners effect
+      # The PPA embeds its KWin build target in the Debian package version.
+      # Never upgrade distro KWin implicitly to satisfy a third-party effect.
+      when: >-
+        not ansible_check_mode or
+        (not (rounded_corners_repository.skipped | default(false))
+         and not rounded_corners_repository.changed
+         and not rounded_corners_legacy.changed)
+      block:
+        - name: Read installed KWin package version
+          ansible.builtin.command:
+            argv: [dpkg-query, -W, '-f=${Version}', kwin-wayland]
+          register: rounded_corners_kwin
+          changed_when: false
+          check_mode: false
+
+        - name: Read installed and candidate Rounded Corners package versions
+          ansible.builtin.command:
+            argv: [apt-cache, policy, kwin-effect-roundcorners]
+          environment:
+            LC_ALL: C
+          register: rounded_corners_policy
+          changed_when: false
+          check_mode: false
+
+        - name: Extract KWin release and Rounded Corners package versions
+          ansible.builtin.set_fact:
+            rounded_corners_kwin_release: >-
+              {{ rounded_corners_kwin.stdout | regex_search('^(?:[0-9]+:)?[0-9]+[.][0-9]+[.][0-9]+') | default('', true) | regex_replace('^[0-9]+:', '') }}
+            rounded_corners_candidate: >-
+              {{ rounded_corners_policy.stdout_lines
+                 | map('trim') | select('match', '^Candidate:')
+                 | first | default('') | regex_replace('^Candidate:', '') | trim }}
+            rounded_corners_installed: >-
+              {{ rounded_corners_policy.stdout_lines
+                 | map('trim') | select('match', '^Installed:')
+                 | first | default('') | regex_replace('^Installed:', '') | trim }}
+
+        - name: Require parseable Rounded Corners package metadata
+          ansible.builtin.assert:
+            that:
+              - rounded_corners_kwin_release | length > 0
+              - rounded_corners_candidate | length > 0
+              - rounded_corners_installed | length > 0
+            fail_msg: >-
+              Could not parse KWin or Rounded Corners package metadata.
+              KWin: {{ rounded_corners_kwin.stdout }};
+              APT policy: {{ rounded_corners_policy.stdout }}.
+              Check the package indexes and version format.
+            quiet: true
+
+        - name: Require a Rounded Corners build matching installed KWin
+          ansible.builtin.assert:
+            that:
+              - ('.' ~ rounded_corners_kwin_release ~ '~kubuntu') in rounded_corners_candidate
+              - rounded_corners_installed == '(none)' or ('.' ~ rounded_corners_kwin_release ~ '~kubuntu') in rounded_corners_installed
+            fail_msg: >-
+              Rounded Corners compatibility check failed.
+              Installed KWin: {{ rounded_corners_kwin.stdout }};
+              installed effect: {{ rounded_corners_installed }};
+              candidate effect: {{ rounded_corners_candidate }}.
+              The PPA build target must match the installed KWin release.
+              Refresh APT metadata, review and complete normal Kubuntu system
+              updates (including the effect), reboot, and rerun scripts/apply.
+              If no matching build exists, wait for the PPA to publish one.
+              Ansible will not upgrade KWin automatically.
+            quiet: true
+
+        - name: Install the distro-built Rounded Corners effect
+          ansible.builtin.apt:
+            name: "kwin-effect-roundcorners={{ rounded_corners_candidate }}"
+            state: present
+            install_recommends: false
+
+    - name: Configure laptop battery power management with TLP
+      when: tlp_enabled | default(false) | bool
+      tags: [tlp]
+      ansible.builtin.import_tasks: tasks/tlp.yml
+
+    - name: Load Vault or CI provisioning variables
+      ansible.builtin.include_vars:
+        # Production uses the encrypted Vault by default. Integration CI
+        # supplies a temporary, throwaway fixture and never reads production
+        # credentials.
+        file: "{{ ansible_vault_file | default(playbook_dir ~ '/vault/secrets.vault') }}"
+      no_log: true
+      tags: [vault_ssh]
+
+    - name: Restore vault-backed SSH configuration before network enrolment
+      ansible.builtin.import_tasks: tasks/vault-ssh.yml
+      become: false
+      tags: [vault_ssh]
+      when: not ansible_check_mode
+
+    - name: Configure vault-backed home wireless network profile
+      community.general.nmcli:
+        conn_name: Home-WiFi
+        type: wifi
+        ssid: "{{ vault_home_wifi_ssid }}"
+        wifi_sec:
+          key-mgmt: wpa-psk
+          psk: "{{ vault_home_wifi_password }}"
+        autoconnect: true
+        autoconnect_priority: 10
+        state: present
+      no_log: true
+      diff: false
+
+    - name: Configure vault-backed work wireless network profile
+      community.general.nmcli:
+        conn_name: Work-WiFi
+        type: wifi
+        ssid: "{{ vault_work_wifi_ssid }}"
+        wifi_sec:
+          key-mgmt: wpa-psk
+          psk: "{{ vault_work_wifi_password }}"
+        autoconnect: true
+        state: present
+      no_log: true
+      diff: false
+
+    - name: Install distro-integrated networking and FUSE tools
+      ansible.builtin.apt:
+        name:
+          - network-manager-openconnect
+          - sshfs
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Check whether the AnyConnect profile exists
+      ansible.builtin.command:
+        argv: [nmcli, --terse, --get-values, connection.id, connection, show, id, AnyConnect]
+      register: anyconnect_profile
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Create the vault-backed AnyConnect profile
+      ansible.builtin.command:
+        argv:
+          - nmcli
+          - connection
+          - add
+          - type
+          - vpn
+          - vpn-type
+          - openconnect
+          - con-name
+          - AnyConnect
+          - ifname
+          - "*"
+          - vpn.data
+          - "gateway = {{ vault_anyconnect_gateway }}, useragent = {{ vault_anyconnect_user_agent }}"
+      no_log: true
+      when:
+        - anyconnect_profile.rc != 0
+        - not ansible_check_mode
+      changed_when: true
+
+    - name: Read existing AnyConnect VPN settings
+      ansible.builtin.command:
+        argv: [nmcli, --get-values, vpn.data, connection, show, id, AnyConnect]
+      register: anyconnect_data
+      changed_when: false
+      no_log: true
+      check_mode: false
+      when: anyconnect_profile.rc == 0
+
+    - name: Reconcile the existing AnyConnect profile
+      ansible.builtin.command:
+        argv:
+          - nmcli
+          - connection
+          - modify
+          - AnyConnect
+          - vpn.data
+          - "gateway = {{ vault_anyconnect_gateway }}, useragent = {{ vault_anyconnect_user_agent }}"
+      no_log: true
+      changed_when: true
+      when:
+        - anyconnect_profile.rc == 0
+        - not ansible_check_mode
+        - >-
+          ('gateway = ' ~ vault_anyconnect_gateway) not in (anyconnect_data.stdout | default(''))
+          or ('useragent = ' ~ vault_anyconnect_user_agent) not in (anyconnect_data.stdout | default(''))
+
+    - name: Configure the official Tailscale stable repository
+      # Scope the vendor key to this source; never add it to global trust.
+      # python3-debian is installed by the preceding Rounded Corners tasks.
+      ansible.builtin.deb822_repository:
+        name: tailscale
+        types: [deb]
+        uris: https://pkgs.tailscale.com/stable/ubuntu
+        suites: [resolute]
+        components: [main]
+        signed_by: https://pkgs.tailscale.com/stable/ubuntu/resolute.noarmor.gpg
+        state: present
+      register: tailscale_repository
+      when:
+        - tailscale_enabled | default(false) | bool
+        - not ansible_check_mode or not rounded_corners_debian.changed
+
+    - name: Remove the superseded official Tailscale source list
+      ansible.builtin.file:
+        path: /etc/apt/sources.list.d/tailscale.list
+        state: absent
+      register: tailscale_legacy_source
+      when:
+        - tailscale_enabled | default(false) | bool
+        - not tailscale_repository.skipped | default(false)
+
+    - name: Refresh apt metadata for Tailscale
+      ansible.builtin.apt:
+        update_cache: true
+      when:
+        - tailscale_enabled | default(false) | bool
+        - not ansible_check_mode
+        - tailscale_repository.changed or tailscale_legacy_source.changed
+
+    - name: Install Tailscale from the official signed apt source
+      ansible.builtin.apt:
+        name: tailscale
+        state: present
+      when:
+        - tailscale_enabled | default(false) | bool
+        - >-
+          not ansible_check_mode or
+          (not (tailscale_repository.skipped | default(false))
+           and not tailscale_repository.changed
+           and not tailscale_legacy_source.changed)
+
+    - name: Enable Tailscale daemon
+      ansible.builtin.systemd_service:
+        name: tailscaled.service
+        enabled: true
+        state: started
+      when:
+        - tailscale_enabled | default(false) | bool
+        - not ansible_check_mode
+
+    - name: Query Tailscale backend state
+      ansible.builtin.command: tailscale status --json
+      register: tailscale_vault_status
+      changed_when: false
+      failed_when: false
+      no_log: true
+      when:
+        - tailscale_enabled | default(false) | bool
+        - not ansible_check_mode
+
+    - name: Authenticate an unregistered Tailscale node using Vault
+      when:
+        - tailscale_enabled | default(false) | bool
+        - not ansible_check_mode
+        - (vault_tailscale_authkey | default('') | length) > 0
+        - (tailscale_vault_status.stdout | default('{}', true) | from_json).BackendState | default('') == 'NeedsLogin'
+      no_log: true
+      block:
+        - name: Allocate a temporary root-only Tailscale credential file
+          ansible.builtin.tempfile:
+            path: /run
+            state: file
+            prefix: tailscale-auth-
+          register: tailscale_auth_file
+
+        - name: Materialize the Tailscale credential temporarily
+          ansible.builtin.copy:
+            dest: "{{ tailscale_auth_file.path }}"
+            content: "{{ vault_tailscale_authkey }}"
+            owner: root
+            group: root
+            mode: "0600"
+          diff: false
+
+        - name: Join the existing tailnet
+          ansible.builtin.command:
+            argv:
+              - tailscale
+              - up
+              - "--auth-key=file:{{ tailscale_auth_file.path }}"
+              - "--hostname={{ inventory_hostname }}"
+          changed_when: true
+      always:
+        - name: Remove temporary Tailscale credential
+          ansible.builtin.file:
+            path: "{{ tailscale_auth_file.path }}"
+            state: absent
+          when: tailscale_auth_file.path is defined
+
+    # ====================================================
+    # DISABLED: NAS SMB/NFS automount setup.
+    # Kept as a reminder — re-enable these tasks (and the
+    # matching variables in ansible/group_vars/all/vars.yml, plus the
+    # symlinks in home/common.nix) when the NAS is available.
+    # ====================================================
+    # - name: Setup remote storage driver requirements
+    #   ansible.builtin.apt:
+    #     name: [nfs-common, cifs-utils]
+    #     state: present
+
+    # - name: Generate local network mounting anchors
+    #   ansible.builtin.file:
+    #     path: "{{ item }}"
+    #     state: directory
+    #     mode: '0755'
+    #   loop: ["{{ nfs_local_path }}", "{{ smb_local_path }}"]
+
+    # - name: Deploy restricted Samba password file assets
+    #   no_log: true
+    #   diff: false
+    #   ansible.builtin.copy:
+    #     dest: /etc/samba/.smbcredentials
+    #     mode: '0600'
+    #     owner: root
+    #     group: root
+    #     content: |
+    #       username={{ vault_smb_username }}
+    #       password={{ vault_smb_password }}
+
+    # - name: Generate systemd on-demand mounting configuration scripts
+    #   ansible.builtin.copy:
+    #     dest: "/etc/systemd/system/{{ item.file }}"
+    #     mode: '0644'
+    #     content: "{{ item.content }}"
+    #   loop:
+    #     - file: mnt-nas-nfs.mount
+    #       content: |
+    #         [Unit]
+    #         Description=Automounted NFS Share
+    #         [Mount]
+    #         What={{ nfs_share_server }}:{{ nfs_share_src }}
+    #         Where={{ nfs_local_path }}
+    #         Type=nfs
+    #         Options=rw,soft,intr,noatime,timeo=14
+    #     - file: mnt-nas-nfs.automount
+    #       content: |
+    #         [Unit]
+    #         Description=NFS Automount Trigger
+    #         [Automount]
+    #         Where={{ nfs_local_path }}
+    #         TimeoutIdleSec=300
+    #         [Install]
+    #         WantedBy=multi-user.target
+    #     - file: mnt-nas-smb.mount
+    #       content: |
+    #         [Unit]
+    #         Description=Automounted Samba Share
+    #         [Mount]
+    #         What={{ smb_share_src }}
+    #         Where={{ smb_local_path }}
+    #         Type=cifs
+    #         Options=credentials=/etc/samba/.smbcredentials,iocharset=utf8,rw,uid=1000,gid=1000,nofail
+    #     - file: mnt-nas-smb.automount
+    #       content: |
+    #         [Unit]
+    #         Description=Samba Automount Trigger
+    #         [Automount]
+    #         Where={{ smb_local_path }}
+    #         TimeoutIdleSec=300
+    #         [Install]
+    #         WantedBy=multi-user.target
+
+    # - name: Force systemd definition re-index and engage triggers
+    #   ansible.builtin.systemd:
+    #     daemon_reload: true
+
+    # - name: Start active network intercept targets
+    #   ansible.builtin.systemd:
+    #     name: "{{ item }}"
+    #     enabled: true
+    #     state: started
+    #   loop: [mnt-nas-nfs.automount, mnt-nas-smb.automount]
+
+
+    - name: Install the Ubuntu Apptainer container runtime
+      # Ubuntu owns kernel namespace and AppArmor integration. Do not
+      # disable security restrictions globally or install a setuid variant.
+      ansible.builtin.apt:
+        name: apptainer
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      when: apptainer_enabled | default(false) | bool
+
     - name: Install the 2-in-1 screen-rotation sensor service
       # The Dell XPS 13 7390 2-in-1 needs iio-sensor-proxy for automatic
       # screen rotation and tablet-mode detection. kubuntu-desktop already
@@ -242,6 +703,7 @@
         update_cache: true
         cache_valid_time: 3600
       when: sensor_profile | default('') == 'iio'
+
 
 - name: Configure the laptop-xps Intel IPU7 camera stack
   # The second play is scoped by the laptop-xps inventory name so the camera
@@ -514,7 +976,9 @@
     - name: Show parsed OEM camera candidates
       ansible.builtin.debug:
         var: camera_candidates
-      when: camera_profile | default('') == 'intel-ipu7'
+      when:
+        - camera_profile | default('') == 'intel-ipu7'
+        - not ansible_check_mode
 
     - name: Require resolvable OEM camera package candidates
       ansible.builtin.assert:

@@ -109,6 +109,9 @@ assert metadata["X-Plasma-API"] == "declarativescript"
 assert metadata["X-Plasma-API-Minimum-Version"].startswith("6."), metadata
 assert (kwin_script / "contents/code/script.js").is_file()
 assert (kwin_script / "contents/ui/main.qml").is_file()
+move_follow = data / "kwin/scripts/move-windows-to-desktops"
+assert json.loads((move_follow / "metadata.json").read_text())["KPlugin"]["Id"] == "move-windows-to-desktops"
+assert (move_follow / "contents/code/main.js").is_file()
 # The data-only assets must not ship native plugins: distro Plasma must
 # never load a Nix-built .so through them. The store links are resolved
 # first so the search is not a vacuous pass over symlinked directories.
@@ -117,6 +120,7 @@ for relative in [
     "plasma/plasmoids/plasmusic-toolbar",
     "plasma/plasmoids/com.n3thshan.nokara",
     "kwin/scripts/krohnkite",
+    "kwin/scripts/move-windows-to-desktops",
 ]:
     resolved = (data / relative).resolve()
     assert resolved.is_dir(), relative

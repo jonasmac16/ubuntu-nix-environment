@@ -6,11 +6,15 @@ shellcheck "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu}
 shfmt -d -i 2 -ci "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu}
 for script in "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu}; do bash -n "$script"; done
 nixfmt --check "$repo/flake.nix" "$repo"/home/*.nix "$repo"/home/hosts/*.nix
-yamllint -c "$repo/.yamllint" "$repo/ansible" "$repo/.github/workflows/check.yml"
+yamllint -c "$repo/.yamllint" "$repo/ansible" \
+  "$repo/.github/workflows/check.yml" "$repo/.github/workflows/update-flake.yml" \
+  "$repo/.github/kubuntu-integration-inventory.yml"
 ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" --syntax-check
+ansible-playbook -i "$repo/.github/kubuntu-integration-inventory.yml" "$repo/ansible/site.yml" --syntax-check
 ansible-lint --offline "$repo/ansible/site.yml"
 for host in workstation-orcrb laptop-xps laptop-xps-2in1; do
   ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" --list-hosts --limit "$host"
+  ansible-playbook -i "$repo/.github/kubuntu-integration-inventory.yml" "$repo/ansible/site.yml" --list-hosts --limit "$host"
 done
 
 # The Kubuntu baseline play must stay verification-only: none of the tasks

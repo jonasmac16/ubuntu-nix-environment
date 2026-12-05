@@ -21,6 +21,23 @@
         "url": "https://github.com/nix-community/home-manager"
       }
     },
+    "kwin-scripts": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1717145578,
+        "narHash": "sha256-xdExLEYfkX4L/hY/Z5PG0vC6IxsIclbgn/pw0SoZaL4=",
+        "ref": "HEAD",
+        "rev": "eb3dd9bcc0276d6a36bab8fb49fc2e061f9ac874",
+        "revCount": 8,
+        "type": "git",
+        "url": "https://gitlab.com/carmanaught/kwin-scripts.git"
+      },
+      "original": {
+        "rev": "eb3dd9bcc0276d6a36bab8fb49fc2e061f9ac874",
+        "type": "git",
+        "url": "https://gitlab.com/carmanaught/kwin-scripts.git"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1792506237,
@@ -82,6 +99,7 @@
     "root": {
       "inputs": {
         "home-manager": "home-manager",
+        "kwin-scripts": "kwin-scripts",
         "nixpkgs": "nixpkgs",
         "nokara-source": "nokara-source",
         "plasma-manager": "plasma-manager",

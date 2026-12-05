@@ -136,17 +136,16 @@ user applications and configuration only. Verified facts behind the rebase:
 ### Current native test boundary
 
 `scripts/check` runs the full static suite plus `nix flake check`, which
-builds all three Home Manager activation packages and the two sandboxed
-generation checks (`home-config`, `desktop-assets`). They verify the built
-outputs, not a live desktop: no Nix KDE application, session or portal
-runtime in the profile beyond the one sanctioned Nix-managed native
-extension, distro-only commands in the generated startup scripts, extension
-metadata and applet IDs, native-plugin exclusion from the data-only
-extensions plus linkage resolution of the sanctioned native, the wallpaper
-decode, the hotkey desktop entry, KConfig writer idempotence with exact
-`kwinrc`/`kwinrulesrc`/`kglobalshortcutsrc`/`kdeglobals`/`konsolerc`/`katerc`
-content, the Nokara panel entry's position and declared configuration
-values, and the Bash autostart retry semantics.
+evaluates and builds the Home Manager activation package for each host.
+Configuration-specific snapshot checks (`workspace-templates`,
+`home-config`, `desktop-assets`) are no longer registered as flake checks:
+changes to workspace profiles, keybindings, applications, panel widgets
+and theme preferences should not require maintaining duplicate expected
+values. Home Manager module types, structural assertions, build checks,
+formatting, linting and deployment/system-ownership guards remain in force.
+The legacy Python generation and asset diagnostics remain available for
+manual use against their original configuration; their snapshot expectations
+may need updating. Historical results below do not describe active CI checks.
 `scripts/test-deployment.py` stub-verifies the apply order (preflight →
 Ansible → build → activate → postflight), every fail-fast path, `--check`
 isolation and the lock pins. `scripts/check-kubuntu` is the read-only

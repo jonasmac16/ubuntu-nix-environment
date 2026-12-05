@@ -52,15 +52,52 @@ is needed. The repository references the image rather than redistributing it.
 
 | Shortcut | Action |
 | --- | --- |
-| Meta+Space | Wofi application launcher (`drun`) |
-| Meta+Shift+Return | Konsole (Kubuntu binary) |
-| Alt+F2 | KRunner |
-| Meta+Return | Kröhnkite: make master (script default) |
-| Meta+Alt+H / L | Kröhnkite: focus left / right |
-| Meta+J / K | Kröhnkite: focus down / up |
-| Meta+Alt+T / M | Kröhnkite: tile / monocle layout |
-| Meta+Alt+D | Kröhnkite: decrease |
-| Meta+Alt+R / Meta+Alt+Shift+R | Kröhnkite: rotate / rotate part |
+| Meta+D | Wofi application launcher |
+| Meta+Return | Konsole |
+| Meta+E / B | Dolphin / browser |
+| Alt+F2 / Meta+S | KRunner |
+| Meta+Space | Toggle floating |
+| Meta+Q / F | Close / maximize window |
+| Meta+J / K | Next / previous window |
+| Meta+Arrow | Directional focus |
+| Meta+Ctrl+Arrow | Move tiled window |
+| Meta+Shift+Arrow | Resize tiled window |
+| Meta+Ctrl+Return | Make master |
+| Meta+I / Meta+Ctrl+D | Increase / decrease master count |
+| Meta+Alt+1 through 9 | Select tiling layout |
+| Meta+Alt+L | Cycle layout |
+| Meta+1 through 9, 0 (active desktops only) | Switch desktop |
+| Meta+Shift+1 through 9, 0 (active desktops only) | Move window and follow |
+| Meta+Ctrl+1 through 9, 0 (active desktops only) | Move window without following |
+| Meta+Tab / Meta+Shift+Tab | Next / previous desktop |
+| Meta+Print / Meta+Shift+Print | Full / region screenshot |
+
+Move-and-follow uses the pinned [Carmanaught KWin script](https://gitlab.com/carmanaught/kwin-scripts), installed by Home Manager. Numeric bindings follow the selected workspace profile; unused bindings are explicitly cleared. See `home/plasma-keybindings.nix` for all bindings.
+
+### Workspace assignment templates
+
+| Host | Profile | Ordered desktops |
+| --- | --- | --- |
+| `workstation-orcrb` | `research` | Web, Literature, Writing, Code, Compute, Data, Figures, Comms, Media, System |
+| `laptop-xps` | `research` | Web, Literature, Writing, Code, Compute, Data, Figures, Comms, Media, System |
+| `laptop-xps-2in1` | `minimal` | Web, Work, Code, Other |
+
+Select a different template with `desktop.workspaces.profile` in the host module.
+The ordered definitions in `home/plasma-workspace-profiles.nix` drive desktop
+names, stable IDs (`Desktop_1` etc.) and numeric shortcuts. The class registry
+in `home/plasma-workspace-applications.nix` contains candidate application
+identifiers, not a package list. Native KWin rules apply only to normal windows
+at creation; manual moves remain possible and Kröhnkite controls tiling.
+`desktop.workspaces.assignApplications = false;` disables generated assignments
+without changing desktop names or shortcuts. Wofi remains independent.
+
+Note that new Konsole windows (including Meta+Return) are assigned to the
+Compute/Development/Code workspace. After applying, log out and back in:
+existing desktop IDs may be replaced by the deterministic IDs and session
+restore or manually configured rules referencing old IDs may need adjustment.
+Back up local KWin configuration before the first migration. Check the actual
+window class with `/usr/bin/qdbus6 org.kde.KWin /KWin queryWindowInfo` or
+KWin's Detect Window Properties UI, and update the registry if necessary.
 
 Wofi uses its documented normal-window mode, a KWin placement rule (verified
 against the KWin 6.6 `PlacementPolicy` enum: centered = 5) and a Kröhnkite
@@ -77,6 +114,10 @@ database, attachments and sync credentials under the user's home.
 Zotero 10.0.4 bundles Firefox ESR 140.17.0esr, which reached end of life on
 2026-10-13. `flake.nix` carries a single exact `permittedInsecurePackages`
 exception for that runtime; remove it once Zotero's package uses a supported ESR.
+
+## Automated dependency updates
+
+The weekly flake-lock updater, Kubuntu 26.04 integration run and PR workflow are documented in [docs/flake-updates.md](docs/flake-updates.md).
 
 ## Install and apply
 
@@ -123,6 +164,21 @@ Apply order, each stage aborting the whole run on failure:
 
 `./scripts/apply <host> --check --diff` runs the Ansible playbook simulation
 only; Home Manager is never built or activated with `--check`.
+
+For user-space changes only, after a successful full apply, run
+`./scripts/apply --home-only` (or `./scripts/apply laptop-xps --home-only`).
+This skips Ansible and its password prompts, retains preflight/postflight,
+and builds and activates the pinned Home Manager generation. Do not use it
+when system prerequisites or Ansible configuration have changed. It cannot
+be combined with Ansible options, including `--check`.
+
+The full apply checks the installed KWin release against the installed and
+candidate Rounded Corners PPA package build targets before installing the
+effect. A mismatch or unrecognised package version stops provisioning.
+Use normal Kubuntu system updates to synchronise the packages, reboot, then
+rerun the full apply. Home-only mode skips this Ansible guard. A first-run
+check-mode simulation with a newly configured PPA defers the guard until
+real APT indexes are available.
 
 Apply forcibly replaces the existing Bash startup files: Home Manager
 overwrites `~/.bashrc`, `~/.profile`, and `~/.bash_profile` without creating
@@ -213,6 +269,30 @@ Touchscreen rotation, tablet switches, display names and GPU device paths also
 require target discovery before adding host-specific settings. The 2-in-1's
 `iio-sensor-proxy` (screen rotation) is verified/installed by the baseline play,
 scoped by the inventory's `sensor_profile`.
+
+### Laptop battery power management
+
+Both laptop inventory profiles enable TLP from the Ubuntu archive. Ansible
+simulates the package transaction even in check mode and refuses any removal
+except power-profiles-daemon or any upgrade of an existing package other than
+TLP. If the distro desktop metapackage depends on power-profiles-daemon,
+installation is blocked rather than removing that metapackage. TLP 1.8 does
+not provide the Plasma power-profile selector; screen brightness, suspend
+and battery reporting remain under the normal desktop components.
+
+The repository configures automatic AC/battery switching, full CPU performance
+and turbo on AC, and an 80% Intel P-state limit, disabled turbo, power-biased
+EPP, Wi-Fi power saving and PCIe runtime power management on battery. USB
+autosuspend is disabled to protect docks and peripherals. Firmware platform
+profiles, suspend mode and charge thresholds are not forced. The workstation
+is unaffected.
+
+Run a full apply (or `./scripts/apply "$(hostname -s)" --check --diff` first).
+Verify on each laptop with `sudo tlp-stat -s`, `sudo tlp-stat -p` and
+`sudo tlp-stat -c` while plugged in and unplugged. The managed drop-in is
+`/etc/tlp.d/99-workstation.conf`; explicit settings in an existing
+`/etc/tlp.conf` take precedence and must be reconciled locally. No PPA or
+automatic system upgrade is introduced.
 
 ### laptop-xps camera and OEM kernel
 
@@ -331,16 +411,16 @@ configuration**; distro-level rollback uses apt and the previous kernel, as
 This runs shell syntax checks, ShellCheck, shfmt, nixfmt, YAML lint, Ansible
 syntax and lint, per-host inventory checks, the retired-task guard, the
 camera-scoping assertions, deployment orchestration tests, and
-`nix flake check`. Flake checks build all three Home Manager profiles and
-verify, against the actual generated outputs: that the profile contains no
-Nix KDE runtime, session or portal override; that generated startup scripts
-reference only distro commands; extension metadata and applet IDs; theme
-assets; the wallpaper decode; the hotkey desktop entry; and a sandboxed
-KConfig-writer run that checks byte-for-byte idempotence, preservation of an
-unrelated user key, the exact `kwinrc`/`kwinrulesrc` (KWin 6.6 centered
-placement = 5, force rule = 2)/`kglobalshortcutsrc`/`kdeglobals`/`konsolerc`/
-`katerc` content and the Bash autostart retry semantics. It never activates
-the real home profile.
+`nix flake check`. Flake checks evaluate and build all three Home Manager
+activation packages using the selected configuration, without asserting
+particular workspace profiles, shortcuts, applications, widgets, wallpapers
+or other desktop preferences. Nix module types and structural assertions
+still apply. No real home profile is activated.
+
+The older `scripts/check-home-config.py` and `scripts/check-assets.py` are
+optional snapshot diagnostics for the configuration they were written for;
+they are not part of the normal check or CI workflow and may need updating
+before manual use. System ownership and deployment guards remain in place.
 
 CI runs the same checks. Generic CI and the development host never execute
 the real Kubuntu installer or a live KDE desktop, so bootstrap's download,
@@ -391,9 +471,10 @@ After a real login, verify (the runbook's checklist has the full list):
   Wayland.
 - Wofi opens, floats (centered rule) and launches both distro and Nix
   applications; Kröhnkite tiles real windows and every assigned shortcut
-  works; four virtual desktops exist.
+  works; the selected profile's named desktops exist. Verify Firefox, Zotero,
+  Kate and Konsole launch on their assigned desktops and can be moved manually.
 - **Nokara appears and works**: it sits immediately after Kickoff on the left
-  of the top panel and shows the four configured virtual desktops as filled
+  of the top panel and shows the configured virtual desktops as filled
   (`●`) / open (`○`) dots with the declared spacing. Clicking an indicator
   switches desktops, the wheel scrolls and wraps around at both ends,
   middle-click opens Grid View, the settings dialog reflects the
