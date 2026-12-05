@@ -25,6 +25,8 @@ jobs:
 
       - name: Install Nix
         uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31.11.2
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Update all flake inputs
         env:
@@ -81,7 +83,7 @@ jobs:
           sudo dpkg-reconfigure -f noninteractive sddm
           sudo rm -f /usr/sbin/policy-rc.d
           sudo systemctl enable sddm.service NetworkManager.service
-          sudo systemctl start NetworkManager.service
+          sudo systemctl start dbus.service NetworkManager.service
           printf '/usr/bin/sddm\n' | sudo tee /etc/X11/default-display-manager >/dev/null
           sudo systemctl daemon-reload
           test "$( . /etc/os-release && printf '%s' "$VERSION_ID" )" = "26.04"
@@ -98,6 +100,8 @@ jobs:
 
       - name: Install Nix for the integration run
         uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31.11.2
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Prepare throwaway provisioning variables
         env:
