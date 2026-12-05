@@ -19,13 +19,12 @@ let
       }) desktops
     );
   desktopShortcuts =
-    bindings "Switch to Desktop " "Meta"
-    // bindings "Window to Desktop " "Meta+Ctrl";
+    bindings "Switch to Desktop " "Meta" // bindings "Window to Desktop " "Meta+Ctrl";
   # Clear the retired third-party Move-with-Window actions. The replacement
   # KWin script registers Meta+Shift+N directly through registerShortcut().
-  clearedMoveFollowShortcuts = lib.genAttrs
-    (map (n: "Move with Window to Desktop ${toString n}") desktops)
-    (_: [ ]);
+  clearedMoveFollowShortcuts = lib.genAttrs (map (
+    n: "Move with Window to Desktop ${toString n}"
+  ) desktops) (_: [ ]);
 in
 {
   programs.plasma = {
