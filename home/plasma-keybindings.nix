@@ -26,7 +26,6 @@ let
   clearedMoveFollowShortcuts = lib.genAttrs
     (map (n: "Move with Window to Desktop ${toString n}") desktops)
     (_: [ ]);
-
 in
 {
   programs.plasma = {
