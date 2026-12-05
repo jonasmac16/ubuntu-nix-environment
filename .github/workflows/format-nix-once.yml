@@ -1,0 +1,54 @@
+name: Format the two KWin Nix modules
+
+on:
+  push:
+    branches:
+      - feature/application-modules
+    paths:
+      - home/plasma-keybindings.nix
+      - home/plasma-move-follow.nix
+      - .github/workflows/format-nix-once.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: format-kwin-nix-modules
+  cancel-in-progress: false
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: feature/application-modules
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31.11.2
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Format with the repository-pinned nixfmt
+        run: |
+          nix develop --command nixfmt home/plasma-keybindings.nix home/plasma-move-follow.nix
+          nixfmt --check home/plasma-keybindings.nix home/plasma-move-follow.nix
+          git diff --check
+
+      - name: Commit the formatter output
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add home/plasma-keybindings.nix home/plasma-move-follow.nix
+          if ! git diff --cached --quiet; then
+            git commit -m "style: format KWin Nix modules with nixfmt"
+            git push origin HEAD:feature/application-modules
+          else
+            echo "Both files are already formatted."
+          fi
+
+      - name: Run complete repository validation
+        run: bash scripts/check
