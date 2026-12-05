@@ -33,8 +33,11 @@ jobs:
 
       - name: Format with the repository-pinned nixfmt
         run: |
-          nix develop --command nixfmt home/plasma-keybindings.nix home/plasma-move-follow.nix
-          nixfmt --check home/plasma-keybindings.nix home/plasma-move-follow.nix
+          set -euo pipefail
+          for file in home/plasma-keybindings.nix home/plasma-move-follow.nix; do
+            nix develop --command nixfmt "$file"
+            nix develop --command nixfmt --check "$file"
+          done
           git diff --check
 
       - name: Commit the formatter output
