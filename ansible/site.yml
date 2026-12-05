@@ -336,9 +336,13 @@
             rounded_corners_kwin_release: >-
               {{ rounded_corners_kwin.stdout | regex_search('^(?:[0-9]+:)?[0-9]+[.][0-9]+[.][0-9]+') | default('', true) | regex_replace('^[0-9]+:', '') }}
             rounded_corners_candidate: >-
-              {{ rounded_corners_policy.stdout_lines | map('trim') | select('match', '^Candidate:') | first | default('') | regex_replace('^Candidate:', '') | trim }}
+              {{ rounded_corners_policy.stdout_lines
+                 | map('trim') | select('match', '^Candidate:')
+                 | first | default('') | regex_replace('^Candidate:', '') | trim }}
             rounded_corners_installed: >-
-              {{ rounded_corners_policy.stdout_lines | map('trim') | select('match', '^Installed:') | first | default('') | regex_replace('^Installed:', '') | trim }}
+              {{ rounded_corners_policy.stdout_lines
+                 | map('trim') | select('match', '^Installed:')
+                 | first | default('') | regex_replace('^Installed:', '') | trim }}
 
         - name: Require parseable Rounded Corners package metadata
           ansible.builtin.assert:
@@ -381,7 +385,7 @@
       tags: [tlp]
       ansible.builtin.import_tasks: tasks/tlp.yml
 
-    - name: Load encrypted legacy provisioning variables
+    - name: Load Vault or CI provisioning variables
       ansible.builtin.include_vars:
         # Production uses the encrypted Vault by default. Integration CI
         # supplies a temporary, throwaway fixture and never reads production
