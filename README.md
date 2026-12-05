@@ -115,6 +115,10 @@ Zotero 10.0.4 bundles Firefox ESR 140.17.0esr, which reached end of life on
 2026-10-13. `flake.nix` carries a single exact `permittedInsecurePackages`
 exception for that runtime; remove it once Zotero's package uses a supported ESR.
 
+## Automated dependency updates
+
+The weekly flake-lock updater, its PR workflow and verification boundary are documented in [`docs/flake-updates.md`](docs/flake-updates.md).
+
 ## Install and apply
 
 Start from a working **Kubuntu 26.04** desktop (`kubuntu-desktop` or an
