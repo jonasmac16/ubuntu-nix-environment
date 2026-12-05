@@ -138,10 +138,10 @@ jobs:
       - name: Run the full Ansible playbook for each host profile
         env:
           NIX_CONFIG: experimental-features = nix-command flakes
-          RUNNER_TEMP: ${{ runner.temp }}
         run: |
           set -euo pipefail
           repo=/home/jonas/ubuntu-nix-environment
+          cd "$repo"
           nix_bin=/nix/var/nix/profiles/default/bin/nix
           for host in workstation-orcrb laptop-xps laptop-xps-2in1; do
             echo "::group::Ansible apply for $host"
