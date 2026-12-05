@@ -1,0 +1,48 @@
+# Automated flake updates
+
+The .github/workflows/update-flake.yml workflow runs every Sunday at
+04:00 UTC and can also be started manually with the GitHub Actions
+"Weekly flake lock update" workflow.
+
+It performs these steps in order:
+
+1. Checks out the default branch and runs nix flake update.
+2. Runs scripts/check against the updated lock. This runs repository
+   static validation and nix flake check, including Home Manager activation
+   package builds for all three configured hosts.
+3. Transfers that exact lock file to a separate GitHub-hosted
+   ubuntu-26.04 VM. The VM receives the latest Ubuntu 26.04 archive
+   updates, installs the Kubuntu desktop meta-package, and selects SDDM.
+4. Runs the complete Ansible playbook separately against all three inventory
+   host profiles, using a temporary CI inventory and disposable test
+   provisioning variables. The production encrypted Vault is never read.
+5. Runs the read-only Kubuntu preflight after Ansible convergence.
+6. Only after every stage passes, creates or updates the
+   automation/update-flake-lock pull request. The PR contains only
+   flake.lock.
+
+The Ansible integration is a headless Kubuntu-equivalent environment: the
+GitHub-hosted runner is an Ubuntu 26.04 VM upgraded from the current archive,
+with the Kubuntu desktop stack installed. SDDM is enabled but not launched
+because the runner has no graphical display. This exercises package
+transactions, service enablement, repository configuration, SSH host
+rendering, network profile creation, TLP, Tailscale, Apptainer, sensor-service
+installation, and the other non-graphical tasks in the playbook.
+
+The laptop-xps IPU7 camera play remains hardware-gated. CI deliberately omits
+camera_profile because the ephemeral VM has no Intel IPU7 PCI controller;
+the production playbook's fail-closed hardware assertions must not be bypassed
+or mocked. The 2-in-1 sensor package task runs, but actual accelerometer and
+screen-rotation behaviour cannot be tested without that hardware.
+
+The integration VM uses dummy SSH, Wi-Fi, VPN and Tailscale variables created
+in RUNNER_TEMP. No production Vault key, ciphertext or credential is
+available to the workflow. It does not join a real Wi-Fi network, VPN or
+tailnet.
+
+A passing workflow therefore confirms the updated lock builds on all three
+hosts and that the applicable Ansible provisioning converges on an up-to-date
+Kubuntu 26.04 desktop stack. It does not certify a live Plasma Wayland session,
+camera functionality, GPU acceleration, or physical laptop power/sensor
+behaviour. The workflow never upgrades or activates a production machine and
+never merges automatically.

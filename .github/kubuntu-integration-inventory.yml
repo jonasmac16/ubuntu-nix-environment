@@ -1,0 +1,21 @@
+---
+all:
+  vars:
+    ansible_connection: local
+    ansible_python_interpreter: /usr/bin/python3
+    ansible_become_exe: /usr/bin/sudo
+    tailscale_enabled: true
+  hosts:
+    workstation-orcrb:
+      gpu_profile: intel-nvidia
+      apptainer_enabled: true
+    laptop-xps:
+      gpu_profile: intel
+      tlp_enabled: true
+      apptainer_enabled: true
+      # No camera_profile: this VM has no physical IPU7 controller, so the
+      # production playbook's fail-closed hardware guard skips camera tasks.
+    laptop-xps-2in1:
+      gpu_profile: intel-touch
+      tlp_enabled: true
+      sensor_profile: iio

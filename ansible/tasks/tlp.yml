@@ -1,0 +1,66 @@
+---
+- name: Simulate installation of native TLP
+  # The distro package conflicts with power-profiles-daemon. Audit the
+  # transaction before allowing APT to replace that daemon.
+  ansible.builtin.command:
+    argv: [apt-get, --simulate, --no-install-recommends, install, tlp]
+  environment:
+    LC_ALL: C
+  register: tlp_transaction
+  changed_when: false
+  check_mode: false
+
+- name: Protect Kubuntu packages during TLP installation
+  ansible.builtin.assert:
+    that:
+      - >-
+        tlp_transaction.stdout is not search('(?m)^Remv (?!power-profiles-daemon(?::[^ ]+)?(?: |$))')
+      - >-
+        tlp_transaction.stdout_lines
+        | select('match', '^Inst ')
+        | reject('match', '^Inst tlp(?::[^ ]+)? ')
+        | reject('match', '^Inst [^ ]+ +[(]')
+        | list | length == 0
+    fail_msg: >-
+      TLP installation would remove another package or upgrade an existing
+      system package. Refusing to alter the Kubuntu desktop or perform system
+      maintenance. Review the simulated transaction: {{ tlp_transaction.stdout }}
+    quiet: true
+
+- name: Install distro TLP without optional radio switching tools
+  ansible.builtin.apt:
+    name: tlp
+    state: present
+    install_recommends: false
+  register: tlp_install
+
+- name: Ensure TLP configuration directory exists
+  ansible.builtin.file:
+    path: /etc/tlp.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the repository-managed laptop power profile
+  ansible.builtin.copy:
+    src: tlp-workstation.conf
+    dest: /etc/tlp.d/99-workstation.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: tlp_config
+  when: not ansible_check_mode or not tlp_install.changed
+
+- name: Enable TLP at boot
+  ansible.builtin.systemd_service:
+    name: tlp.service
+    enabled: true
+  when: not ansible_check_mode or not tlp_install.changed
+
+- name: Apply TLP settings for the current power source
+  ansible.builtin.command: tlp start
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - tlp_install.changed or tlp_config.changed

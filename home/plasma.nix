@@ -88,6 +88,7 @@ in
   # deliberately contains no KDE application, portal or session binaries.
   imports = [
     ./plasma-keybindings.nix
+    ./plasma-rounded-corners.nix
     ./plasma-workspaces.nix
     ./plasma-move-follow.nix
   ];
@@ -101,10 +102,27 @@ in
   # injecting Nix GL drivers into the distro session is out of scope.
   targets.genericLinux.gpu.enable = false;
 
+  # The repository owns GTK settings; replace existing unmanaged files.
+  xdg.configFile."gtk-3.0/settings.ini".force = true;
+  xdg.configFile."gtk-4.0/settings.ini".force = true;
+  gtk = {
+    enable = true;
+    gtk2.force = true;
+    theme = {
+      name = "Dracula";
+      package = pkgs.dracula-theme;
+    };
+    iconTheme.name = "Tela-dracula-dark";
+    cursorTheme.name = "Dracula-cursors";
+  };
+
   # Portable extension and theme assets as user data. Symlinks point into
   # the pinned store paths; Kubuntu's plasmashell/KWin resolve them through
   # the standard XDG user data location, so no Nix runtime is involved.
   xdg.dataFile = {
+    "icons/Tela-dracula".source = "${pkgs.tela-icon-theme}/share/icons/Tela-dracula";
+    "icons/Tela-dracula-dark".source = "${pkgs.tela-icon-theme}/share/icons/Tela-dracula-dark";
+    "icons/Dracula-cursors".source = "${pkgs.dracula-theme}/share/icons/Dracula-cursors";
     "plasma/plasmoids/org.kde.windowtitle".source =
       "${windowTitle}/share/plasma/plasmoids/org.kde.windowtitle";
     "plasma/plasmoids/plasmusic-toolbar".source =
@@ -228,9 +246,12 @@ in
     overrideConfig = false;
     workspace = {
       wallpaper = wallpaper;
+      # Apply the distro global theme first, then override its palette with Dracula.
+      lookAndFeel = "org.kde.breezedark.desktop";
+      widgetStyle = "breeze";
       colorScheme = "Dracula";
       theme = "breeze-dark";
-      cursor.theme = "Breeze_Light";
+      cursor.theme = "Dracula-cursors";
     };
 
     # Use the blurred derivation for KScreenLocker
@@ -240,18 +261,72 @@ in
     # script invoking pkgs.kdePackages.plasma-workspace's plasma-changeicons
     # through a /nix/store path. The KConfig key is written directly and the
     # distro helper from Kubuntu's plasma-workspace runs instead.
-    configFile."kdeglobals".Icons.Theme = "breeze-dark";
+    configFile."kdeglobals".Icons.Theme = "Tela-dracula-dark";
     startup.startupScript.apply-icons = {
       text = ''
-        /usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons breeze-dark
+        /usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons Tela-dracula-dark
       '';
-      priority = 1;
+      priority = 2;
     };
     configFile = {
-      "kwinrc".Plugins.krohnkiteEnabled = true;
-      "kwinrc"."Script-krohnkite".floatingClass = "wofi";
-      "kwinrc".Windows.SeparateScreenFocus = true;
-      "kwinrc".Windows.ActiveMouseScreen = false;
+      "ksmserverrc".General.loginMode = "emptySession";
+      "plasmanotifyrc".Notifications.PopupPosition = "TopCenter";
+      "kwinrc".Plugins = {
+        krohnkiteEnabled = true;
+        wobblywindowsEnabled = false;
+      };
+      "kwinrc".ElectricBorders = {
+        Bottom = "None";
+        BottomLeft = "None";
+        BottomRight = "None";
+        Left = "None";
+        Right = "None";
+        Top = "None";
+        TopLeft = "None";
+        TopRight = "None";
+      };
+      # Edge-triggered effects have separate KWin bindings from the
+      # physical border actions above. Empty IntLists mean ElectricNone.
+      "kwinrc".TouchEdges = {
+        Bottom = "None";
+        Left = "None";
+        Right = "None";
+        Top = "None";
+      };
+      "kwinrc"."Effect-overview" = {
+        # KConfig IntList values are cleared with an empty scalar, not a Nix list.
+        BorderActivate = "";
+        GridBorderActivate = "";
+      };
+      "kwinrc"."Effect-windowview" = {
+        BorderActivate = "";
+        BorderActivateAll = "";
+        BorderActivateClass = "";
+      };
+      "kwinrc".TabBox = {
+        BorderActivate = "";
+        BorderAlternativeActivate = "";
+      };
+      "kwinrc".Windows = {
+        SeparateScreenFocus = true;
+        ActiveMouseScreen = false;
+        ElectricBorders = 0;
+        ElectricBorderMaximize = false;
+        ElectricBorderTiling = false;
+      };
+      "kwinrc"."Script-krohnkite" = {
+        floatingClass = "wofi";
+        # Hyprland-style gaps within the usable screen area.
+        screenGapBetween = 5;
+        screenGapTop = 10;
+        screenGapBottom = 10;
+        screenGapLeft = 10;
+        screenGapRight = 10;
+        maximizeSoleTile = false;
+        # Suppress native titlebar decorations on tiles; the Rounded Corners
+        # effect draws the Dracula outlines independently of decorations.
+        noTileBorder = true;
+      };
     };
     window-rules = [
       {
@@ -285,9 +360,15 @@ in
       {
         location = "top";
         height = 36;
-        floating = true;
+        floating = false;
         widgets = [
-          "org.kde.plasma.kickoff"
+          # "org.kde.plasma.kickoff"
+          "plasmusic-toolbar"
+          {
+            name = "org.kde.windowtitle";
+            config.Appearance.altTxt = ""; # "When title unavailable"
+          }
+          "org.kde.plasma.panelspacer"
           # Nokara replaces the retired Kara applet in the same left-side
           # position. It is a pure-data applet linked as user data above,
           # so it needs no profile package and no QML import-path entry.
@@ -305,7 +386,7 @@ in
               inactiveText = "○";
               activeTextYOffset = 0;
               dotSizeCustom = 12;
-              spacingHorizontal = 4;
+              spacingHorizontal = 10;
               spacingVertical = 4;
               boldOnActive = true;
               italicOnActive = false;
@@ -313,9 +394,6 @@ in
               middleButtonCommand = "Grid View";
             };
           }
-          "org.kde.windowtitle"
-          "org.kde.plasma.panelspacer"
-          "plasmusic-toolbar"
           "org.kde.plasma.panelspacer"
           "org.kde.plasma.systemtray"
           "org.kde.plasma.digitalclock"

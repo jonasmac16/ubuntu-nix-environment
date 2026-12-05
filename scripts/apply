@@ -2,15 +2,18 @@
 set -euo pipefail
 
 repo=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
-host=${1:-$(hostname -s)}
+host=$(hostname -s)
+if (($#)) && [[ $1 != --home-only ]]; then
+  host=$1
+  shift
+fi
 case "$host" in
   workstation-orcrb | laptop-xps | laptop-xps-2in1) ;;
   *)
-    printf 'usage: %s [workstation-orcrb|laptop-xps|laptop-xps-2in1] [ansible options]\n' "$0" >&2
+    printf 'usage: %s [workstation-orcrb|laptop-xps|laptop-xps-2in1] [--home-only | ansible options]\n' "$0" >&2
     exit 2
     ;;
 esac
-if (($#)); then shift; fi
 if [[ $(id -un) != jonas || $(hostname -s) != "$host" ]]; then
   printf '%s\n' 'Run as jonas on the selected local host.' >&2
   exit 1
@@ -39,11 +42,44 @@ for argument in "$@"; do
   esac
 done
 
+if [[ ${1:-} == --home-only ]]; then
+  if (($# != 1)); then
+    printf '%s\n' '--home-only cannot be combined with Ansible options.' >&2
+    exit 2
+  fi
+  home_only=1
+else
+  home_only=0
+  for argument in "$@"; do
+    if [[ $argument == --home-only ]]; then
+      printf '%s\n' '--home-only cannot be combined with Ansible options.' >&2
+      exit 2
+    fi
+  done
+fi
+
+# Use the original vault password file if present, otherwise prompt.
+# Honour explicit Ansible vault options and environment configuration.
+vault_args=()
+explicit_vault=0
+for argument in "$@"; do
+  case "$argument" in
+    --ask-vault-pass | --vault-password-file | --vault-password-file=* | --vault-id | --vault-id=*) explicit_vault=1 ;;
+  esac
+done
+if ((! home_only && ! explicit_vault)) && [[ -z ${ANSIBLE_VAULT_PASSWORD_FILE:-} && -z ${ANSIBLE_VAULT_IDENTITY_LIST:-} ]]; then
+  if [[ -f $HOME/.ansible/vault_pass ]]; then
+    vault_args=(--vault-password-file "$HOME/.ansible/vault_pass")
+  else
+    vault_args=(--ask-vault-pass)
+  fi
+fi
+
 if ((check_only)); then
   "$kubuntu_checker" --preflight
   nix develop --no-update-lock-file "path:$repo" --command \
     ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" \
-    --limit "$host" --ask-become-pass "$@"
+    --limit "$host" --ask-become-pass "${vault_args[@]}" "$@"
   printf '%s\n' 'Check complete: nothing was applied. Home Manager was not built or activated.'
   exit 0
 fi
@@ -55,9 +91,11 @@ fi
 # 2. Ansible verifies the distro-managed prerequisites and fails the whole
 #    apply when the Kubuntu stack is missing or legacy artifacts remain.
 #    Home Manager is not built or activated when this stage fails.
-nix develop --no-update-lock-file "path:$repo" --command \
-  ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" \
-  --limit "$host" --ask-become-pass "$@"
+if ((! home_only)); then
+  nix develop --no-update-lock-file "path:$repo" --command \
+    ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" \
+    --limit "$host" --ask-become-pass "${vault_args[@]}" "$@"
+fi
 
 # 3. Build and activate the pinned Home Manager generation, never updating
 #    the lock file.

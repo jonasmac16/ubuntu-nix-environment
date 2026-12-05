@@ -1,0 +1,132 @@
+---
+- name: Configure vaulted network profiles
+  no_log: true
+  diff: false
+  block:
+    - name: Configure home wireless profile
+      community.general.nmcli:
+        conn_name: Home-WiFi
+        type: wifi
+        ssid: "{{ vault_home_wifi_ssid }}"
+        wifi_sec:
+          key-mgmt: wpa-psk
+          psk: "{{ vault_home_wifi_password }}"
+        autoconnect: true
+        autoconnect_priority: 10
+        state: present
+      when:
+        - vault_home_wifi_ssid | default('') | length > 0
+        - vault_home_wifi_password | default('') | length > 0
+
+    - name: Configure work wireless profile
+      community.general.nmcli:
+        conn_name: Work-WiFi
+        type: wifi
+        ssid: "{{ vault_work_wifi_ssid }}"
+        wifi_sec:
+          key-mgmt: wpa-psk
+          psk: "{{ vault_work_wifi_password }}"
+        autoconnect: true
+        state: present
+      when:
+        - vault_work_wifi_ssid | default('') | length > 0
+        - vault_work_wifi_password | default('') | length > 0
+
+    - name: Inspect existing AnyConnect profile
+      ansible.builtin.command:
+        argv: [nmcli, --get-values, vpn.data, connection, show, id, AnyConnect]
+      register: vault_anyconnect_profile
+      changed_when: false
+      failed_when: false
+      when:
+        - vault_anyconnect_gateway | default('') | length > 0
+        - vault_anyconnect_user_agent | default('') | length > 0
+
+    - name: Create AnyConnect OpenConnect profile
+      ansible.builtin.command:
+        argv:
+          - nmcli
+          - connection
+          - add
+          - type
+          - vpn
+          - vpn-type
+          - openconnect
+          - con-name
+          - AnyConnect
+          - ifname
+          - "*"
+          - connection.autoconnect
+          - "no"
+          - vpn.data
+          - "gateway={{ vault_anyconnect_gateway }},useragent={{ vault_anyconnect_user_agent }}"
+      changed_when: true
+      when:
+        - not vault_anyconnect_profile.skipped | default(false)
+        - vault_anyconnect_profile.rc != 0
+
+    - name: Reconcile AnyConnect gateway and user agent
+      ansible.builtin.command:
+        argv:
+          - nmcli
+          - connection
+          - modify
+          - id
+          - AnyConnect
+          - +vpn.data
+          - "gateway={{ vault_anyconnect_gateway }},useragent={{ vault_anyconnect_user_agent }}"
+      changed_when: true
+      when:
+        - not vault_anyconnect_profile.skipped | default(false)
+        - vault_anyconnect_profile.rc == 0
+        - >-
+          ('gateway = ' ~ vault_anyconnect_gateway) not in (vault_anyconnect_profile.stdout | default(''))
+          or ('useragent = ' ~ vault_anyconnect_user_agent) not in (vault_anyconnect_profile.stdout | default(''))
+
+- name: Query Tailscale backend state
+  ansible.builtin.command: tailscale status --json
+  register: vault_tailscale_status
+  changed_when: false
+  no_log: true
+  when:
+    - tailscale_enabled | default(false) | bool
+    - not ansible_check_mode
+
+- name: Join existing tailnet when authentication is required
+  no_log: true
+  diff: false
+  when:
+    - tailscale_enabled | default(false) | bool
+    - not ansible_check_mode
+    - (vault_tailscale_status.stdout | from_json).BackendState == 'NeedsLogin'
+    - vault_tailscale_authkey | default('') | length > 0
+  block:
+    - name: Allocate transient root-only auth key file
+      ansible.builtin.tempfile:
+        state: file
+        path: /run
+        prefix: tailscale-auth-
+      register: vault_tailscale_keyfile
+
+    - name: Write transient auth key
+      ansible.builtin.copy:
+        dest: "{{ vault_tailscale_keyfile.path }}"
+        content: "{{ vault_tailscale_authkey }}"
+        owner: root
+        group: root
+        mode: '0600'
+
+    - name: Authenticate Tailscale using the transient file
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - up
+          - "--auth-key=file:{{ vault_tailscale_keyfile.path }}"
+          - "--hostname={{ inventory_hostname }}"
+      changed_when: true
+  always:
+    - name: Remove transient auth key
+      ansible.builtin.file:
+        path: "{{ vault_tailscale_keyfile.path }}"
+        state: absent
+      when: vault_tailscale_keyfile.path is defined

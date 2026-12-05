@@ -115,6 +115,10 @@ Zotero 10.0.4 bundles Firefox ESR 140.17.0esr, which reached end of life on
 2026-10-13. `flake.nix` carries a single exact `permittedInsecurePackages`
 exception for that runtime; remove it once Zotero's package uses a supported ESR.
 
+## Automated dependency updates
+
+The weekly flake-lock updater, Kubuntu 26.04 integration run and PR workflow are documented in [docs/flake-updates.md](docs/flake-updates.md).
+
 ## Install and apply
 
 Start from a working **Kubuntu 26.04** desktop (`kubuntu-desktop` or an
@@ -160,6 +164,21 @@ Apply order, each stage aborting the whole run on failure:
 
 `./scripts/apply <host> --check --diff` runs the Ansible playbook simulation
 only; Home Manager is never built or activated with `--check`.
+
+For user-space changes only, after a successful full apply, run
+`./scripts/apply --home-only` (or `./scripts/apply laptop-xps --home-only`).
+This skips Ansible and its password prompts, retains preflight/postflight,
+and builds and activates the pinned Home Manager generation. Do not use it
+when system prerequisites or Ansible configuration have changed. It cannot
+be combined with Ansible options, including `--check`.
+
+The full apply checks the installed KWin release against the installed and
+candidate Rounded Corners PPA package build targets before installing the
+effect. A mismatch or unrecognised package version stops provisioning.
+Use normal Kubuntu system updates to synchronise the packages, reboot, then
+rerun the full apply. Home-only mode skips this Ansible guard. A first-run
+check-mode simulation with a newly configured PPA defers the guard until
+real APT indexes are available.
 
 Apply forcibly replaces the existing Bash startup files: Home Manager
 overwrites `~/.bashrc`, `~/.profile`, and `~/.bash_profile` without creating
@@ -250,6 +269,30 @@ Touchscreen rotation, tablet switches, display names and GPU device paths also
 require target discovery before adding host-specific settings. The 2-in-1's
 `iio-sensor-proxy` (screen rotation) is verified/installed by the baseline play,
 scoped by the inventory's `sensor_profile`.
+
+### Laptop battery power management
+
+Both laptop inventory profiles enable TLP from the Ubuntu archive. Ansible
+simulates the package transaction even in check mode and refuses any removal
+except power-profiles-daemon or any upgrade of an existing package other than
+TLP. If the distro desktop metapackage depends on power-profiles-daemon,
+installation is blocked rather than removing that metapackage. TLP 1.8 does
+not provide the Plasma power-profile selector; screen brightness, suspend
+and battery reporting remain under the normal desktop components.
+
+The repository configures automatic AC/battery switching, full CPU performance
+and turbo on AC, and an 80% Intel P-state limit, disabled turbo, power-biased
+EPP, Wi-Fi power saving and PCIe runtime power management on battery. USB
+autosuspend is disabled to protect docks and peripherals. Firmware platform
+profiles, suspend mode and charge thresholds are not forced. The workstation
+is unaffected.
+
+Run a full apply (or `./scripts/apply "$(hostname -s)" --check --diff` first).
+Verify on each laptop with `sudo tlp-stat -s`, `sudo tlp-stat -p` and
+`sudo tlp-stat -c` while plugged in and unplugged. The managed drop-in is
+`/etc/tlp.d/99-workstation.conf`; explicit settings in an existing
+`/etc/tlp.conf` take precedence and must be reconciled locally. No PPA or
+automatic system upgrade is introduced.
 
 ### laptop-xps camera and OEM kernel
 
