@@ -299,12 +299,13 @@
       register: rounded_corners_legacy
       when: not rounded_corners_repository.skipped | default(false)
 
-    - name: Refresh apt metadata for the Rounded Corners source
+    - name: Refresh apt metadata before checking Rounded Corners availability
+      # Do not rely only on repository-file changed state: a pre-existing PPA
+      # can still have stale package indexes (notably on repeat CI runs).
       ansible.builtin.apt:
         update_cache: true
-      when:
-        - not ansible_check_mode
-        - rounded_corners_repository.changed or rounded_corners_legacy.changed
+        cache_valid_time: 0
+      when: not ansible_check_mode
 
     - name: Verify and install the native Rounded Corners effect
       # The PPA embeds its KWin build target in the Debian package version.
@@ -329,6 +330,7 @@
             LC_ALL: C
           register: rounded_corners_policy
           changed_when: false
+          failed_when: false
           check_mode: false
 
         - name: Extract KWin release and Rounded Corners package versions
@@ -353,8 +355,10 @@
             fail_msg: >-
               Could not parse KWin or Rounded Corners package metadata.
               KWin: {{ rounded_corners_kwin.stdout }};
-              APT policy: {{ rounded_corners_policy.stdout }}.
-              Check the package indexes and version format.
+              APT policy stdout: {{ rounded_corners_policy.stdout | default('') }};
+              stderr: {{ rounded_corners_policy.stderr | default('') }};
+              exit code: {{ rounded_corners_policy.rc | default('unknown') }}.
+              Confirm that the Resolute PPA index downloaded and publishes the package.
             quiet: true
 
         - name: Require a Rounded Corners build matching installed KWin
