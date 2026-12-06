@@ -3,9 +3,7 @@
 {
   imports = [
     ../laptop-power.nix
-    ../applications/development.nix
-    ../applications/imaging.nix
-    ../applications/workflows.nix
+    ../profiles/research.nix
   ];
 
   desktop.workspaces.profile = "research";

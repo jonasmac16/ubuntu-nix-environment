@@ -2,12 +2,8 @@
 {
   imports = [
     ./plasma.nix
-    ./research.nix
     # ./network-shares.nix # NAS shares remain disabled.
-    ./applications/browser-addons.nix
-    ./applications/firefox-customization.nix
-    ./applications/web-apps.nix
-    ./applications/productivity.nix
+    ./applications
   ];
   home.username = "jonas";
   home.homeDirectory = "/home/jonas";
