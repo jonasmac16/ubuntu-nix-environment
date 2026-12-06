@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo=$(realpath "$(dirname "\${BASH_SOURCE[0]}")/..")
+cache_name=\${CACHIX_CACHE_NAME:-ubuntu-nix-environment}
+
+: "\${CACHIX_AUTH_TOKEN:?CACHIX_AUTH_TOKEN is required to publish verified Home Manager closures}"
+command -v nix >/dev/null || { echo "nix is required" >&2; exit 1; }
+command -v cachix >/dev/null || { echo "cachix is required" >&2; exit 1; }
+
+export NIX_CONFIG="\${NIX_CONFIG:-}
+experimental-features = nix-command flakes"
+
+# Publish only deployable runtime roots, not every intermediate build output.
+# Cachix uploads each root's runtime closure and deduplicates shared store paths.
+# Pins retain the two most recent successful generations for each host.
+for host in workstation-orcrb laptop-xps laptop-xps-2in1; do
+  echo "::group::Cache Home Manager closure for \${host}"
+  root=$(nix build \
+    --no-link \
+    --print-out-paths \
+    --no-update-lock-file \
+    "path:\${repo}#homeConfigurations.\${host}.activationPackage")
+
+  if [[ -z "$root" || ! -e "$root" ]]; then
+    printf 'Home Manager activation package for %s did not produce a valid store path: %q\n' "$host" "$root" >&2
+    exit 1
+  fi
+
+  printf 'Uploading runtime closure rooted at %s\n' "$root"
+  cachix push "$cache_name" "$root"
+
+  pin="home-manager-\${host}"
+  printf 'Retaining the two latest revisions under pin %s\n' "$pin"
+  cachix pin "$cache_name" "$pin" "$root" --keep-revisions 2
+  echo "::endgroup::"
+done

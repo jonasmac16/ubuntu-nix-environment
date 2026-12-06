@@ -54,24 +54,38 @@ never merges automatically.
 
 The repository uses the public Cachix cache named `ubuntu-nix-environment`.
 
-- Native validation configures the cache as a substituter for all runs.
-  Pull-request runs are read-only and never receive the cache write token.
-  Pushes to the trusted `kubuntu` branch receive `CACHIX_AUTH_TOKEN` and
-  upload newly built Nix paths as builds complete.
-- The weekly updater configures the write cache before `scripts/check`, so
-  the three Home Manager activation-package builds are uploaded as they are
-  produced. PR creation remains gated on the subsequent Kubuntu integration
-  job succeeding. The token is only passed when the workflow runs on
-  `kubuntu`.
+- Native validation configures the cache as a read-only substituter for all
+  builds. Pull-request runs never receive the cache write token. Trusted
+  pushes to `kubuntu` explicitly upload only the three Home Manager
+  activation-package roots and their runtime closures.
+- The weekly updater also builds all three configurations, then explicitly
+  uploads those same deployable runtime closures. PR creation remains gated
+  on the subsequent Kubuntu integration job succeeding.
+- Each host has a Cachix pin named `home-manager-<host>`, retaining its two
+  most recent activation-package revisions. Pins protect those roots and
+  their runtime dependency closures from Cachix garbage collection.
+- The upload token is only passed to trusted pushes and updater runs on
+  `kubuntu`. Pull-request and Kubuntu integration builds use Cachix only as
+  a public, read-only substituter.
 - The separate Kubuntu integration job configures Cachix read-only. It can
   download previously built paths without receiving write credentials.
 - GitHub repository settings must contain the Actions secret
   `CACHIX_AUTH_TOKEN`, scoped to this cache with write access.
 
 The action is pinned to the v17 commit
-`38b082610b782e7e93e209c35fd730d399dee866`. Cachix's daemon-mode post-build
-hook uploads paths built during the CI job; pre-existing paths substituted
-from upstream binary caches are not re-uploaded by that hook.
+`38b082610b782e7e93e209c35fd730d399dee866` and runs with automatic uploads
+disabled. `scripts/cache-home-manager-closures` resolves each activation
+package using the current locked flake, uploads that root with `cachix push`,
+and updates its per-host rolling pin with `--keep-revisions 2`. Cachix
+uploads the runtime closure of each root, skips paths already available in
+the cache or its upstreams, and deduplicates shared dependencies.
+
+Unpinned historical outputs are eligible for Cachix's normal account-level
+garbage collection when the storage limit is reached; pins retain the latest
+two deployable revisions per host. Existing cache contents are not deleted
+by this workflow. Cachix may therefore take time to reclaim older data, and
+the total cache size can still exceed the three-root footprint when several
+pinned closures share dependencies or large applications.
 
 This change configures CI caching only. Client-side Nix daemon trust for the
 three Kubuntu machines is a separate Ansible configuration step and must

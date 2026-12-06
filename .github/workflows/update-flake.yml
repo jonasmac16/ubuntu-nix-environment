@@ -34,7 +34,7 @@ jobs:
         with:
           name: ubuntu-nix-environment
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-
+          skipPush: true
       - name: Update all flake inputs
         env:
           NIX_CONFIG: experimental-features = nix-command flakes
@@ -42,6 +42,12 @@ jobs:
 
       - name: Run repository validation against the updated lock
         run: bash scripts/check
+
+      - name: Publish verified Home Manager closures to Cachix
+        if: github.ref == 'refs/heads/kubuntu'
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: bash scripts/cache-home-manager-closures
 
       - name: Export updated lock file for Kubuntu integration
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
