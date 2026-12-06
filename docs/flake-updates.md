@@ -48,3 +48,30 @@ Kubuntu 26.04 desktop stack. It does not certify a live Plasma Wayland session,
 camera functionality, GPU acceleration, or physical laptop power/sensor
 behaviour. The workflow never upgrades or activates a production machine and
 never merges automatically.
+
+
+## Cachix binary cache
+
+The repository uses the public Cachix cache named `ubuntu-nix-environment`.
+
+- Native validation configures the cache as a substituter for all runs.
+  Pull-request runs are read-only and never receive the cache write token.
+  Pushes to the trusted `kubuntu` branch receive `CACHIX_AUTH_TOKEN` and
+  upload newly built Nix paths.
+- The weekly updater uploads the three Home Manager activation-package
+  build results after `scripts/check` succeeds. The token is only passed
+  when the workflow runs on `kubuntu`.
+- The separate Kubuntu integration job configures Cachix read-only. It can
+  download previously built paths without receiving write credentials.
+- GitHub repository settings must contain the Actions secret
+  `CACHIX_AUTH_TOKEN`, scoped to this cache with write access.
+
+The action is pinned to the v17 commit
+`38b082610b782e7e93e209c35fd730d399dee866`. Cachix's daemon-mode post-build
+hook uploads paths built during the CI job; pre-existing paths substituted
+from upstream binary caches are not re-uploaded by that hook.
+
+This change configures CI caching only. Client-side Nix daemon trust for the
+three Kubuntu machines is a separate Ansible configuration step and must
+include the cache's public signing key before local deployments can consume
+the cache directly.

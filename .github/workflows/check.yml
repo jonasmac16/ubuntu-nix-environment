@@ -11,6 +11,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31.11.2
+      - name: Configure Cachix binary cache
+        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: ubuntu-nix-environment
+          # Never expose the write token to pull-request code. PR builds
+          # can use the public cache as a read-only substituter.
+          authToken: ${{ github.event_name == 'push' && github.ref == 'refs/heads/kubuntu' && secrets.CACHIX_AUTH_TOKEN || '' }}
+          skipPush: ${{ github.event_name != 'push' || github.ref != 'refs/heads/kubuntu' }}
       - name: Lint and build every host
         # Static, lint and flake checks only: the target runtime is Kubuntu's
         # distro Plasma, which no generic GitHub runner provides. Live KDE

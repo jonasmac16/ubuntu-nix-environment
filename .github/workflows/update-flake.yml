@@ -28,6 +28,13 @@ jobs:
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Configure Cachix binary cache
+        if: github.ref == 'refs/heads/kubuntu'
+        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: ubuntu-nix-environment
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
       - name: Update all flake inputs
         env:
           NIX_CONFIG: experimental-features = nix-command flakes
@@ -102,6 +109,12 @@ jobs:
         uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31.11.2
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure read-only Cachix substituter
+        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: ubuntu-nix-environment
+          skipPush: true
 
       - name: Prepare throwaway provisioning variables
         env:
