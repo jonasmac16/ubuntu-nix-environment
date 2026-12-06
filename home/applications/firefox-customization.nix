@@ -1,4 +1,8 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  ...
+}:
 let
   cfg = config.desktop.firefox;
 in
@@ -10,11 +14,13 @@ in
       description = "Existing Firefox profile directory relative to ~/.mozilla/firefox, or null to leave profile registration unmanaged.";
     };
     preferences = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.oneOf [
-        lib.types.bool
-        lib.types.int
-        lib.types.str
-      ]);
+      type = lib.types.attrsOf (
+        lib.types.oneOf [
+          lib.types.bool
+          lib.types.int
+          lib.types.str
+        ]
+      );
       default = { };
       description = "Firefox preferences applied as changeable enterprise-policy defaults.";
     };

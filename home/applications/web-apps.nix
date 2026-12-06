@@ -80,7 +80,10 @@ in
           name = "BioRender";
           url = "https://app.biorender.com/user/signin";
           desktopEntry.icon = ./icons/biorender.svg;
-          desktopEntry.categories = [ "Science" "Graphics" ];
+          desktopEntry.categories = [
+            "Science"
+            "Graphics"
+          ];
         };
       };
     };

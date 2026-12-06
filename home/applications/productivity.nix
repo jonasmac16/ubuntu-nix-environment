@@ -15,7 +15,10 @@
   xdg.desktopEntries.yed = {
     name = "yEd Graph Editor";
     exec = "${pkgs.yed}/bin/yed";
-    categories = [ "Graphics" "Office" ];
+    categories = [
+      "Graphics"
+      "Office"
+    ];
     terminal = false;
   };
 }

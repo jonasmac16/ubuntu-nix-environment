@@ -18,28 +18,35 @@ let
   };
   qupath = pkgs.buildFHSEnv {
     name = "qupath";
-    targetPkgs = p: with p; [
-      alsa-lib
-      glib
-      gtk3
-      libGL
-      libx11
-      libxext
-      libxi
-      libxrender
-      libxtst
-      stdenv.cc.cc.lib
-      zlib
-    ];
+    targetPkgs =
+      p: with p; [
+        alsa-lib
+        glib
+        gtk3
+        libGL
+        libx11
+        libxext
+        libxi
+        libxrender
+        libxtst
+        stdenv.cc.cc.lib
+        zlib
+      ];
     runScript = "${qupathFiles}/bin/QuPath";
   };
 in
 {
-  home.packages = [ pkgs.fiji qupath ];
+  home.packages = [
+    pkgs.fiji
+    qupath
+  ];
   xdg.desktopEntries.qupath = {
     name = "QuPath";
     exec = "${qupath}/bin/qupath";
-    categories = [ "Science" "Education" ];
+    categories = [
+      "Science"
+      "Education"
+    ];
     terminal = false;
   };
 }

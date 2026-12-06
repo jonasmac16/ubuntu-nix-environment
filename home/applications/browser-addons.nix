@@ -4,9 +4,7 @@
   # Preserve the separately pinned Zotero connector policy in research.nix.
   programs.firefox.nativeMessagingHosts = [ pkgs.tridactyl-native ];
 
-  programs.firefox.policies.Extensions.Install = map (slug:
-    "https://addons.mozilla.org/firefox/downloads/latest/${slug}/latest.xpi"
-  ) [
+  programs.firefox.policies.Extensions.Install = map (slug: "https://addons.mozilla.org/firefox/downloads/latest/${slug}/latest.xpi") [
     "bitwarden-password-manager"
     "consent-o-matic"
     "darkreader"
