@@ -324,10 +324,16 @@
           check_mode: false
 
         - name: Read installed and candidate Rounded Corners package versions
+          # Ansible runs inside nix develop in CI, whose PATH can shadow
+          # distro tools. Query Kubuntu's APT cache explicitly.
           ansible.builtin.command:
-            argv: [apt-cache, policy, kwin-effect-roundcorners]
+            argv:
+              - /usr/bin/apt-cache
+              - policy
+              - kwin-effect-roundcorners
           environment:
             LC_ALL: C
+            PATH: /usr/sbin:/usr/bin:/sbin:/bin
           register: rounded_corners_policy
           changed_when: false
           failed_when: false
@@ -358,6 +364,7 @@
               APT policy stdout: {{ rounded_corners_policy.stdout | default('') }};
               stderr: {{ rounded_corners_policy.stderr | default('') }};
               exit code: {{ rounded_corners_policy.rc | default('unknown') }}.
+              apt-cache executable: /usr/bin/apt-cache.
               Confirm that the Resolute PPA index downloaded and publishes the package.
             quiet: true
 
