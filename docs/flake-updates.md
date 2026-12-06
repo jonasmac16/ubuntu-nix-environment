@@ -57,10 +57,12 @@ The repository uses the public Cachix cache named `ubuntu-nix-environment`.
 - Native validation configures the cache as a substituter for all runs.
   Pull-request runs are read-only and never receive the cache write token.
   Pushes to the trusted `kubuntu` branch receive `CACHIX_AUTH_TOKEN` and
-  upload newly built Nix paths.
-- The weekly updater uploads the three Home Manager activation-package
-  build results after `scripts/check` succeeds. The token is only passed
-  when the workflow runs on `kubuntu`.
+  upload newly built Nix paths as builds complete.
+- The weekly updater configures the write cache before `scripts/check`, so
+  the three Home Manager activation-package builds are uploaded as they are
+  produced. PR creation remains gated on the subsequent Kubuntu integration
+  job succeeding. The token is only passed when the workflow runs on
+  `kubuntu`.
 - The separate Kubuntu integration job configures Cachix read-only. It can
   download previously built paths without receiving write credentials.
 - GitHub repository settings must contain the Actions secret
