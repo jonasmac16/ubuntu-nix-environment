@@ -185,17 +185,25 @@ in
     #!${pkgs.bash}/bin/bash
     export PATH="${config.home.homeDirectory}/.local/bin:/usr/bin:$PATH"
     restart_file="${config.xdg.dataHome}/plasma-manager/services_to_restart"
-    rm -f "$restart_file"
+    rm -f "$restart_file" || exit 1
+    status=0
     for script in "${config.xdg.dataHome}/plasma-manager/${config.programs.plasma.startup.scriptsDir}"/*.sh; do
       if [[ -x "$script" ]]; then
-        ${pkgs.bash}/bin/bash "$script"
+        if ! ${pkgs.bash}/bin/bash "$script"; then
+          printf 'Plasma startup script failed: %s\\n' "$script" >&2
+          status=1
+        fi
       fi
     done
     if [[ -f "$restart_file" ]]; then
       while IFS= read -r service; do
-        /usr/bin/systemctl --user restart "$service"
+        if ! /usr/bin/systemctl --user restart "$service"; then
+          printf 'Plasma service restart failed: %s\\n' "$service" >&2
+          status=1
+        fi
       done < <(sort -u "$restart_file")
     fi
+    exit "$status"
   '';
 
   programs.wofi = {

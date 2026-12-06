@@ -26,12 +26,15 @@ let
     const desktopLimit = Math.min(workspace.desktops.length, 10);
 
     for (let index = 0; index < desktopLimit; index++) {
-        const targetDesktop = workspace.desktops[index];
         const number = index + 1;
         const key = number === 10 ? "Meta+Shift+0" : "Meta+Shift+" + number;
         const title = "Move window to desktop " + number + " and follow";
 
         registerShortcut(title, title, key, function () {
+            const targetDesktop = workspace.desktops[index];
+            if (!targetDesktop) {
+                return;
+            }
             const window = workspace.activeWindow;
             if (!window || window.desktopWindow || window.dock || window.splash || window.tooltip || window.popupMenu) {
                 return;

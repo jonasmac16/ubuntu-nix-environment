@@ -72,7 +72,7 @@ is needed. The repository references the image rather than redistributing it.
 | Meta+Tab / Meta+Shift+Tab | Next / previous desktop |
 | Meta+Print / Meta+Shift+Print | Full / region screenshot |
 
-Move-and-follow uses the pinned [Carmanaught KWin script](https://gitlab.com/carmanaught/kwin-scripts), installed by Home Manager. Numeric bindings follow the selected workspace profile; unused bindings are explicitly cleared. See `home/plasma-keybindings.nix` for all bindings.
+Move-and-follow uses the repository-managed KWin script in `home/plasma-move-follow.nix`, installed by Home Manager. Numeric bindings follow the selected workspace profile; unused bindings are explicitly cleared. See `home/plasma-keybindings.nix` for all bindings.
 
 ### Workspace assignment templates
 

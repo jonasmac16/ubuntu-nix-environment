@@ -26,7 +26,10 @@
             in_output && $1 == "Scale:" { print $2; exit }
           ')"
           if [[ "$current_scale" != "1.25" ]]; then
-            /usr/bin/kscreen-doctor "output.$output_id.scale.1.25"
+            if ! /usr/bin/kscreen-doctor "output.$output_id.scale.1.25"; then
+              sleep 1
+              continue
+            fi
           fi
           exit 0
         fi

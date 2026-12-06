@@ -281,6 +281,8 @@ for path in \
   plasma/plasmoids/plasmusic-toolbar \
   plasma/plasmoids/com.n3thshan.nokara \
   kwin/scripts/krohnkite \
+  kwin/scripts/move-and-follow/metadata.json \
+  kwin/scripts/move-and-follow/contents/code/main.js \
   color-schemes/Dracula.colors \
   konsole/Dracula.colorscheme \
   konsole/Workstation.profile; do
@@ -305,7 +307,7 @@ else
   ok "the Nokara applet ships no native library"
 fi
 # The retired Kara applet must not linger in the user data either.
-if [[ -e $data/plasma/plasmoids/org.dhruv8sh.kara ]]; then
+if [[ -e $data/plasma/plasmoids/org.dhruv8sh.kara || -L $data/plasma/plasmoids/org.dhruv8sh.kara ]]; then
   fail "the retired Kara applet is still present in the user data"
 else
   ok "no stale Kara applet is present in the user data"
