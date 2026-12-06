@@ -34,6 +34,10 @@ flowchart TD
 
 Secrets are retrieved at runtime, never during Nix evaluation. Bitwarden is the authority for new application credentials; legacy encrypted Ansible Vault data is retained for provisioning. See [vault usage](vault.md) and [migration](vault-migration.md). Never commit decrypted credentials.
 
+### Extending Home Manager
+
+Common applications are explicitly imported through `home/applications/default.nix`. The two research hosts share `home/profiles/research.nix`; host modules retain hardware-specific settings. Desktop appearance, panels, extensions, startup compatibility and tools are separated under `home/desktop/`, with `home/plasma.nix` composing them alongside window-management modules. Add new applications as focused modules and import them from the appropriate bundle. Prefer native Home Manager and plasma-manager options; preserve writable application state and the distro runtime boundary. Recursive formatting checks cover all Nix files under `home/`.
+
 ## Desktop and workspaces
 
 **Kubuntu SDDM → distro Plasma (Wayland) → KWin with Kröhnkite.** Kubuntu

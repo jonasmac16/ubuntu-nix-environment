@@ -7,6 +7,7 @@ This repository is a public, reproducible Kubuntu 26.04 LTS workstation configur
 - Kubuntu owns the distribution desktop: OS, kernel, firmware, GPU drivers, udev, PAM, SDDM, systemd system services, NetworkManager, PipeWire, and the complete Plasma workspace (Plasma, KWin, KDE Frameworks, Qt, KIO, KDE portals). Ansible verifies these distro-managed prerequisites and applies only minimal, explicitly justified host extras; it never installs a second desktop runtime or rewrites working distro configuration.
 - Nix/Home Manager owns user-space state: independent applications (Firefox, Zotero, Wofi, CLI/developer tools), shell, Git/SSH, dotfiles, fonts, user environment variables, and purely declarative desktop preferences (KConfig files, panels, KWin window rules, global shortcuts, virtual desktops) through plasma-manager.
 - Prefer a native Home Manager module, then `home.packages` or declarative files/services. Do not install the same application through both apt and Nix without a documented reason. Konsole, Kate, Dolphin, Spectacle, System Settings and every other KDE-integrated application are Kubuntu packages; their configuration, not their binaries, is managed by Home Manager.
+- Add application modules under `home/applications/`, shared bundles under `home/profiles/`, and desktop settings under `home/desktop/`. Use explicit imports and prefer native module options over raw files.
 - Keep common modules portable; isolate host-specific hardware, outputs, mounts, and workarounds in the relevant host/profile.
 
 ## Desktop Runtime Boundary
