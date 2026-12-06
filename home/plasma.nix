@@ -87,6 +87,8 @@ in
   # and the whole Plasma workspace are Kubuntu packages; the Nix profile
   # deliberately contains no KDE application, portal or session binaries.
   imports = [
+    ./desktop/tools.nix
+    ./desktop/panels.nix
     ./plasma-keybindings.nix
     ./plasma-rounded-corners.nix
     ./plasma-workspaces.nix
@@ -206,49 +208,6 @@ in
     exit "$status"
   '';
 
-  programs.wofi = {
-    enable = true;
-    settings = {
-      show = "drun";
-      normal_window = true;
-      allow_images = true;
-      insensitive = true;
-      width = 640;
-      height = 420;
-      # The distro Konsole is the configured terminal for terminal entries.
-      term = "/usr/bin/konsole";
-    };
-    style = ''
-      window { background-color: #282a36; color: #f8f8f2; border: 2px solid #bd93f9; border-radius: 8px; }
-      #input { margin: 8px; background-color: #44475a; color: #f8f8f2; }
-      #entry { padding: 8px; }
-      #entry:selected { background-color: #6272a4; }
-      #text:selected { color: #f8f8f2; }
-    '';
-  };
-
-  programs.konsole = {
-    enable = true;
-    defaultProfile = "Workstation";
-    profiles.Workstation = {
-      colorScheme = "Dracula";
-      font.name = "Noto Sans Mono";
-      font.size = 11;
-    };
-  };
-  programs.kate = {
-    enable = true;
-    # The pinned plasma-manager kate module installs cfg.package (default
-    # pkgs.kdePackages.kate) into home.packages when enabled. Kubuntu owns
-    # the Kate binary, so keep only the declarative editor settings.
-    package = null;
-    editor.theme.name = "Dracula";
-    editor.font = {
-      family = "Noto Sans Mono";
-      pointSize = 11;
-    };
-  };
-
   programs.plasma = {
     enable = true;
     overrideConfig = false;
@@ -362,76 +321,6 @@ in
             apply = "force";
           };
         };
-      }
-    ];
-    panels = [
-      {
-        location = "top";
-        height = 36;
-        floating = false;
-        widgets = [
-          # "org.kde.plasma.kickoff"
-          "plasmusic-toolbar"
-          {
-            name = "org.kde.windowtitle";
-            config.Appearance.altTxt = ""; # "When title unavailable"
-          }
-          "org.kde.plasma.panelspacer"
-          # Nokara replaces the retired Kara applet in the same left-side
-          # position. It is a pure-data applet linked as user data above,
-          # so it needs no profile package and no QML import-path entry.
-          {
-            name = "com.n3thshan.nokara";
-            config.General = {
-              # A single row of indicators for the selected workspace profile.
-              desktopWrapOn = true;
-              singleRow = true;
-              showAddDesktop = false;
-              hideSingleWorkspace = false;
-              # 0 = custom indicator characters, 1 = workspace numbers.
-              indicatorType = 1;
-              activeText = "●";
-              inactiveText = "○";
-              activeTextYOffset = 0;
-              dotSizeCustom = 12;
-              spacingHorizontal = 10;
-              spacingVertical = 4;
-              boldOnActive = true;
-              italicOnActive = false;
-              highlightOnActive = true;
-              middleButtonCommand = "Grid View";
-            };
-          }
-          "org.kde.plasma.panelspacer"
-          "org.kde.plasma.systemtray"
-          "org.kde.plasma.digitalclock"
-          {
-            name = "luisbocanegra.panel.colorizer";
-            config.General = {
-              isEnabled = true;
-              hideWidget = true;
-              # Use the v8 schema, not plasma-manager's older high-level options.
-              globalSettings = builtins.toJSON {
-                panel.normal = {
-                  enabled = true;
-                  backgroundColor = {
-                    enabled = true;
-                    custom = "#282a36";
-                    sourceType = 0;
-                  };
-                };
-                widgets.normal = {
-                  enabled = true;
-                  foregroundColor = {
-                    enabled = true;
-                    custom = "#f8f8f2";
-                    sourceType = 0;
-                  };
-                };
-              };
-            };
-          }
-        ];
       }
     ];
   };
