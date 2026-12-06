@@ -342,54 +342,76 @@
         - name: Extract KWin release and Rounded Corners package versions
           ansible.builtin.set_fact:
             rounded_corners_kwin_release: >-
-              {{ rounded_corners_kwin.stdout | regex_search('^(?:[0-9]+:)?[0-9]+[.][0-9]+[.][0-9]+') | default('', true) | regex_replace('^[0-9]+:', '') }}
+              {{ rounded_corners_kwin.stdout
+                 | regex_search('^(?:[0-9]+:)?[0-9]+[.][0-9]+[.][0-9]+')
+                 | default('', true)
+                 | regex_replace('^[0-9]+:', '') }}
+            rounded_corners_policy_available: >-
+              {{ rounded_corners_policy.stdout | default('') | trim | length > 0 }}
             rounded_corners_candidate: >-
-              {{ rounded_corners_policy.stdout_lines
+              {{ rounded_corners_policy.stdout_lines | default([])
                  | map('trim') | select('match', '^Candidate:')
                  | first | default('') | regex_replace('^Candidate:', '') | trim }}
             rounded_corners_installed: >-
-              {{ rounded_corners_policy.stdout_lines
+              {{ rounded_corners_policy.stdout_lines | default([])
                  | map('trim') | select('match', '^Installed:')
                  | first | default('') | regex_replace('^Installed:', '') | trim }}
 
-        - name: Require parseable Rounded Corners package metadata
+        - name: Require parseable KWin metadata
           ansible.builtin.assert:
             that:
               - rounded_corners_kwin_release | length > 0
+            fail_msg: >-
+              Could not parse installed KWin version: {{ rounded_corners_kwin.stdout }}.
+            quiet: true
+
+        - name: Require parseable Rounded Corners metadata when package is known to APT
+          ansible.builtin.assert:
+            that:
               - rounded_corners_candidate | length > 0
               - rounded_corners_installed | length > 0
             fail_msg: >-
-              Could not parse KWin or Rounded Corners package metadata.
-              KWin: {{ rounded_corners_kwin.stdout }};
-              APT policy stdout: {{ rounded_corners_policy.stdout | default('') }};
+              APT returned incomplete metadata for kwin-effect-roundcorners.
+              stdout: {{ rounded_corners_policy.stdout | default('') }};
               stderr: {{ rounded_corners_policy.stderr | default('') }};
               exit code: {{ rounded_corners_policy.rc | default('unknown') }}.
-              apt-cache executable: /usr/bin/apt-cache.
-              Confirm that the Resolute PPA index downloaded and publishes the package.
             quiet: true
+          when: rounded_corners_policy_available | bool
 
-        - name: Require a Rounded Corners build matching installed KWin
+        - name: Warn when Rounded Corners is not published for this Ubuntu release
+          ansible.builtin.debug:
+            msg: >-
+              kwin-effect-roundcorners is not currently present in the enabled
+              APT indexes for this release. Skipping this optional effect;
+              no KWin packages will be upgraded. The PPA may not have finished
+              publishing its Kubuntu 26.04 build yet.
+          when: not (rounded_corners_policy_available | bool)
+
+        - name: Require installed and candidate Rounded Corners builds to match KWin
           ansible.builtin.assert:
             that:
-              - ('.' ~ rounded_corners_kwin_release ~ '~kubuntu') in rounded_corners_candidate
               - rounded_corners_installed == '(none)' or ('.' ~ rounded_corners_kwin_release ~ '~kubuntu') in rounded_corners_installed
+              - rounded_corners_candidate in ['', '(none)'] or ('.' ~ rounded_corners_kwin_release ~ '~kubuntu') in rounded_corners_candidate
             fail_msg: >-
               Rounded Corners compatibility check failed.
               Installed KWin: {{ rounded_corners_kwin.stdout }};
               installed effect: {{ rounded_corners_installed }};
               candidate effect: {{ rounded_corners_candidate }}.
               The PPA build target must match the installed KWin release.
-              Refresh APT metadata, review and complete normal Kubuntu system
-              updates (including the effect), reboot, and rerun scripts/apply.
-              If no matching build exists, wait for the PPA to publish one.
-              Ansible will not upgrade KWin automatically.
+              Review and complete normal Kubuntu system updates, reboot, and
+              rerun scripts/apply. If no matching build exists, wait for the
+              PPA to publish one. Ansible will not upgrade KWin automatically.
             quiet: true
+          when: rounded_corners_policy_available | bool
 
         - name: Install the distro-built Rounded Corners effect
           ansible.builtin.apt:
             name: "kwin-effect-roundcorners={{ rounded_corners_candidate }}"
             state: present
             install_recommends: false
+          when:
+            - rounded_corners_candidate | length > 0
+            - rounded_corners_candidate != '(none)'
 
     - name: Configure laptop battery power management with TLP
       when: tlp_enabled | default(false) | bool
