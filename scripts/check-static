@@ -4,6 +4,7 @@ repo=$1
 python3 "$repo/scripts/test-deployment.py"
 python3 "$repo/scripts/test-plasma-startup.py"
 python3 "$repo/scripts/test-runtime-ownership.py"
+python3 "$repo/scripts/test-vault-ssh-key-scope.py"
 shellcheck "$repo/home/desktop/kwin/restore-rounded-corners.sh"
 shfmt -d -i 2 -ci "$repo/home/desktop/kwin/restore-rounded-corners.sh"
 bash -n "$repo/home/desktop/kwin/restore-rounded-corners.sh"
