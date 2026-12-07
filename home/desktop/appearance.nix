@@ -6,7 +6,6 @@
 }:
 let
   flavor = config.desktop.theme.catppuccin.flavor;
-  palette = (import ./catppuccin-palette.nix).${flavor};
   wallpaper = pkgs.fetchurl {
     url = "https://getwallpapers.com/wallpaper/full/4/3/9/347106.jpg";
     hash = "sha256-WBckmZfFnLGWpKTk3ln9NDVWEB+EQ6/ufWtCS7RU21M=";
@@ -26,7 +25,7 @@ let
   };
 
   cursorName = "catppuccin-${flavor}-peach-cursors";
-  cursorTheme = pkgs.catppuccin-cursors.${flavor} Peach;
+  cursorTheme = pkgs.catppuccin-cursors."${flavor}Peach";
   papirus = pkgs.catppuccin-papirus-folders.override {
     inherit flavor;
     accent = "peach";
@@ -63,7 +62,7 @@ in
       wallpaper = wallpaper;
       lookAndFeel = "org.kde.breezedark.desktop";
       widgetStyle = "breeze";
-      colorScheme = "Catppuccin-${gtkFlavor}-Peach";
+      colorScheme = "Catppuccin${gtkFlavor}Peach";
       theme = if flavor == "latte" then "breeze" else "breeze-dark";
       cursor.theme = cursorName;
     };
