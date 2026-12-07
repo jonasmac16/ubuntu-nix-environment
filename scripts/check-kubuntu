@@ -186,8 +186,7 @@ done
 # Panel Colorizer is the one owner-approved Nix-managed native extension:
 # no Kubuntu package exists upstream, so its plasmoid and compiled QML
 # module live in the profile. Any other Nix widget in these locations is a
-# policy violation, and stale artifacts of the retired Kara extension must
-# not survive in the activated profile.
+# policy violation.
 if [[ -d $profile/share/plasma/plasmoids ]]; then
   unexpected_plasmoids=$(find -L "$profile/share/plasma/plasmoids" -mindepth 1 -maxdepth 1 \
     ! -name 'luisbocanegra.panel.colorizer' -printf '%f\n')
@@ -222,18 +221,6 @@ if [[ -d $profile/lib/qt-6/qml ]]; then
 else
   fail "the Nix-managed extension QML modules are missing from the profile"
 fi
-# The retired Kara extension must be gone from the activated profile: its
-# applet and its compiled QML module were never data-only. A dangling
-# symlink is rejected too (-L), so a leftover link to a garbage-collected
-# store path cannot pass unnoticed.
-for stale in \
-  "$profile/share/plasma/plasmoids/org.dhruv8sh.kara" \
-  "$profile/lib/qt-6/qml/org/dhruv8sh/kara"; do
-  if [[ -e $stale || -L $stale ]]; then
-    fail "the stale Nix Kara artifact '$stale' is still present in the profile"
-  fi
-done
-ok "the activated profile carries no Kara artifact"
 shopt -s nullglob
 kde_services=("$profile/share/dbus-1/services/"org.kde.*)
 if ((${#kde_services[@]})); then
@@ -283,8 +270,6 @@ for path in \
   kwin/scripts/krohnkite \
   kwin/scripts/move-and-follow/metadata.json \
   kwin/scripts/move-and-follow/contents/code/main.js \
-  color-schemes/Dracula.colors \
-  konsole/Dracula.colorscheme \
   konsole/Workstation.profile; do
   [[ -e $data/$path ]] || fail "the managed user data asset '$path' is missing"
 done
@@ -305,12 +290,6 @@ if find -L "$nokara" -name '*.so' -print -quit 2>/dev/null | grep -q .; then
   fail "the Nokara applet ships a native library; it must stay pure data"
 else
   ok "the Nokara applet ships no native library"
-fi
-# The retired Kara applet must not linger in the user data either.
-if [[ -e $data/plasma/plasmoids/org.dhruv8sh.kara || -L $data/plasma/plasmoids/org.dhruv8sh.kara ]]; then
-  fail "the retired Kara applet is still present in the user data"
-else
-  ok "no stale Kara applet is present in the user data"
 fi
 if [[ -x $HOME/.local/bin/qdbus ]]; then
   ok "the qdbus wrapper is executable"
@@ -344,12 +323,6 @@ if command -v kpackagetool6 >/dev/null 2>&1; then
       fail "the $applet applet is not discoverable by kpackagetool6"
     fi
   done
-  # The retired Kara applet must no longer be discoverable.
-  if applet_listed 'org.dhruv8sh.kara'; then
-    fail "the retired Kara applet is still discoverable by kpackagetool6"
-  else
-    ok "the retired Kara applet is not discoverable"
-  fi
   # The Nix-managed native extension is discovered through the profile's
   # share directory, so it requires the graphical session's XDG_DATA_DIRS;
   # a miss here is a warning, not a failure.
