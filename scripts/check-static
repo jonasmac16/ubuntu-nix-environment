@@ -11,8 +11,7 @@ bash -n "$repo/home/desktop/kwin/restore-rounded-corners.sh"
 shellcheck "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu,cache-home-manager-closures,check-runtime-ownership,update}
 shfmt -d -i 2 -ci "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu,cache-home-manager-closures,check-runtime-ownership,update}
 for script in "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu,cache-home-manager-closures,check-runtime-ownership,update}; do bash -n "$script"; done
-find "$repo/home" -type f -name '*.nix' -print0 | xargs -0 nixfmt --check
-nixfmt --check "$repo/flake.nix"
+(cd "$repo" && treefmt --ci)
 yamllint -c "$repo/.yamllint" "$repo/ansible" \
   "$repo/.github/workflows/check.yml" "$repo/.github/workflows/update-flake.yml" \
   "$repo/.github/kubuntu-integration-inventory.yml"

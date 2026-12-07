@@ -35,6 +35,8 @@ Run as `jonas`, not root. The apply performs preflight, Ansible provisioning, pi
 | `./scripts/update` | Update system packages and deploy the latest committed flake |
 | `./scripts/bootstrap` | Verify desktop prerequisites and install Nix if needed |
 | `./scripts/check` | Lint, evaluate and build all host configurations without activation |
+| `nix fmt` | Format all tracked Nix files |
+| `nix fmt -- --ci` | Check repository-wide Nix formatting (fails on changes) |
 | `./scripts/apply <host>` | Full local deployment |
 | `./scripts/apply <host> --check --diff` | Ansible simulation only |
 | `./scripts/apply --home-only` | User configuration only, after successful system provisioning |

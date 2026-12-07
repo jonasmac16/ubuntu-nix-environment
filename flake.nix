@@ -108,7 +108,7 @@
       );
 
       packages.${system}.home-manager = home-manager.packages.${system}.home-manager;
-      formatter.${system} = pkgs.nixfmt;
+      formatter.${system} = pkgs.nixfmt-tree;
       # Build every host's selected configuration without asserting specific
       # desktop preferences, applications, widgets or shortcut assignments.
       checks.${system} = builtins.listToAttrs (
@@ -136,7 +136,7 @@
           ansible-lint
           shellcheck
           shfmt
-          nixfmt
+          nixfmt-tree
           yamllint
           python3
         ];
