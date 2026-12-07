@@ -3,6 +3,7 @@
   programs.yazi = {
     enable = true;
     enableBashIntegration = config.programs.bash.enable;
+    enableZshIntegration = config.programs.zsh.enable;
     settings.mgr = {
       show_hidden = false;
       show_symlink = true;

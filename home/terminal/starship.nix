@@ -1,8 +1,9 @@
-{ dracula, ... }:
+{ config, dracula, ... }:
 {
   programs.starship = {
     enable = true;
-    enableBashIntegration = true;
+    enableBashIntegration = config.programs.bash.enable;
+    enableZshIntegration = config.programs.zsh.enable;
     settings = {
       add_newline = false;
       palette = "dracula";

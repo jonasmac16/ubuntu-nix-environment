@@ -3,6 +3,7 @@
   programs.atuin = {
     enable = true;
     enableBashIntegration = config.programs.bash.enable;
+    enableZshIntegration = config.programs.zsh.enable;
     flags = [ "--disable-up-arrow" ];
     settings = {
       update_check = false;
