@@ -1,22 +1,35 @@
 {
   config,
+  lib,
   ...
 }:
 let
   palette = (import ../catppuccin-palette.nix).${config.desktop.theme.catppuccin.flavor};
-  rgb =
-    color:
+  hexDigits = {
+    "0" = 0;
+    "1" = 1;
+    "2" = 2;
+    "3" = 3;
+    "4" = 4;
+    "5" = 5;
+    "6" = 6;
+    "7" = 7;
+    "8" = 8;
+    "9" = 9;
+    a = 10;
+    b = 11;
+    c = 12;
+    d = 13;
+    e = 14;
+    f = 15;
+  };
+  hexByte = pair:
+    16 * hexDigits.${builtins.substring 0 1 pair} + hexDigits.${builtins.substring 1 1 pair};
+  rgb = color:
     let
-      hex = builtins.substring 1 6 color;
-      part = index: builtins.fromJSON "0x${builtins.substring index 2 hex}";
+      hex = lib.removePrefix "#" color;
     in
-    builtins.concatStringsSep "," (
-      map (index: toString (part index)) [
-        0
-        2
-        4
-      ]
-    );
+    lib.concatStringsSep "," (map (offset: toString (hexByte (builtins.substring offset 2 hex))) [ 0 2 4 ]);
 in
 {
   programs.plasma.startup.startupScript.restore-rounded-corners = {
