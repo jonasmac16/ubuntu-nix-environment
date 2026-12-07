@@ -65,3 +65,55 @@ exit 0
     assert run(LOAD_OK="no") == (1, "write\nreconfigure\nload\n")
 
 print("Rounded Corners optional package, readiness and load verification passed.")
+
+
+# Exercise the actual Nix runner body with only its interpolated paths replaced.
+module = (repo / "home/desktop/startup.nix").read_text()
+body = module.split('xdg.dataFile."plasma-manager/run_all.sh".text = lib.mkForce ', 1)[1]
+body = body.split("''", 2)[1]
+with tempfile.TemporaryDirectory(prefix="plasma-runner-") as temp:
+    root = Path(temp)
+    scripts = root / "plasma-manager/scripts"
+    scripts.mkdir(parents=True)
+    log = root / "calls"
+    restart = root / "plasma-manager/services_to_restart"
+    runner = root / "runner.sh"
+    for key, value in {
+        "${pkgs.bash}/bin/bash": "/bin/bash",
+        "${config.home.homeDirectory}": str(root),
+        "${config.xdg.dataHome}": str(root),
+        "${config.programs.plasma.startup.scriptsDir}": "scripts",
+        "/usr/bin/systemctl": str(root / "systemctl"),
+    }.items():
+        body = body.replace(key, value)
+    runner.write_text(body)
+    stub = root / "systemctl"
+    stub.write_text('#!/bin/bash\nprintf "%s\\n" "$*" >> "$LOG"\n[[ $* != *bad.service ]]\n')
+    stub.chmod(0o755)
+    for name, code in {
+        "1_first.sh": 'echo first >> "$LOG"\nexit "$FIRST_STATUS"\n',
+        "2_second.sh": 'echo second >> "$LOG"\nprintf "%s\\n" z.service a.service a.service "$EXTRA_SERVICE" > "$RESTART"\n',
+    }.items():
+        child = scripts / name
+        child.write_text(code)
+        child.chmod(0o755)
+    def run_runner(first="0", service="a.service"):
+        log.write_text("")
+        restart.write_text("stale.service\n")
+        result = subprocess.run(
+            ["bash", str(runner)],
+            env=os.environ | {"LOG": str(log), "RESTART": str(restart),
+                              "FIRST_STATUS": first, "EXTRA_SERVICE": service},
+            capture_output=True, text=True, timeout=10,
+        )
+        return result.returncode, log.read_text().splitlines()
+
+    expected = ["first", "second", "--user restart a.service", "--user restart z.service"]
+    assert run_runner() == (0, expected)
+    assert run_runner(first="1") == (1, expected)
+    assert run_runner(service="bad.service") == (1, [
+        "first", "second", "--user restart a.service",
+        "--user restart bad.service", "--user restart z.service",
+    ])
+
+print("Plasma runner ordering, deduplication and failure propagation passed.")
