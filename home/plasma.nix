@@ -29,12 +29,12 @@
   programs.plasma = {
     enable = true;
     overrideConfig = false;
+    session.sessionRestore.restoreOpenApplicationsOnLogin = "startWithEmptySession";
+    kwin.effects.wobblyWindows.enable = false;
     configFile = {
-      "ksmserverrc".General.loginMode = "emptySession";
       "plasmanotifyrc".Notifications.PopupPosition = "TopCenter";
       "kwinrc".Plugins = {
         krohnkiteEnabled = true;
-        wobblywindowsEnabled = false;
       };
       "kwinrc".ElectricBorders = {
         Bottom = "None";
