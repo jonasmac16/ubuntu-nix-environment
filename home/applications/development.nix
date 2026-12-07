@@ -8,6 +8,6 @@
   };
   programs.opencode = {
     enable = true;
-    settings = builtins.fromJSON (builtins.readFile ./opencode.json);
+    settings = import ./opencode-settings.nix;
   };
 }
