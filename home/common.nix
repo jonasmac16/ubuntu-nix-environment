@@ -2,6 +2,7 @@
 {
   imports = [
     ./desktop
+    ./terminal
     # ./network-shares.nix # NAS shares remain disabled.
     ./applications
   ];
