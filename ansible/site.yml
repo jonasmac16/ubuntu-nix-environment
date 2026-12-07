@@ -241,6 +241,12 @@
           - breeze_sddm_theme.stat.exists
         fail_msg: Install the Kubuntu Breeze SDDM theme before applying.
 
+    - name: Install the distro Alacritty terminal for native graphics integration
+      ansible.builtin.apt:
+        name: alacritty
+        state: present
+        install_recommends: false
+
     - name: Install the distro Zsh login shell
       ansible.builtin.apt:
         name: zsh

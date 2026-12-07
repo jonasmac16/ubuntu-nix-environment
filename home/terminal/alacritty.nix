@@ -4,6 +4,8 @@
 
   programs.alacritty = {
     enable = true;
+    # Use Kubuntu's graphics libraries with the distro executable.
+    package = null;
     settings = {
       general.live_config_reload = true;
       env.TERM = "alacritty";
@@ -100,5 +102,5 @@
       bell.duration = 0;
     };
   };
-  home.sessionVariables.TERMINAL = "${pkgs.alacritty}/bin/alacritty";
+  home.sessionVariables.TERMINAL = "/usr/bin/alacritty";
 }
