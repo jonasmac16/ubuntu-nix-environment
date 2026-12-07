@@ -20,7 +20,7 @@
       # Pinned by revision so the lock keeps the exact upstream source even
       # though the default branch moves. Nokara is a pure-data Plasma applet
       # (QML/JavaScript only, no native library), so it is installed as
-      # pinned user data through Home Manager (see home/plasma.nix).
+      # pinned user data through Home Manager (see home/desktop/extensions.nix).
       url = "github:n3thshan/nokara/bf0d003b856bfdb8b43d6767488e794bfbb03c2d";
       flake = false;
     };
@@ -58,19 +58,19 @@
           #    pinned Nix Qt/KF6/Plasma. Distro Plasma loads it as a
           #    documented, deliberate exception: plasma-manager's panel
           #    module installs the widget package into home.packages
-          #    automatically, and home/plasma.nix wires the QML import path
+          #    automatically, and home/desktop/extensions.nix wires the QML import path
           #    through Plasma's own plasma-workspace/env mechanism. Live
           #    loading on the target Plasma 6.6 host remains a mandatory
           #    verification step, recorded in docs/kubuntu-migration.md.
           #
           #  - plasmusic-toolbar is pure data and its automatic profile
           #    install stays neutralized: it is linked as user data in
-          #    home/plasma.nix instead, so no duplicate copy lands in the
+          #    home/desktop/extensions.nix instead, so no duplicate copy lands in the
           #    profile's share directory.
           (_: prev: {
             plasmusic-toolbar = prev.runCommand "plasma-manager-widget-neutralized" { } "mkdir -p $out";
             # The data-only plasmoid files for the user data link in
-            # home/plasma.nix. The nixpkgs package is a stdenvNoCC copy of
+            # home/desktop/extensions.nix. The nixpkgs package is a stdenvNoCC copy of
             # the pinned upstream v4.3.1 source with no runtime
             # dependencies; only its data files are consumed.
             plasmusic-toolbar-data = prev.plasmusic-toolbar;

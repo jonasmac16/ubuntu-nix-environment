@@ -25,7 +25,7 @@ flowchart TD
 | `flake.nix`, `flake.lock` | Pinned inputs, host configurations, development shell and build checks |
 | `home/common.nix` | Shared user configuration and module imports |
 | `home/hosts/` | Host-specific application selection, workspace profile and hardware preferences |
-| `home/plasma*.nix` | Themes, panels, shortcuts, workspace rules and KWin scripts |
+| `home/desktop/` | Themes, panels, shortcuts, workspace rules and KWin scripts |
 | `home/applications/`, `home/research.nix` | Independent applications and research tooling |
 | `ansible/site.yml`, `ansible/tasks/` | Local system provisioning and guarded hardware tasks |
 | `ansible/inventory/`, `ansible/group_vars/` | Host capabilities and shared variables |
@@ -36,7 +36,7 @@ Secrets are retrieved at runtime, never during Nix evaluation. Bitwarden is the 
 
 ### Extending Home Manager
 
-Common applications are explicitly imported through `home/applications/default.nix`. The two research hosts share `home/profiles/research.nix`; host modules retain hardware-specific settings. Desktop appearance, panels, extensions, startup compatibility and tools are separated under `home/desktop/`, with `home/plasma.nix` composing them alongside window-management modules. Add new applications as focused modules and import them from the appropriate bundle. Prefer native Home Manager and plasma-manager options; preserve writable application state and the distro runtime boundary. Recursive formatting checks cover all Nix files under `home/`.
+Common applications are explicitly imported through `home/applications/default.nix`. The two research hosts share `home/profiles/research.nix`, and both laptops share `home/profiles/laptop.nix`; host modules retain hardware-specific settings. Desktop appearance, panels, extensions, startup compatibility and tools are separated under `home/desktop/`, with `home/desktop/default.nix` composing them alongside window-management modules. Add new applications as focused modules and import them from the appropriate bundle. Prefer native Home Manager and plasma-manager options; preserve writable application state and the distro runtime boundary. Recursive formatting checks cover all Nix files under `home/`.
 
 ## Desktop and workspaces
 
@@ -81,7 +81,7 @@ The default wallpaper is [347106.jpg from GetWallpapers](https://getwallpapers.c
 a hash-verified 3840×2160 JPEG downloaded during the build. No login-time download
 is needed. The repository references the image rather than redistributing it.
 
-Move-and-follow uses the repository-managed KWin script in `home/plasma-move-follow.nix`, installed by Home Manager. Numeric bindings follow the selected workspace profile; unused bindings are explicitly cleared. See `home/plasma-keybindings.nix` for all bindings.
+Move-and-follow uses the repository-managed KWin script in `home/desktop/kwin/move-follow.nix`, installed by Home Manager. Numeric bindings follow the selected workspace profile; unused bindings are explicitly cleared. See `home/desktop/kwin/keybindings.nix` for all bindings.
 
 ### Workspace assignment templates
 
@@ -92,9 +92,9 @@ Move-and-follow uses the repository-managed KWin script in `home/plasma-move-fol
 | `laptop-xps-2in1` | `minimal` | Web, Work, Code, Other |
 
 Select a different template with `desktop.workspaces.profile` in the host module.
-The ordered definitions in `home/plasma-workspace-profiles.nix` drive desktop
+The ordered definitions in `home/desktop/kwin/workspace-profiles.nix` drive desktop
 names, stable IDs (`Desktop_1` etc.) and numeric shortcuts. The class registry
-in `home/plasma-workspace-applications.nix` contains candidate application
+in `home/desktop/kwin/workspace-applications.nix` contains candidate application
 identifiers, not a package list. Native KWin rules apply only to normal windows
 at creation; manual moves remain possible and Kröhnkite controls tiling.
 `desktop.workspaces.assignApplications = false;` disables generated assignments
