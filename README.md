@@ -47,7 +47,7 @@ Home-only mode cannot be combined with Ansible options. Use a full apply when sy
 
 ## Shell environment
 
-Home Manager configures both Bash and Zsh while leaving the Zsh executable owned by Kubuntu. Zsh sources the Nix daemon profile and Home Manager session variables; Starship is enabled for both shells with the Catppuccin Mocha palette. Zsh history, completion, autosuggestions and syntax highlighting are managed declaratively. Open a new login shell or log out and back in after applying.
+Home Manager configures both Bash and Zsh while leaving the Zsh executable owned by Kubuntu. Zsh sources the Nix daemon profile and Home Manager session variables; Starship is enabled for both shells with the selected Catppuccin palette (Mocha by default). Zsh history, completion, autosuggestions and syntax highlighting are managed declaratively. Open a new login shell or log out and back in after applying.
 
 ## Desktop theme
 

@@ -5,11 +5,12 @@
     bitwarden-cli
     gimp
     inkscape
-    obsidian
-    onedrive
     pdfpc
     yed
   ];
+
+  programs.obsidian.enable = true;
+  programs.onedrive.enable = true;
 
   # The pinned yEd package provides a launcher but no desktop entry.
   xdg.desktopEntries.yed = {

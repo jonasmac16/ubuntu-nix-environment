@@ -1,22 +1,15 @@
 {
   config,
-  pkgs,
   ...
 }:
 let
   flavor = config.desktop.theme.catppuccin.flavor;
-  catppuccinAlacritty = pkgs.fetchFromGitHub {
-    owner = "catppuccin";
-    repo = "alacritty";
-    rev = "f6cb5a5c2b404cdaceaff193b9c52317f62c62f7";
-    hash = "sha256-H8bouVCS46h0DgQ+oYY8JitahQDj0V9p2cOoD4cQX+Q=";
-  };
 in
 {
   programs.alacritty = {
     enable = true;
+    theme = "catppuccin_${flavor}";
     settings = {
-      general.import = [ "${catppuccinAlacritty}/catppuccin-${flavor}.toml" ];
       window = {
         opacity = 0.90;
         blur = true;

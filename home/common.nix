@@ -4,6 +4,7 @@
     ./desktop
     # ./network-shares.nix # NAS shares remain disabled.
     ./applications
+    ./shell
   ];
   home.username = "jonas";
   home.homeDirectory = "/home/jonas";
@@ -42,121 +43,6 @@
   '';
 
   programs.home-manager.enable = true;
-  programs.bash.enable = true;
-  programs.zsh = {
-    enable = true;
-    package = null;
-    enableCompletion = true;
-    autosuggestion.enable = true;
-    syntaxHighlighting.enable = true;
-    history = {
-      path = "$HOME/.local/share/zsh/history";
-      size = 50000;
-      save = 50000;
-      extended = true;
-      share = true;
-      ignoreDups = true;
-      ignoreSpace = true;
-      expireDuplicatesFirst = true;
-    };
-    shellAliases = {
-      ll = "ls -alF";
-      la = "ls -A";
-      l = "ls -CF";
-    };
-    initContent = lib.mkBefore ''
-      # Initialize Nix for interactive Zsh sessions on this multi-user host.
-      if [[ -r /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh ]]; then
-        source /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
-      fi
-
-      # Keep the active Home Manager application profile on PATH.
-      typeset -U path PATH
-      path=("$HOME/.nix-profile/bin" $path)
-    '';
-  };
-
-  programs.starship = {
-    enable = true;
-    enableBashIntegration = true;
-    enableZshIntegration = true;
-    settings = {
-      add_newline = false;
-      command_timeout = 1000;
-      palette = "catppuccin_mocha";
-      palettes.catppuccin_mocha = {
-        rosewater = "#f5e0dc";
-        flamingo = "#f2cdcd";
-        pink = "#f5c2e7";
-        mauve = "#cba6f7";
-        red = "#f38ba8";
-        maroon = "#eba0ac";
-        peach = "#fab387";
-        yellow = "#f9e2af";
-        green = "#a6e3a1";
-        teal = "#94e2d5";
-        sky = "#89dceb";
-        sapphire = "#74c7ec";
-        blue = "#89b4fa";
-        lavender = "#b4befe";
-        text = "#cdd6f4";
-        subtext1 = "#bac2de";
-        subtext0 = "#a6adc8";
-        overlay2 = "#9399b2";
-        overlay1 = "#7f849c";
-        overlay0 = "#6c7086";
-        surface2 = "#585b70";
-        surface1 = "#45475a";
-        surface0 = "#313244";
-        base = "#1e1e2e";
-        mantle = "#181825";
-        crust = "#11111b";
-      };
-      format = "$username$hostname$directory$git_branch$git_status$nix_shell$cmd_duration$line_break$character";
-      username = {
-        show_always = true;
-        format = "[$user]($style) ";
-        style_user = "bold peach";
-        style_root = "bold red";
-      };
-      hostname = {
-        ssh_only = true;
-        format = "[@$hostname]($style) ";
-        style = "bold lavender";
-      };
-      directory = {
-        truncation_length = 3;
-        truncate_to_repo = true;
-        style = "bold blue";
-        read_only = " 󰌾";
-      };
-      git_branch = {
-        format = "on [$symbol$branch]($style) ";
-        symbol = " ";
-        style = "bold mauve";
-      };
-      git_status = {
-        format = "([$all_status$ahead_behind]($style) )";
-        style = "bold peach";
-      };
-      nix_shell = {
-        format = "via [$symbol$name]($style) ";
-        symbol = " ";
-        style = "bold teal";
-      };
-      cmd_duration = {
-        min_time = 2000;
-        format = "took [$duration]($style) ";
-        style = "yellow";
-      };
-      character = {
-        success_symbol = "[❯](bold peach)";
-        error_symbol = "[❯](bold red)";
-        vimcmd_symbol = "[❮](bold green)";
-      };
-      time.disabled = true;
-    };
-  };
   # Keep the generic Linux integration that independent Nix applications
   # (Firefox, Zotero, Wofi) need on a non-NixOS desktop: the Nix profile's
   # share directories and session-variable script. The desktop stack itself
