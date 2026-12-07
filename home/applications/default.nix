@@ -1,9 +1,7 @@
 { ... }:
 {
   imports = [
-    ../research.nix
-    ./browser-addons.nix
-    ./firefox-customization.nix
+    ./firefox
     ./web-apps.nix
     ./productivity.nix
   ];

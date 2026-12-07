@@ -9,6 +9,11 @@ let
   };
 in
 {
+  imports = [
+    ./addons.nix
+    ./customization.nix
+  ];
+
   programs.firefox = {
     enable = true;
     # Explicitly preserve the stateVersion 25.11 location. Changing this to

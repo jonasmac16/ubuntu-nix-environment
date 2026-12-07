@@ -45,8 +45,8 @@ in
         id = 0;
         isDefault = true;
         path = cfg.profilePath;
-        userChrome = ./firefox/userChrome.css;
-        userContent = ./firefox/userContent.css;
+        userChrome = ./userChrome.css;
+        userContent = ./userContent.css;
         settings = cfg.preferences;
       };
     })
