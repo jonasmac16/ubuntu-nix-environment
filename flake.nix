@@ -120,7 +120,11 @@
           {
             name = "runtime-ownership";
             value = pkgs.runCommand "kubuntu-runtime-ownership" { } ''
-              bash ${./scripts/check-runtime-ownership} ${builtins.concatStringsSep " " (map (host: toString self.homeConfigurations.${host}.config.home.path) hosts)}
+              bash ${./scripts/check-runtime-ownership} ${
+                builtins.concatStringsSep " " (
+                  map (host: toString self.homeConfigurations.${host}.config.home.path) hosts
+                )
+              }
               touch "$out"
             '';
           }
