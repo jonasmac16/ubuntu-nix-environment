@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 let
   # 1. Fetch the wallpaper from an online source
   wallpaper = pkgs.fetchurl {
