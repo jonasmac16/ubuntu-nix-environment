@@ -45,6 +45,10 @@ Run as `jonas`, not root. The apply performs preflight, Ansible provisioning, pi
 
 Home-only mode cannot be combined with Ansible options. Use a full apply when system prerequisites change. Repeat the full apply to check convergence; expect `changed=0` within the apt cache interval.
 
+## Shell environment
+
+Home Manager configures both Bash and Zsh while leaving the Zsh executable owned by Kubuntu. Zsh sources the Nix daemon profile and Home Manager session variables; Starship is enabled for both shells with the Catppuccin Mocha palette. Zsh history, completion, autosuggestions and syntax highlighting are managed declaratively. Open a new login shell or log out and back in after applying.
+
 ## Desktop theme
 
 Catppuccin is the shared desktop palette. The default is **Mocha** with Peach accents. Switch `desktop.theme.catppuccin.flavor` (defined in `home/desktop/theme.nix`) to `mocha`, `macchiato`, `frappe`, or `latte`, then run `./scripts/check` and apply the configuration. GTK, Papirus icons, cursors, Plasma colours, Konsole, Kate, Wofi, Panel Colorizer, KWin outlines and Alacritty consume the same selection. The active workspace indicator remains Peach (`#fab387`) in every flavour. Alacritty uses 90% opacity and compositor blur; the top panel itself remains opaque.
