@@ -20,6 +20,14 @@
     ./kwin/workspaces.nix
     ./kwin/move-follow.nix
   ];
+  xdg.mimeApps = {
+    enable = true;
+    defaultApplications = {
+      "x-scheme-handler/terminal" = [ "Alacritty.desktop" ];
+      "application/x-terminal-emulator" = [ "Alacritty.desktop" ];
+    };
+  };
+
   home.packages = [
     pkgs.noto-fonts
   ];
