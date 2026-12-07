@@ -1,5 +1,7 @@
 { dracula, pkgs, ... }:
 {
+  home.packages = [ pkgs.nerd-fonts.fira-code ];
+
   programs.alacritty = {
     enable = true;
     settings = {
@@ -95,7 +97,7 @@
           white = "#c6c6c0";
         };
       };
-      bell.animation.duration = 0;
+      bell.duration = 0;
     };
   };
   home.sessionVariables.TERMINAL = "${pkgs.alacritty}/bin/alacritty";

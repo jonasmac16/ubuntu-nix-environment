@@ -37,7 +37,7 @@ in
       launch-konsole = {
         key = "Meta+Return";
         logs.enabled = false;
-        command = "/usr/bin/konsole";
+        command = "${pkgs.alacritty}/bin/alacritty";
       };
       launch-file-manager = {
         key = "Meta+E";

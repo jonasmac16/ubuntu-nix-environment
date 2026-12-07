@@ -2,6 +2,7 @@
 {
   imports = [
     ./palette.nix
+    ./alacritty.nix
     ./atuin.nix
     ./eza.nix
     ./git.nix

@@ -45,7 +45,20 @@ in
     };
   };
 
+  xdg.dataFile."konsole/Dracula.profile".text = ''
+    [General]
+    Name=Dracula
+    Parent=FALLBACK/
+
+    [Appearance]
+    ColorScheme=Dracula
+    Font=FiraCode Nerd Font Mono,12,-1,5,50,0,0,0,0,0
+  '';
+
   programs.plasma = {
+    configFile."konsolerc"."Desktop Entry".DefaultProfile = "Dracula.profile";
+    configFile."kdeglobals".General.TerminalApplication = "alacritty";
+    configFile."kdeglobals".General.TerminalService = "Alacritty.desktop";
     workspace = {
       wallpaper = wallpaper;
       # Apply the distro global theme first, then override its palette with Dracula.
