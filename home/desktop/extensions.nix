@@ -22,8 +22,6 @@ let
   #  - Nokara (n3thshan fork of the retired Kara applet, pinned flake input)
   #    is pure QML/JavaScript with no native library; only its metadata.json
   #    and contents/ are copied and linked as user data.
-  #  - The Dracula KDE color scheme comes from the pinned dracula/gtk source
-  #    data in nixpkgs (pure theme files, no binaries).
   #
   # Panel Colorizer is the single deliberate Nix-managed native exception
   # (no Kubuntu package exists upstream, and the repository owner chose the
@@ -31,36 +29,38 @@ let
   # installs its package into home.packages automatically, so its applet
   # lands in the profile's share directory and distro plasmashell discovers
   # it through the generic Linux XDG_DATA_DIRS integration. The
-  # plasma-workspace/env script below adds the profile's QML import path so
+  # plasma-workspace/env script in startup.nix adds the profile's QML import path so
   # the compiled module resolves. The trade-off is documented in
   # docs/kubuntu-migration.md: the plugin is compiled against the pinned
   # Nix Qt/KF6/Plasma and must be live-verified on the distro Plasma 6.6
   # host.
-  windowTitle = pkgs.stdenvNoCC.mkDerivation {
+  # Copy only the portable manifest and contents, never run upstream installers.
+  mkDataApplet =
+    {
+      pname,
+      version,
+      src,
+      id,
+    }:
+    pkgs.stdenvNoCC.mkDerivation {
+      inherit pname version src;
+      dontBuild = true;
+      installPhase = ''
+        mkdir -p "$out/share/plasma/plasmoids/${id}"
+        cp -r metadata.json contents "$out/share/plasma/plasmoids/${id}/"
+      '';
+    };
+  windowTitle = mkDataApplet {
     pname = "plasma-window-title";
     version = "0.9.0-unstable-${windowTitleSource.shortRev}";
     src = windowTitleSource;
-    dontBuild = true;
-    installPhase = ''
-      mkdir -p $out/share/plasma/plasmoids/org.kde.windowtitle
-      cp -r metadata.json contents $out/share/plasma/plasmoids/org.kde.windowtitle/
-    '';
+    id = "org.kde.windowtitle";
   };
-  # Nokara is a pure-data Plasma applet: the pinned upstream revision ships
-  # only metadata.json and contents/ (QML, JavaScript and the kcfg schema),
-  # no compiled plugin. The derivation therefore copies data only — no build
-  # step and no upstream install script — and the applet is linked into the
-  # standard user XDG data directory below, exactly like Window Title and
-  # PlasMusic Toolbar.
-  nokara = pkgs.stdenvNoCC.mkDerivation {
+  nokara = mkDataApplet {
     pname = "plasma-nokara";
     version = "v1-unstable-${nokaraSource.shortRev}";
     src = nokaraSource;
-    dontBuild = true;
-    installPhase = ''
-      mkdir -p $out/share/plasma/plasmoids/com.n3thshan.nokara
-      cp -r metadata.json contents $out/share/plasma/plasmoids/com.n3thshan.nokara/
-    '';
+    id = "com.n3thshan.nokara";
   };
 in
 {

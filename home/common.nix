@@ -14,7 +14,7 @@
   # delta (Darwin Firefox configPath, notmuch defaults, zellij KDL
   # escaping, claude-code configDir — see its rl-2611.md) touches no option
   # this configuration uses; the Linux Firefox profile path is additionally
-  # pinned explicitly in home/research.nix. Revisit this comment whenever a
+  # pinned explicitly in home/applications/firefox/default.nix. Revisit this comment whenever a
   # module gains a state-version-dependent option.
   home.stateVersion = "26.11";
   # Replace Ubuntu's skeleton Bash startup files without Home Manager
@@ -30,10 +30,15 @@
     ".profile".force = true;
     ".bash_profile".force = true;
   };
-  # Remove Kubuntu 26.04's two /etc/skel onboarding links from the user's
+  # Remove Kubuntu 26.04's /etc/skel onboarding links from the user's
   # desktop. Keep this narrowly scoped; user-created desktop files are untouched.
   home.activation.removeKubuntuOnboardingLinks = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    rm -f -- "$HOME/Desktop/org.kubuntu.driver.manager.desktop" "$HOME/Desktop/org.kubuntu.web.home.desktop" "$HOME/Desktop/org.kfocus.web.howtos.desktop"
+    for name in org.kubuntu.driver.manager.desktop org.kubuntu.web.home.desktop org.kfocus.web.howtos.desktop; do
+      path="$HOME/Desktop/$name"
+      if [[ -L "$path" ]]; then
+        run rm -f -- "$path"
+      fi
+    done
   '';
 
   programs.home-manager.enable = true;
@@ -41,7 +46,7 @@
   # Keep the generic Linux integration that independent Nix applications
   # (Firefox, Zotero, Wofi) need on a non-NixOS desktop: the Nix profile's
   # share directories and session-variable script. The desktop stack itself
-  # is Kubuntu-owned; plasma.nix disables the Nix GPU driver integration.
+  # is Kubuntu-owned; home/desktop/default.nix disables the Nix GPU driver integration.
   targets.genericLinux.enable = true;
   fonts.fontconfig.enable = true;
   xdg.enable = true;

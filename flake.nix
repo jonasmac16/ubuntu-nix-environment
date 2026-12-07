@@ -58,7 +58,7 @@
           #    pinned Nix Qt/KF6/Plasma. Distro Plasma loads it as a
           #    documented, deliberate exception: plasma-manager's panel
           #    module installs the widget package into home.packages
-          #    automatically, and home/desktop/extensions.nix wires the QML import path
+          #    automatically, and home/desktop/startup.nix wires the QML import path
           #    through Plasma's own plasma-workspace/env mechanism. Live
           #    loading on the target Plasma 6.6 host remains a mandatory
           #    verification step, recorded in docs/kubuntu-migration.md.
