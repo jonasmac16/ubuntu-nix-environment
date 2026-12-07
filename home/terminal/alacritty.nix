@@ -6,13 +6,22 @@
       general.live_config_reload = true;
       env.TERM = "alacritty";
       window = {
-        dimensions = { columns = 132; lines = 50; };
-        padding = { x = 5; y = 5; };
+        dimensions = {
+          columns = 132;
+          lines = 50;
+        };
+        padding = {
+          x = 5;
+          y = 5;
+        };
         dynamic_padding = true;
         decorations = "Full";
         opacity = 1.0;
       };
-      scrolling = { history = 16384; multiplier = 3; };
+      scrolling = {
+        history = 16384;
+        multiplier = 3;
+      };
       font = {
         normal.family = "FiraCode Nerd Font Mono";
         bold.family = "FiraCode Nerd Font Mono";
@@ -22,13 +31,19 @@
         builtin_box_drawing = true;
       };
       cursor = {
-        style = { shape = "Block"; blinking = "Always"; };
+        style = {
+          shape = "Block";
+          blinking = "Always";
+        };
         blink_interval = 750;
         unfocused_hollow = true;
       };
       selection.save_to_clipboard = true;
       mouse.bindings = [
-        { mouse = "Middle"; action = "Paste"; }
+        {
+          mouse = "Middle";
+          action = "Paste";
+        }
       ];
       terminal.shell = {
         program = "/usr/bin/zsh";
