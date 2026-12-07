@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if (($# == 0)); then
+  echo "Usage: check-runtime-ownership PROFILE..." >&2
+  exit 2
+fi
+shopt -s nullglob
 for profile in "$@"; do
+  if [[ ! -d $profile ]]; then
+    echo "Missing profile: $profile" >&2
+    exit 1
+  fi
   for binary in konsole kate dolphin spectacle plasmashell kwin_wayland startplasma-wayland plasma-apply-colorscheme plasma-apply-desktoptheme plasma-apply-cursortheme kpackagetool6; do
     if [[ -e $profile/bin/$binary || -L $profile/bin/$binary ]]; then
       echo "Unexpected Nix desktop binary: $profile/bin/$binary" >&2
@@ -13,4 +22,26 @@ for profile in "$@"; do
       exit 1
     fi
   done
+  for asset in "$profile"/share/dbus-1/services/org.kde.* "$profile"/share/systemd/user/plasma*; do
+    echo "Unexpected Nix desktop service: $asset" >&2
+    exit 1
+  done
+  for applet in "$profile"/share/plasma/plasmoids/*; do
+    if [[ ${applet##*/} != luisbocanegra.panel.colorizer ]]; then
+      echo "Unexpected Nix profile plasmoid: $applet" >&2
+      exit 1
+    fi
+  done
+  if [[ -d $profile/lib/qt-6/qml ]]; then
+    modules=$(find -L "$profile/lib/qt-6/qml" -name qmldir ! -path '*/org/kde/plasma/panelcolorizer/qmldir' -print)
+    if [[ -n $modules ]]; then
+      printf 'Unexpected Nix QML modules:\n%s\n' "$modules" >&2
+      exit 1
+    fi
+  fi
+  session_vars=$profile/etc/profile.d/hm-session-vars.sh
+  if [[ -f $session_vars ]] && grep -Eq 'QT_PLUGIN_PATH|QML_IMPORT_PATH|QML2_IMPORT_PATH|XDG_CURRENT_DESKTOP|XKB_CONFIG_ROOT|NIX_XDG_DESKTOP_PORTAL_DIR|NIXOS_XDG_DESKTOP_PORTAL_CONFIG_DIR' "$session_vars"; then
+    echo "Unexpected desktop runtime environment in $session_vars" >&2
+    exit 1
+  fi
 done
