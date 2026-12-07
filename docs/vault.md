@@ -33,3 +33,34 @@ links in home/network-shares.nix. No shares are mounted or enabled.
 Before enabling, review mount paths, credentials, UID/GID, systemd unit
 names, NFS soft-mount risks, and any existing automounts. Remove the empty
 list/map placeholders when uncommenting. No live provisioning was tested.
+
+## Host Cachix cache
+
+The public cache needs only its verified signing key, not a read or write token.
+Obtain the public key from the cache owner's Cachix dashboard (or inspect
+`https://cachix.org/api/v1/cache/ubuntu-nix-environment` and verify it against
+that dashboard). On a trusted local machine, run:
+
+```sh
+nix develop --command ansible-vault edit ansible/vault/secrets.vault
+````
+
+Add the YAML variable `vault_cachix_public_key` with the full verified
+`ubuntu-nix-environment.cachix.org-1:...` signing key as a quoted string.
+Save the encrypted Vault, then run a full apply on each host:
+
+```sh
+./scripts/apply "$(hostname -s)" --check --diff
+./scripts/apply "$(hostname -s)"
+nix config show | grep -E '^(substituters|trusted-public-keys) ='
+```
+
+Ansible appends a managed block to /etc/nix/nix.conf, preserving existing
+settings and backing up the file when changed. It restarts nix-daemon only
+when the block changes, before the Home Manager build. Avoid running other
+Nix builds during the first apply. Missing Vault key leaves existing cache
+settings untouched (including in CI); malformed keys fail provisioning.
+The first bootstrap/development shell may still use upstream caches before
+Ansible runs. No cache write token belongs on a host. To disable the cache,
+remove the managed block manually and restart nix-daemon; removing the Vault
+variable alone does not remove existing trust.

@@ -87,7 +87,4 @@ by this workflow. Cachix may therefore take time to reclaim older data, and
 the total cache size can still exceed the three-root footprint when several
 pinned closures share dependencies or large applications.
 
-This change configures CI caching only. Client-side Nix daemon trust for the
-three Kubuntu machines is a separate Ansible configuration step and must
-include the cache's public signing key before local deployments can consume
-the cache directly.
+Host-side cache consumption is configured by Ansible using the verified public signing key in `vault_cachix_public_key`. See [Vault setup](vault.md#host-cachix-cache). No write token is installed on hosts.
