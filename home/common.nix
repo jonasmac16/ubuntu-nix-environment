@@ -29,6 +29,13 @@
     enable = true;
     # Ansible installs the stable distro login shell; Home Manager owns its configuration.
     package = null;
+    # Load the multi-user Nix environment before interactive integrations.
+    envExtra = ''
+      if [ -r /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh ]; then
+        . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
+      fi
+    '';
+
     enableCompletion = true;
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
