@@ -241,6 +241,23 @@
           - breeze_sddm_theme.stat.exists
         fail_msg: Install the Kubuntu Breeze SDDM theme before applying.
 
+    - name: Install the distro Zsh login shell
+      ansible.builtin.apt:
+        name: zsh
+        state: present
+        install_recommends: false
+
+    - name: Require the existing workstation account
+      ansible.builtin.getent:
+        database: passwd
+        key: jonas
+
+    - name: Set Zsh as the workstation login shell
+      ansible.builtin.user:
+        name: jonas
+        shell: /usr/bin/zsh
+        state: present
+
     - name: Prepare the blurred SDDM background
       ansible.builtin.import_tasks: tasks/sddm-wallpaper.yml
 

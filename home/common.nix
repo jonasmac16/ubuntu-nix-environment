@@ -13,8 +13,6 @@
     ".bashrc".force = true;
     ".profile".force = true;
     ".bash_profile".force = true;
-    ".zshrc".force = true;
-    ".zprofile".force = true;
   };
   home.activation.removeKubuntuOnboardingLinks = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     for name in org.kubuntu.driver.manager.desktop org.kubuntu.web.home.desktop org.kfocus.web.howtos.desktop; do
@@ -29,6 +27,8 @@
   programs.bash.enable = true;
   programs.zsh = {
     enable = true;
+    # Ansible installs the stable distro login shell; Home Manager owns its configuration.
+    package = null;
     enableCompletion = true;
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
