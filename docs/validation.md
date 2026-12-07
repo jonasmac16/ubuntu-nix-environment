@@ -389,8 +389,7 @@ notices, not playbook lint failures.
 - [Window Title Plasma 6.6+ fork](https://github.com/harunkrl/plasma6-window-title-applet)
 - [Home Manager non-NixOS integration](https://nix-community.github.io/home-manager/)
   and the pinned `targets/generic-linux` implementation
-- Official [Dracula GTK/KDE](https://github.com/dracula/gtk) and
-  [Konsole](https://github.com/dracula/konsole) sources
+- Official [Catppuccin GTK](https://github.com/catppuccin/gtk), [KDE](https://github.com/catppuccin/kde), [Konsole](https://github.com/catppuccin/konsole), [Alacritty](https://github.com/catppuccin/alacritty), and [KSyntaxHighlighting](https://github.com/catppuccin/ksyntaxhighlighting) sources
 - [Ubuntu 26.04 releases](https://releases.ubuntu.com/26.04/)
 - [Ubuntu Resolute archive](https://archive.ubuntu.com/ubuntu/dists/resolute/)
 - [Ubuntu system utility replacements: sudo-rs](https://ubuntu.com/server/docs/reference/other-tools/sudo-rs)

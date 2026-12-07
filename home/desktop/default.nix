@@ -10,10 +10,12 @@
   # and the whole Plasma workspace are Kubuntu packages; the Nix profile
   # deliberately contains no KDE application, portal or session binaries.
   imports = [
+    ./theme.nix
     ./appearance.nix
     ./extensions.nix
     ./startup.nix
     ./tools.nix
+    ./alacritty.nix
     ./panels.nix
     ./kwin/keybindings.nix
     ./kwin/rounded-corners.nix
@@ -89,7 +91,7 @@
         screenGapRight = 10;
         maximizeSoleTile = false;
         # Suppress native titlebar decorations on tiles; the Rounded Corners
-        # effect draws the Dracula outlines independently of decorations.
+        # effect draws the Catppuccin outlines independently of decorations.
         noTileBorder = true;
       };
     };

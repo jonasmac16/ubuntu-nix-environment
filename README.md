@@ -35,6 +35,8 @@ Run as `jonas`, not root. The apply performs preflight, Ansible provisioning, pi
 | `./scripts/update` | Update system packages and deploy the latest committed flake |
 | `./scripts/bootstrap` | Verify desktop prerequisites and install Nix if needed |
 | `./scripts/check` | Lint, evaluate and build all host configurations without activation |
+| `nix fmt` | Format all tracked Nix files |
+| `nix fmt -- --ci` | Check repository-wide Nix formatting (fails on changes) |
 | `./scripts/apply <host>` | Full local deployment |
 | `./scripts/apply <host> --check --diff` | Ansible simulation only |
 | `./scripts/apply --home-only` | User configuration only, after successful system provisioning |
@@ -42,6 +44,10 @@ Run as `jonas`, not root. The apply performs preflight, Ansible provisioning, pi
 | `./scripts/check-kubuntu` | Read-only post-activation checks |
 
 Home-only mode cannot be combined with Ansible options. Use a full apply when system prerequisites change. Repeat the full apply to check convergence; expect `changed=0` within the apt cache interval.
+
+## Desktop theme
+
+Catppuccin is the shared desktop palette. The default is **Mocha** with Peach accents. Switch `desktop.theme.catppuccin.flavor` (defined in `home/desktop/theme.nix`) to `mocha`, `macchiato`, `frappe`, or `latte`, then run `./scripts/check` and apply the configuration. GTK, Papirus icons, cursors, Plasma colours, Konsole, Kate, Wofi, Panel Colorizer, KWin outlines and Alacritty consume the same selection. The active workspace indicator remains Peach (`#fab387`) in every flavour. Alacritty uses 90% opacity and compositor blur; the top panel itself remains opaque.
 
 | Shortcut | Action |
 | --- | --- |

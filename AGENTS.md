@@ -33,7 +33,7 @@ This repository is a public, reproducible Kubuntu 26.04 LTS workstation configur
 ## Desktop And Hardware
 
 - Ansible owns login/PAM/SDDM *verification* and machine-specific system changes; Home Manager and plasma-manager own user desktop configuration. Keep Plasma, Qt and compiled widgets on the Kubuntu pin; the only Nix plugin loaded into Kubuntu Plasma is the single sanctioned extension documented in the Desktop Runtime Boundary above.
-- Prefer the official Dracula theme where available, configured declaratively. Do not sacrifice reliability, accessibility, or functionality for theming.
+- Prefer the shared Catppuccin theme configuration in `home/desktop/theme.nix`, with Mocha as the default and Latte, Frappé and Macchiato as selectable variants. Keep the Peach (`#fab387`) workspace highlight fixed across variants. Do not use a global theming framework that injects Nix-built KDE/Qt components into the Kubuntu-owned Plasma session.
 - Confirm actual hardware before adding graphics, laptop, touchscreen, convertible, or Wayland workarounds. Never move a host-specific workaround into common configuration without evidence.
 - Runtime behavior that requires a graphical session (session start, portals, extension loading, shortcuts in a live session) is verified on real Kubuntu hosts or VMs; generic CI never claims it. Mark unrun hardware tests unverified.
 

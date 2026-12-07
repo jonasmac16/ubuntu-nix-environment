@@ -55,10 +55,17 @@ Konsole/Kate preferences) and **data-only** extension assets under
 paths.
 
 The non-floating top panel contains PlasMusic Toolbar, Window Title Fork, flexible
-spacing, Nokara, system tray and clock. Panel Colorizer supplies
-Dracula panel colors. Plasma uses the official Dracula color scheme with
-Breeze components; Kate and Konsole also use Dracula. Wofi uses matching
-CSS.
+spacing, Nokara, system tray and clock. Panel Colorizer uses the selected
+Catppuccin Base/foreground; Plasma uses a generated Catppuccin Peach KColorScheme
+with distro Breeze components. GTK uses Catppuccin GTK, Papirus icons and
+Catppuccin cursors. Konsole, Kate syntax highlighting, Wofi and Alacritty
+share the same flavour palette. The active Nokara workspace pill remains
+Peach (`#fab387`) with a dark foreground across all four variants.
+
+`desktop.theme.catppuccin.flavor` selects `mocha` (default), `macchiato`,
+`frappe` or `latte`. `home/desktop/catppuccin-palette.nix` is the canonical
+palette mapping for generated desktop assets. Alacritty is set to 90% opacity
+with compositor blur; the panel remains opaque.
 
 > **Extension ownership:** Kröhnkite, Window Title, PlasMusic Toolbar and
 > **Nokara** are pure data and ship as pinned user assets under
@@ -494,7 +501,7 @@ After a real login, verify (the runbook's checklist has the full list):
   matrix) — not a silent failure.
 - **Kara is gone**: it no longer renders, no longer loads and no longer
   appears in the activated Nix profile.
-- Dracula scheme, panel layout, wallpaper on all outputs, Konsole/Kate
+- Catppuccin Peach scheme, panel layout, wallpaper on all outputs, Konsole/Kate
   settings; lock/unlock uses the distro PAM stack.
 - Audio, network, suspend/resume and external monitors.
 
