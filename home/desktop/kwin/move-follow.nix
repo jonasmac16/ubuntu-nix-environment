@@ -1,5 +1,30 @@
-{ pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
+  # Qt reports shifted number-row symbols rather than Shift+digit.
+  shiftedKeys = [
+    [ "Meta+!" ]
+    [
+      "Meta+@"
+      "Meta+\""
+    ]
+    [
+      "Meta+#"
+      "Meta+£"
+    ]
+    [ "Meta+$" ]
+    [ "Meta+%" ]
+    [ "Meta+^" ]
+    [ "Meta+&" ]
+    [ "Meta+*" ]
+    [ "Meta+(" ]
+    [ "Meta+)" ]
+  ];
+  desktopCount = builtins.length config.programs.plasma.kwin.virtualDesktops.names;
   moveAndFollow = pkgs.runCommand "kwin-move-and-follow" { } ''
         mkdir -p "$out/contents/code"
         cat > "$out/metadata.json" <<'EOF'
@@ -27,7 +52,7 @@ let
 
     for (let index = 0; index < desktopLimit; index++) {
         const number = index + 1;
-        const key = number === 10 ? "Meta+Shift+0" : "Meta+Shift+" + number;
+        const key = ${builtins.toJSON (map builtins.head shiftedKeys)}[index];
         const title = "Move window to desktop " + number + " and follow";
 
         registerShortcut(title, title, key, function () {
@@ -51,6 +76,12 @@ in
   # Deploy a native KWin script. This replaces the older third-party script
   # and the plasma-manager command-launcher workaround.
   xdg.dataFile."kwin/scripts/move-and-follow".source = moveAndFollow;
+  programs.plasma.shortcuts.kwin = lib.listToAttrs (
+    lib.imap1 (number: keys: {
+      name = "Move window to desktop ${toString number} and follow";
+      value = if number <= desktopCount then keys else [ ];
+    }) shiftedKeys
+  );
   programs.plasma.configFile."kwinrc".Plugins = {
     "move-and-followEnabled" = true;
     "move-windows-to-desktopsEnabled" = false;
