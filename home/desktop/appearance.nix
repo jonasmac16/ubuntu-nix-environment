@@ -56,7 +56,7 @@ in
   '';
 
   programs.plasma = {
-    configFile."konsolerc"."Desktop Entry".DefaultProfile = "Dracula.profile";
+    configFile."konsolerc"."Desktop Entry".DefaultProfile = lib.mkForce "Dracula.profile";
     configFile."kdeglobals".General.TerminalApplication = "alacritty";
     configFile."kdeglobals".General.TerminalService = "Alacritty.desktop";
     workspace = {
