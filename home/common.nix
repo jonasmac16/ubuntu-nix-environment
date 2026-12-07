@@ -5,6 +5,7 @@
     # ./network-shares.nix # NAS shares remain disabled.
     ./applications
     ./shell
+    ./terminal
   ];
   home.username = "jonas";
   home.homeDirectory = "/home/jonas";
