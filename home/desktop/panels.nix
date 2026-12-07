@@ -31,11 +31,11 @@
               inactiveText = "○";
               activeTextYOffset = 0;
               dotSizeCustom = 14;
-              spacingHorizontal = 10;
+              spacingHorizontal = 16;
               spacingVertical = 4;
               boldOnActive = true;
               italicOnActive = false;
-              highlightOnActive = false; # Highlight the number itself, not its background.
+              highlightOnActive = true;
               middleButtonCommand = "Grid View";
             };
           }

@@ -62,11 +62,11 @@ let
     version = "v1-unstable-${nokaraSource.shortRev}";
     src = nokaraSource;
     id = "com.n3thshan.nokara";
-    # Upstream has no active foreground color option.
+    # Upstream has no active background color option.
     postPatch = ''
       substituteInPlace contents/ui/DesktopRepresentation.qml \
-        --replace-fail 'color: Kirigami.Theme.textColor' \
-          'color: isActive && !isAddButton && indicatorType === 1 ? "#ffb86c" : Kirigami.Theme.textColor'
+        --replace-fail 'color: Kirigami.Theme.highlightColor' \
+          'color: isActive && !isAddButton ? "#ffb86c" : Kirigami.Theme.highlightColor'
     '';
   };
 in
