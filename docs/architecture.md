@@ -124,6 +124,10 @@ Zotero 10.0.4 bundles Firefox ESR 140.17.0esr, which reached end of life on
 2026-10-13. `flake.nix` carries a single exact `permittedInsecurePackages`
 exception for that runtime; remove it once Zotero's package uses a supported ESR.
 
+### Optional Rounded Corners effect
+
+Ansible may skip the native effect when its package is unpublished. The login script checks the installed distro package before contacting KWin, waits up to 15 seconds for the effects D-Bus interface, and reports an installed effect that fails to load. Missing optional packages do not fail startup. The desired KConfig settings remain declarative. `scripts/test-plasma-startup.py` exercises absence, readiness timeout, already-loaded, successful load and failed load with command stubs; live ABI compatibility remains a host acceptance check.
+
 ## Deployment internals
 
 Scripts work from any directory. Bootstrap verifies the distro Plasma
