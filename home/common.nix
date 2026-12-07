@@ -49,7 +49,6 @@
     enableCompletion = true;
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
-    dotDir = ".config/zsh";
     history = {
       path = "$HOME/.local/share/zsh/history";
       size = 50000;
