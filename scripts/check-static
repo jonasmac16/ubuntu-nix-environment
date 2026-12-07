@@ -2,6 +2,10 @@
 set -euo pipefail
 repo=$1
 python3 "$repo/scripts/test-deployment.py"
+python3 "$repo/scripts/test-plasma-startup.py"
+shellcheck "$repo/home/desktop/kwin/restore-rounded-corners.sh"
+shfmt -d -i 2 -ci "$repo/home/desktop/kwin/restore-rounded-corners.sh"
+bash -n "$repo/home/desktop/kwin/restore-rounded-corners.sh"
 shellcheck "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu,cache-home-manager-closures}
 shfmt -d -i 2 -ci "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu,cache-home-manager-closures}
 for script in "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu,cache-home-manager-closures}; do bash -n "$script"; done
