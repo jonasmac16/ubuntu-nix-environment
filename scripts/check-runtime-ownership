@@ -10,7 +10,7 @@ for profile in "$@"; do
     echo "Missing profile: $profile" >&2
     exit 1
   fi
-  for binary in konsole kate dolphin spectacle plasmashell kwin_wayland startplasma-wayland plasma-apply-colorscheme plasma-apply-desktoptheme plasma-apply-cursortheme kpackagetool6; do
+  for binary in alacritty konsole kate dolphin spectacle plasmashell kwin_wayland startplasma-wayland plasma-apply-colorscheme plasma-apply-desktoptheme plasma-apply-cursortheme kpackagetool6; do
     if [[ -e $profile/bin/$binary || -L $profile/bin/$binary ]]; then
       echo "Unexpected Nix desktop binary: $profile/bin/$binary" >&2
       exit 1

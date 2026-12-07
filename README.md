@@ -51,7 +51,7 @@ Home Manager configures both Bash and Zsh while leaving the Zsh executable owned
 
 ## Desktop theme
 
-Catppuccin is the shared desktop palette. The default is **Mocha** with Peach accents. Switch `desktop.theme.catppuccin.flavor` (defined in `home/desktop/theme.nix`) to `mocha`, `macchiato`, `frappe`, or `latte`, then run `./scripts/check` and apply the configuration. GTK, Papirus icons, cursors, Plasma colours, Konsole, Kate, Wofi, Panel Colorizer, KWin outlines and Alacritty consume the same selection. The active workspace indicator remains Peach (`#fab387`) in every flavour. Alacritty uses 90% opacity and compositor blur; the top panel itself remains opaque.
+Catppuccin is the shared desktop palette. The default is **Mocha** with Peach accents. Switch `desktop.theme.catppuccin.flavor` (defined in `home/desktop/theme.nix`) to `mocha`, `macchiato`, `frappe`, or `latte`, then run `./scripts/check` and apply the configuration. GTK, Papirus icons, cursors, Plasma colours, Konsole, Kate, Wofi, Panel Colorizer, KWin outlines and Alacritty consume the same selection. The active workspace indicator remains Peach (`#fab387`) in every flavour. Alacritty is installed by Ansible from Ubuntu apt; Home Manager manages only its configuration and theme data. Use a full apply for this migration. Alacritty uses 90% opacity and compositor blur; the top panel itself remains opaque.
 
 | Shortcut | Action |
 | --- | --- |

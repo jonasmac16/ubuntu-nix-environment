@@ -1,5 +1,6 @@
 {
   config,
+  pkgs,
   ...
 }:
 let
@@ -8,8 +9,11 @@ in
 {
   programs.alacritty = {
     enable = true;
-    theme = "catppuccin_${flavor}";
+    # The native theme option reads package.version, which is unavailable
+    # when the executable is owned by Ubuntu. Import only the theme data.
+    package = null;
     settings = {
+      general.import = [ "${pkgs.alacritty-theme}/share/alacritty-theme/catppuccin_${flavor}.toml" ];
       window = {
         opacity = 0.90;
         blur = true;
