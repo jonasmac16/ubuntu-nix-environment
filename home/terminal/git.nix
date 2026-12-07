@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ ... }:
 {
   programs.git = {
     enable = true;
@@ -37,5 +37,4 @@
       "result*"
     ];
   };
-  home.packages = [ pkgs.git ];
 }

@@ -11,33 +11,35 @@
       sort_sensitive = false;
       sort_reverse = false;
     };
-    theme.manager = {
-      cwd.fg = dracula.cyan;
-      hovered = {
-        fg = dracula.background;
-        bg = dracula.purple;
-        bold = true;
-      };
-      preview_hovered = {
-        fg = dracula.background;
-        bg = dracula.purple;
-      };
-      find_keyword = {
-        fg = dracula.orange;
-        bold = true;
-      };
-      find_position.fg = dracula.pink;
-      marker_selected = {
-        fg = dracula.green;
-        bg = dracula.green;
-      };
-      marker_copied = {
-        fg = dracula.yellow;
-        bg = dracula.yellow;
-      };
-      marker_cut = {
-        fg = dracula.red;
-        bg = dracula.red;
+    theme = {
+      mgr = {
+        cwd.fg = dracula.cyan;
+        hovered = {
+          fg = dracula.background;
+          bg = dracula.purple;
+          bold = true;
+        };
+        preview_hovered = {
+          fg = dracula.background;
+          bg = dracula.purple;
+        };
+        find_keyword = {
+          fg = dracula.orange;
+          bold = true;
+        };
+        find_position.fg = dracula.pink;
+        marker_selected = {
+          fg = dracula.green;
+          bg = dracula.green;
+        };
+        marker_copied = {
+          fg = dracula.yellow;
+          bg = dracula.yellow;
+        };
+        marker_cut = {
+          fg = dracula.red;
+          bg = dracula.red;
+        };
       };
     };
   };
