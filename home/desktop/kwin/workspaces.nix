@@ -1,8 +1,8 @@
 { config, lib, ... }:
 let
   cfg = config.desktop.workspaces;
-  profiles = import ./plasma-workspace-profiles.nix;
-  applications = import ./plasma-workspace-applications.nix;
+  profiles = import ./workspace-profiles.nix;
+  applications = import ./workspace-applications.nix;
   profile = profiles.${cfg.profile};
   names = map (desktop: desktop.name) profile.desktops;
   assignedApps = lib.concatMap (desktop: desktop.apps) profile.desktops;

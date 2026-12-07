@@ -2,7 +2,7 @@
 
 {
   imports = [
-    ../laptop-power.nix
+    ../profiles/laptop.nix
     ../profiles/research.nix
   ];
 

@@ -1,7 +1,7 @@
 { lib, ... }:
 {
   imports = [
-    ./plasma.nix
+    ./desktop
     # ./network-shares.nix # NAS shares remain disabled.
     ./applications
   ];

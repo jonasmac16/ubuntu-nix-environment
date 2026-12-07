@@ -6,15 +6,15 @@
   # and the whole Plasma workspace are Kubuntu packages; the Nix profile
   # deliberately contains no KDE application, portal or session binaries.
   imports = [
-    ./desktop/appearance.nix
-    ./desktop/extensions.nix
-    ./desktop/startup.nix
-    ./desktop/tools.nix
-    ./desktop/panels.nix
-    ./plasma-keybindings.nix
-    ./plasma-rounded-corners.nix
-    ./plasma-workspaces.nix
-    ./plasma-move-follow.nix
+    ./appearance.nix
+    ./extensions.nix
+    ./startup.nix
+    ./tools.nix
+    ./panels.nix
+    ./kwin/keybindings.nix
+    ./kwin/rounded-corners.nix
+    ./kwin/workspaces.nix
+    ./kwin/move-follow.nix
   ];
   home.packages = [
     pkgs.noto-fonts

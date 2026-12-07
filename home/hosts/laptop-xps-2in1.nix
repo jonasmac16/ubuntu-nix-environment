@@ -1,7 +1,7 @@
 { ... }:
 
 {
-  imports = [ ../laptop-power.nix ];
+  imports = [ ../profiles/laptop.nix ];
 
   desktop.workspaces.profile = "minimal";
 
