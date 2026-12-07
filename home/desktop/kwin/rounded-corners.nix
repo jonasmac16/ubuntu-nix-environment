@@ -4,12 +4,19 @@
 }:
 let
   palette = (import ../catppuccin-palette.nix).${config.desktop.theme.catppuccin.flavor};
-  rgb = color:
+  rgb =
+    color:
     let
       hex = builtins.substring 1 6 color;
       part = index: builtins.fromJSON "0x${builtins.substring index 2 hex}";
     in
-    builtins.concatStringsSep "," (map (index: toString (part index)) [ 0 2 4 ]);
+    builtins.concatStringsSep "," (
+      map (index: toString (part index)) [
+        0
+        2
+        4
+      ]
+    );
 in
 {
   programs.plasma.startup.startupScript.restore-rounded-corners = {

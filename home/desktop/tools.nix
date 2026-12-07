@@ -52,7 +52,8 @@ in
     };
   };
 
-  xdg.dataFile."konsole/catppuccin-${flavor}.colorscheme".source = ./themes/catppuccin-${flavor}.colorscheme;
+  xdg.dataFile."konsole/catppuccin-${flavor}.colorscheme".source =
+    ./themes/catppuccin-${flavor}.colorscheme;
 
   programs.kate = {
     enable = true;

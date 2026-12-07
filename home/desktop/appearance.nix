@@ -13,8 +13,7 @@ let
   };
 
   blurredWallpaper =
-    pkgs.runCommand "blurred-lockscreen-wallpaper.png"
-      { nativeBuildInputs = [ pkgs.imagemagick ]; }
+    pkgs.runCommand "blurred-lockscreen-wallpaper.png" { nativeBuildInputs = [ pkgs.imagemagick ]; }
       ''
         magick "${wallpaper}" -blur 0x20 "$out"
       '';
@@ -27,12 +26,14 @@ let
   };
 
   cursorName = "catppuccin-${flavor}-peach-cursors";
-  cursorTheme = pkgs.catppuccin-cursors.${flavor}Peach;
+  cursorTheme = pkgs.catppuccin-cursors.${flavor} Peach;
   papirus = pkgs.catppuccin-papirus-folders.override {
     inherit flavor;
     accent = "peach";
   };
-  gtkFlavor = lib.toUpper (builtins.substring 0 1 flavor) + builtins.substring 1 (builtins.stringLength flavor) flavor;
+  gtkFlavor =
+    lib.toUpper (builtins.substring 0 1 flavor)
+    + builtins.substring 1 (builtins.stringLength flavor) flavor;
 in
 {
   xdg.configFile."gtk-3.0/settings.ini".force = true;
@@ -72,7 +73,9 @@ in
     configFile."kdeglobals".Icons.Theme = if flavor == "latte" then "Papirus-Light" else "Papirus-Dark";
     startup.startupScript.apply-icons = {
       text = ''
-        /usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons ${if flavor == "latte" then "Papirus-Light" else "Papirus-Dark"}
+        /usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons ${
+          if flavor == "latte" then "Papirus-Light" else "Papirus-Dark"
+        }
       '';
       priority = 2;
     };
