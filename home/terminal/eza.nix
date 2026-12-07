@@ -4,12 +4,20 @@
   pkgs,
   ...
 }:
+let
+  palette = (import ../desktop/catppuccin-palette.nix).${config.desktop.theme.catppuccin.flavor};
+in
 {
   programs.eza = {
     enable = true;
     enableBashIntegration = config.programs.bash.enable;
     enableZshIntegration = config.programs.zsh.enable;
     colors = "auto";
+    theme = {
+      filekinds.directory.foreground = palette.mauve;
+      extensions.nix.foreground = palette.teal;
+      extensions.md.foreground = palette.yellow;
+    };
     extraOptions = [
       "--group-directories-first"
       "--header"

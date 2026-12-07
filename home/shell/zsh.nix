@@ -18,9 +18,7 @@
       expireDuplicatesFirst = true;
     };
     shellAliases = {
-      ll = "ls -alF";
-      la = "ls -A";
-      l = "ls -CF";
+      l = "eza";
     };
     initContent = lib.mkBefore ''
       # Initialize Nix for interactive Zsh sessions on this multi-user host.
