@@ -111,15 +111,21 @@
       formatter.${system} = pkgs.nixfmt;
       # Build every host's selected configuration without asserting specific
       # desktop preferences, applications, widgets or shortcut assignments.
-      checks.${system} = {
-        workstation-orcrb = self.homeConfigurations.workstation-orcrb.activationPackage;
-        laptop-xps = self.homeConfigurations.laptop-xps.activationPackage;
-        laptop-xps-2in1 = self.homeConfigurations.laptop-xps-2in1.activationPackage;
-        runtime-ownership = pkgs.runCommand "kubuntu-runtime-ownership" { } ''
-          bash ${./scripts/check-runtime-ownership} ${builtins.concatStringsSep " " (map (host: toString self.homeConfigurations.${host}.config.home.path) hosts)}
-          touch "$out"
-        '';
-      };
+      checks.${system} = builtins.listToAttrs (
+        map (hostname: {
+          name = hostname;
+          value = self.homeConfigurations.${hostname}.activationPackage;
+        }) hosts
+        ++ [
+          {
+            name = "runtime-ownership";
+            value = pkgs.runCommand "kubuntu-runtime-ownership" { } ''
+              bash ${./scripts/check-runtime-ownership} ${builtins.concatStringsSep " " (map (host: toString self.homeConfigurations.${host}.config.home.path) hosts)}
+              touch "$out"
+            '';
+          }
+        ]
+      );
       devShells.${system}.default = pkgs.mkShell {
         packages = with pkgs; [
           ansible
