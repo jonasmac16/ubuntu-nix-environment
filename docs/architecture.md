@@ -399,7 +399,7 @@ configuration**; distro-level rollback uses apt and the previous kernel, as
 
 ## Validation and CI
 
-The `runtime-ownership` flake check inspects all three built Home Manager profiles for forbidden KDE desktop executables and session directories. This is independent of user preferences and complements the on-host postflight. Onboarding cleanup removes only symlinks at the three known Kubuntu desktop paths and respects Home Manager dry-run mode; regular user files at those paths are preserved.
+The `runtime-ownership` flake check inspects all three built Home Manager profiles for forbidden KDE desktop executables, session directories, D-Bus services, Plasma systemd units, unexpected plasmoids and QML modules, and global session environment overrides. Panel Colorizer remains the only allowed profile plasmoid and QML module. The static test suite exercises this policy with isolated profile fixtures and tests the Plasma startup runner's ordering, restart deduplication and failure propagation. This is independent of user preferences and complements the on-host postflight. Onboarding cleanup removes only symlinks at the three known Kubuntu desktop paths and respects Home Manager dry-run mode; regular user files at those paths are preserved.
 
 The weekly flake-lock updater validates candidate inputs and applies Ansible in a disposable Kubuntu environment. Trusted workflows publish Home Manager runtime closures to Cachix with rolling per-host pins. See [dependency updates](flake-updates.md).
 
