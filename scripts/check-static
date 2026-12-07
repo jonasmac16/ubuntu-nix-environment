@@ -7,9 +7,9 @@ python3 "$repo/scripts/test-runtime-ownership.py"
 shellcheck "$repo/home/desktop/kwin/restore-rounded-corners.sh"
 shfmt -d -i 2 -ci "$repo/home/desktop/kwin/restore-rounded-corners.sh"
 bash -n "$repo/home/desktop/kwin/restore-rounded-corners.sh"
-shellcheck "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu,cache-home-manager-closures,check-runtime-ownership}
-shfmt -d -i 2 -ci "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu,cache-home-manager-closures,check-runtime-ownership}
-for script in "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu,cache-home-manager-closures,check-runtime-ownership}; do bash -n "$script"; done
+shellcheck "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu,cache-home-manager-closures,check-runtime-ownership,update
+shfmt -d -i 2 -ci "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu,cache-home-manager-closures,check-runtime-ownership,update
+for script in "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu,cache-home-manager-closures,check-runtime-ownership,update; do bash -n "$script"; done
 find "$repo/home" -type f -name '*.nix' -print0 | xargs -0 nixfmt --check
 nixfmt --check "$repo/flake.nix"
 yamllint -c "$repo/.yamllint" "$repo/ansible" \

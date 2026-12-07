@@ -32,6 +32,7 @@ Run as `jonas`, not root. The apply performs preflight, Ansible provisioning, pi
 
 | Command | Purpose |
 | --- | --- |
+| `./scripts/update` | Update system packages and deploy the latest committed flake |
 | `./scripts/bootstrap` | Verify desktop prerequisites and install Nix if needed |
 | `./scripts/check` | Lint, evaluate and build all host configurations without activation |
 | `./scripts/apply <host>` | Full local deployment |
@@ -68,6 +69,8 @@ See [architecture](docs/architecture.md#desktop-and-workspaces) for workspace te
 
 ## Updates and rollback
 
+For routine host updates, run `./scripts/update` as `jonas` from a clean `kubuntu` checkout. It fast-forwards from origin, previews and installs apt upgrades without removals, then runs a full apply using the committed lockfile. Review the apt prompt and reboot if requested. It does not merge pending dependency PRs.
+
 Normal deployments preserve `flake.lock`. Review the [automated dependency update workflow](docs/flake-updates.md), or explicitly update and validate:
 
 ```sh
@@ -77,7 +80,7 @@ git diff -- flake.lock
 ./scripts/apply "$(hostname -s)"
 ```
 
-Keep Ubuntu package/security updates separate. Do not change `home.stateVersion` as part of routine updates.
+Ubuntu package updates and Nix dependency pin changes remain separate transactions, even when orchestrated by the update script. Do not change `home.stateVersion` as part of routine updates.
 
 For user configuration rollback, run `home-manager generations` and execute the desired generation's `activate` script, then re-run the Ansible baseline and log out/in. Keep the previous generation until the new session is verified. Home Manager rollback does not revert apt packages, kernels, SDDM, PAM or network configuration; see [rollback boundaries](docs/kubuntu-migration.md#6-rollback-boundaries).
 

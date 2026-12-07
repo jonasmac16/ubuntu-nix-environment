@@ -88,3 +88,7 @@ the total cache size can still exceed the three-root footprint when several
 pinned closures share dependencies or large applications.
 
 Host-side cache consumption is configured by Ansible using the verified public signing key in `vault_cachix_public_key`. See [Vault setup](vault.md#host-cachix-cache). No write token is installed on hosts.
+
+## Updating a deployed host
+
+Run `./scripts/update` as `jonas` on a supported host. It requires a clean `kubuntu` checkout, fetches and fast-forwards from origin, runs Kubuntu preflight, refreshes APT and previews then installs upgrades with `--no-remove --with-new-pkgs`, and invokes the full apply. APT may hold back packages requiring removals; no release upgrade, autoremove, automatic reboot or local flake update is performed. The committed branch is consumed, not a pending weekly PR; the script does not independently verify GitHub CI status. A failure stops later stages but does not roll back completed Git or APT changes. Review the existing KWin compatibility guard and reboot if required.
