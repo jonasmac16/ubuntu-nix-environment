@@ -115,3 +115,5 @@ Passing CI does not certify a live Plasma session or physical hardware.
 | [Validation](docs/validation.md) | Evidence, upstream references and test boundaries |
 | [Vault usage](docs/vault.md) / [migration](docs/vault-migration.md) | Secret provisioning |
 | [Repository instructions](AGENTS.md) | Maintenance constraints |
+
+The flake checks also evaluate each host with all four Catppuccin flavours. These matrix checks evaluate activation derivations without building alternate generations; the normal host checks still build the selected configurations.
