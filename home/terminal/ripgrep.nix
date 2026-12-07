@@ -1,4 +1,5 @@
-_: {
+{ dracula, ... }:
+{
   programs.ripgrep = {
     enable = true;
     arguments = [

@@ -32,11 +32,9 @@
       "#ffffff"
     ];
   };
-
   home.sessionVariables = {
     COLORTERM = "truecolor";
     MICRO_TRUECOLOR = "1";
     BAT_THEME = "Dracula";
-    EZA_COLORS = "di=38;2;189;147;249:*.nix=38;2;139;233;253:*.md=38;2;241;250;140";
   };
 }
