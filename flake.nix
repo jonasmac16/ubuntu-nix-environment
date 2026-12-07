@@ -116,7 +116,12 @@
           name = hostname;
           value = self.homeConfigurations.${hostname}.activationPackage;
         }) hosts
-      );
+      ) // {
+        runtime-ownership = pkgs.runCommand "kubuntu-runtime-ownership" { } ''
+          bash ${./scripts/check-runtime-ownership} ${builtins.concatStringsSep " " (map (host: toString self.homeConfigurations.${host}.config.home.path) hosts)}
+          touch "$out"
+        '';
+      };
       devShells.${system}.default = pkgs.mkShell {
         packages = with pkgs; [
           ansible

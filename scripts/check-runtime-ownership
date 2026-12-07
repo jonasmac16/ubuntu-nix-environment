@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+for profile in "$@"; do
+  for binary in konsole kate dolphin spectacle plasmashell kwin_wayland startplasma-wayland plasma-apply-colorscheme plasma-apply-desktoptheme plasma-apply-cursortheme kpackagetool6; do
+    if [[ -e $profile/bin/$binary || -L $profile/bin/$binary ]]; then
+      echo "Unexpected Nix desktop binary: $profile/bin/$binary" >&2
+      exit 1
+    fi
+  done
+  for directory in share/kwin share/wayland-sessions; do
+    if [[ -e $profile/$directory || -L $profile/$directory ]]; then
+      echo "Unexpected Nix desktop directory: $profile/$directory" >&2
+      exit 1
+    fi
+  done
+done
