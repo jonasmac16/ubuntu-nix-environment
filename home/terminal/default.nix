@@ -44,8 +44,8 @@
     hr = ''${pkgs.hr}/bin/hr "─━"'';
     ip = "${pkgs.iproute2}/bin/ip --color --brief";
     lsusb = "${pkgs.cyme}/bin/cyme --headings";
-    rsync-copy = ''${pkgs.rsync}/bin/rsync --archive --block-size=131072 --human-readable --info=progress2 --inplace --no-compress --partial --stats'';
-    rsync-mirror = ''${pkgs.rsync}/bin/rsync --archive --block-size=131072 --delete --human-readable --info=progress2 --no-compress --inplace --partial --stats'';
+    rsync-copy = "${pkgs.rsync}/bin/rsync --archive --block-size=131072 --human-readable --info=progress2 --inplace --no-compress --partial --stats";
+    rsync-mirror = "${pkgs.rsync}/bin/rsync --archive --block-size=131072 --delete --human-readable --info=progress2 --no-compress --inplace --partial --stats";
     speedtest = "${pkgs.speedtest-go}/bin/speedtest-go";
   };
 }

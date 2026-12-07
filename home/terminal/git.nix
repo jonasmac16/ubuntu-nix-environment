@@ -30,7 +30,12 @@
         untracked = "cyan";
       };
     };
-    ignores = [ "*.log" "*.out" ".DS_Store" "result*" ];
+    ignores = [
+      "*.log"
+      "*.out"
+      ".DS_Store"
+      "result*"
+    ];
   };
   home.packages = [ pkgs.git ];
 }
