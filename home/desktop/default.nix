@@ -1,4 +1,8 @@
-{ pkgs, ... }:
+{
+  lib,
+  pkgs,
+  ...
+}:
 {
   # Independent user applications, plus the Nix-managed extension package
   # installed automatically by plasma-manager's panel module (Panel Colorizer
@@ -36,24 +40,24 @@
       "kwinrc".Plugins = {
         krohnkiteEnabled = true;
       };
-      "kwinrc".ElectricBorders = {
-        Bottom = "None";
-        BottomLeft = "None";
-        BottomRight = "None";
-        Left = "None";
-        Right = "None";
-        Top = "None";
-        TopLeft = "None";
-        TopRight = "None";
-      };
+      "kwinrc".ElectricBorders = lib.genAttrs [
+        "Bottom"
+        "BottomLeft"
+        "BottomRight"
+        "Left"
+        "Right"
+        "Top"
+        "TopLeft"
+        "TopRight"
+      ] (_: "None");
       # Edge-triggered effects have separate KWin bindings from the
       # physical border actions above. Empty IntLists mean ElectricNone.
-      "kwinrc".TouchEdges = {
-        Bottom = "None";
-        Left = "None";
-        Right = "None";
-        Top = "None";
-      };
+      "kwinrc".TouchEdges = lib.genAttrs [
+        "Bottom"
+        "Left"
+        "Right"
+        "Top"
+      ] (_: "None");
       "kwinrc"."Effect-overview" = {
         # KConfig IntList values are cleared with an empty scalar, not a Nix list.
         BorderActivate = "";
