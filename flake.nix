@@ -96,7 +96,8 @@
             plasma-manager.homeModules.plasma-manager
             ./home/common.nix
             ./home/hosts/${hostname}.nix
-          ] ++ extraModules;
+          ]
+          ++ extraModules;
         };
     in
     {

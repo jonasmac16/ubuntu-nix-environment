@@ -18,10 +18,9 @@ let
   ];
   themeCss =
     file:
-    builtins.replaceStrings
-      (map (name: palettes.mocha.${name}) colorNames)
-      (map (name: palette.${name}) colorNames)
-      (builtins.readFile file);
+    builtins.replaceStrings (map (name: palettes.mocha.${name}) colorNames) (map (
+      name: palette.${name}
+    ) colorNames) (builtins.readFile file);
   colorScheme = if flavor == "latte" then "light" else "dark";
 in
 {
