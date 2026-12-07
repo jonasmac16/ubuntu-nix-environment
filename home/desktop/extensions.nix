@@ -41,9 +41,10 @@ let
       version,
       src,
       id,
+      postPatch ? "",
     }:
     pkgs.stdenvNoCC.mkDerivation {
-      inherit pname version src;
+      inherit pname version src postPatch;
       dontBuild = true;
       installPhase = ''
         mkdir -p "$out/share/plasma/plasmoids/${id}"
@@ -61,6 +62,12 @@ let
     version = "v1-unstable-${nokaraSource.shortRev}";
     src = nokaraSource;
     id = "com.n3thshan.nokara";
+    # Upstream has no active foreground color option.
+    postPatch = ''
+      substituteInPlace contents/ui/DesktopRepresentation.qml \
+        --replace-fail 'color: Kirigami.Theme.textColor' \
+          'color: isActive && !isAddButton && indicatorType === 1 ? "#ffb86c" : Kirigami.Theme.textColor'
+    '';
   };
 in
 {

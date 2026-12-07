@@ -30,12 +30,12 @@
               activeText = "●";
               inactiveText = "○";
               activeTextYOffset = 0;
-              dotSizeCustom = 12;
+              dotSizeCustom = 14;
               spacingHorizontal = 10;
               spacingVertical = 4;
               boldOnActive = true;
               italicOnActive = false;
-              highlightOnActive = true;
+              highlightOnActive = false; # Highlight the number itself, not its background.
               middleButtonCommand = "Grid View";
             };
           }
