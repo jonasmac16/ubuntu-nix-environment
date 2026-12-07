@@ -43,6 +43,10 @@ Run as `jonas`, not root. The apply performs preflight, Ansible provisioning, pi
 
 Home-only mode cannot be combined with Ansible options. Use a full apply when system prerequisites change. Repeat the full apply to check convergence; expect `changed=0` within the apt cache interval.
 
+## Desktop theme
+
+Catppuccin is the shared desktop palette. The default is **Mocha** with Peach accents. Switch `desktop.theme.catppuccin.flavor` (defined in `home/desktop/theme.nix`) to `mocha`, `macchiato`, `frappe`, or `latte`, then run `./scripts/check` and apply the configuration. GTK, Papirus icons, cursors, Plasma colours, Konsole, Kate, Wofi, Panel Colorizer, KWin outlines and Alacritty consume the same selection. The active workspace indicator remains Peach (`#fab387`) in every flavour. Alacritty uses 90% opacity and compositor blur; the top panel itself remains opaque.
+
 | Shortcut | Action |
 | --- | --- |
 | Meta+D | Wofi application launcher |

@@ -1,14 +1,23 @@
-{ ... }:
 {
-  # Reconcile the effect after the global theme and desktop scripts run.
-  # Use distro KWin over D-Bus, never a Nix-built native plugin.
+  config,
+  ...
+}:
+let
+  palette = (import ../catppuccin-palette.nix).${config.desktop.theme.catppuccin.flavor};
+  rgb = color:
+    let
+      hex = builtins.substring 1 6 color;
+      part = index: builtins.fromJSON "0x${builtins.substring index 2 hex}";
+    in
+    builtins.concatStringsSep "," (map (index: toString (part index)) [ 0 2 4 ]);
+in
+{
   programs.plasma.startup.startupScript.restore-rounded-corners = {
     priority = 8;
     runAlways = true;
     text = builtins.readFile ./restore-rounded-corners.sh;
   };
 
-  # The native effect is installed by Ansible against distro KWin.
   programs.plasma.configFile."kwinrc" = {
     Plugins.kwin4_effect_shapecornersEnabled = true;
     "Round-Corners" = {
@@ -17,9 +26,8 @@
       UseSquircleShape = false;
       OutlineThickness = 2;
       InactiveOutlineThickness = 2;
-      # KConfig QColor uses comma-separated RGB values (Dracula).
-      OutlineColor = "255,184,108"; # Dracula orange
-      InactiveOutlineColor = "98,114,164"; # Dracula comment
+      OutlineColor = "250,179,135";
+      InactiveOutlineColor = rgb palette.surface2;
       ActiveOutlineUseCustom = true;
       InactiveOutlineUseCustom = true;
       ActiveOutlineUsePalette = false;

@@ -1,72 +1,133 @@
-{ pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
-  # 1. Fetch the wallpaper from an online source
+  flavor = config.desktop.theme.catppuccin.flavor;
+  palette = (import ./catppuccin-palette.nix).${flavor};
+  paletteRgb = color:
+    let
+      hex = lib.removePrefix "#" color;
+      pair = index: builtins.fromJSON "0x${builtins.substring index 2 hex}";
+    in
+    lib.concatStringsSep "," (map (index: toString (pair index)) [ 0 2 4 ]);
+
   wallpaper = pkgs.fetchurl {
     url = "https://getwallpapers.com/wallpaper/full/4/3/9/347106.jpg";
     hash = "sha256-WBckmZfFnLGWpKTk3ln9NDVWEB+EQ6/ufWtCS7RU21M=";
   };
 
-  # 2. Apply a Gaussian blur at build time using ImageMagick
   blurredWallpaper =
     pkgs.runCommand "blurred-lockscreen-wallpaper.png"
-      {
-        nativeBuildInputs = [ pkgs.imagemagick ];
-      }
+      { nativeBuildInputs = [ pkgs.imagemagick ]; }
       ''
         magick "${wallpaper}" -blur 0x20 "$out"
       '';
+
+  gtkTheme = pkgs.catppuccin-gtk.override {
+    variant = flavor;
+    accents = [ "peach" ];
+    size = "standard";
+    tweaks = [ "rimless" ];
+  };
+
+  cursorName = "catppuccin-${flavor}-peach-cursors";
+  cursorTheme = pkgs.catppuccin-cursors.${flavor}Peach;
+  papirus = pkgs.catppuccin-papirus-folders.override {
+    inherit flavor;
+    accent = "peach";
+  };
+  gtkFlavor = lib.toUpper (builtins.substring 0 1 flavor) + builtins.substring 1 (builtins.stringLength flavor) flavor;
 in
 {
-  # The repository owns GTK settings; replace existing unmanaged files.
   xdg.configFile."gtk-3.0/settings.ini".force = true;
   xdg.configFile."gtk-4.0/settings.ini".force = true;
   gtk = {
     enable = true;
     gtk2.force = true;
     theme = {
-      name = "Dracula";
-      package = pkgs.dracula-theme;
+      name = "Catppuccin-${gtkFlavor}-Standard-Peach-Dark";
+      package = gtkTheme;
     };
-    iconTheme.name = "Tela-dracula-dark";
-    cursorTheme.name = "Dracula-cursors";
+    iconTheme = {
+      name = if flavor == "latte" then "Papirus-Light" else "Papirus-Dark";
+      package = papirus;
+    };
+    cursorTheme = {
+      name = cursorName;
+      package = cursorTheme;
+    };
   };
 
-  # Portable extension and theme assets as user data. Symlinks point into
-  # the pinned store paths; Kubuntu's plasmashell/KWin resolve them through
-  # the standard XDG user data location, so no Nix runtime is involved.
-  xdg.dataFile = {
-    "icons/Tela-dracula".source = "${pkgs.tela-icon-theme}/share/icons/Tela-dracula";
-    "icons/Tela-dracula-dark".source = "${pkgs.tela-icon-theme}/share/icons/Tela-dracula-dark";
-    "icons/Dracula-cursors".source = "${pkgs.dracula-theme}/share/icons/Dracula-cursors";
-    "color-schemes/Dracula.colors".source = "${pkgs.dracula-theme}/share/color-schemes/Dracula.colors";
-    "konsole/Dracula.colorscheme".source = pkgs.fetchurl {
-      url = "https://raw.githubusercontent.com/dracula/konsole/d525667c48b37f76aa28df8968e988ba219d4448/Dracula.colorscheme";
-      hash = "sha256-zZM6THm3gq/C6RxB9tQ0IxO1DxFfQbei6vEZboicXos=";
-    };
-  };
+  xdg.dataFile."color-schemes/Catppuccin-${gtkFlavor}-Peach.colors".source =
+    pkgs.writeText "Catppuccin-${gtkFlavor}-Peach.colors" ''
+      [General]
+      Name=Catppuccin ${gtkFlavor} Peach
+      ColorScheme=Catppuccin-${gtkFlavor}-Peach
+      [Colors:Window]
+      BackgroundNormal=${paletteRgb palette.base}
+      BackgroundAlternate=${paletteRgb palette.mantle}
+      ForegroundNormal=${paletteRgb palette.text}
+      ForegroundInactive=${paletteRgb palette.subtext1}
+      ForegroundActive=${paletteRgb palette.peach}
+      DecorationFocus=${paletteRgb palette.peach}
+      DecorationHover=${paletteRgb palette.blue}
+      [Colors:View]
+      BackgroundNormal=${paletteRgb palette.base}
+      BackgroundAlternate=${paletteRgb palette.mantle}
+      ForegroundNormal=${paletteRgb palette.text}
+      ForegroundInactive=${paletteRgb palette.subtext1}
+      ForegroundActive=${paletteRgb palette.peach}
+      DecorationFocus=${paletteRgb palette.peach}
+      DecorationHover=${paletteRgb palette.blue}
+      [Colors:Button]
+      BackgroundNormal=${paletteRgb palette.surface0}
+      BackgroundAlternate=${paletteRgb palette.surface1}
+      ForegroundNormal=${paletteRgb palette.text}
+      ForegroundInactive=${paletteRgb palette.subtext1}
+      ForegroundActive=${paletteRgb palette.peach}
+      DecorationFocus=${paletteRgb palette.peach}
+      DecorationHover=${paletteRgb palette.blue}
+      [Colors:Selection]
+      BackgroundNormal=250,179,135
+      BackgroundAlternate=250,179,135
+      ForegroundNormal=30,30,46
+      ForegroundInactive=30,30,46
+      ForegroundActive=30,30,46
+      DecorationFocus=250,179,135
+      DecorationHover=250,179,135
+      [Colors:Tooltip]
+      BackgroundNormal=${paletteRgb palette.surface0}
+      BackgroundAlternate=${paletteRgb palette.surface1}
+      ForegroundNormal=${paletteRgb palette.text}
+      ForegroundInactive=${paletteRgb palette.subtext1}
+      ForegroundActive=${paletteRgb palette.peach}
+      [Colors:Complementary]
+      BackgroundNormal=${paletteRgb palette.base}
+      BackgroundAlternate=${paletteRgb palette.mantle}
+      ForegroundNormal=${paletteRgb palette.text}
+      ForegroundInactive=${paletteRgb palette.subtext1}
+      ForegroundActive=${paletteRgb palette.peach}
+    '';
 
   programs.plasma = {
     workspace = {
       wallpaper = wallpaper;
-      # Apply the distro global theme first, then override its palette with Dracula.
       lookAndFeel = "org.kde.breezedark.desktop";
       widgetStyle = "breeze";
-      colorScheme = "Dracula";
-      theme = "breeze-dark";
-      cursor.theme = "Dracula-cursors";
+      colorScheme = "Catppuccin-${gtkFlavor}-Peach";
+      theme = if flavor == "latte" then "breeze" else "breeze-dark";
+      cursor.theme = cursorName;
     };
 
-    # Use the blurred derivation for KScreenLocker
     kscreenlocker.appearance.wallpaper = "${blurredWallpaper}";
 
-    # plasma-manager's workspace.iconTheme option would generate a startup
-    # script invoking pkgs.kdePackages.plasma-workspace's plasma-changeicons
-    # through a /nix/store path. The KConfig key is written directly and the
-    # distro helper from Kubuntu's plasma-workspace runs instead.
-    configFile."kdeglobals".Icons.Theme = "Tela-dracula-dark";
+    configFile."kdeglobals".Icons.Theme = if flavor == "latte" then "Papirus-Light" else "Papirus-Dark";
     startup.startupScript.apply-icons = {
       text = ''
-        /usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons Tela-dracula-dark
+        /usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons ${if flavor == "latte" then "Papirus-Light" else "Papirus-Dark"}
       '';
       priority = 2;
     };

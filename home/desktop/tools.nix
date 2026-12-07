@@ -1,4 +1,62 @@
-{ pkgs, ... }:
+{
+  config,
+  lib,
+  ...
+}:
+let
+  flavor = config.desktop.theme.catppuccin.flavor;
+  palette = (import ./catppuccin-palette.nix).${flavor};
+  toRgb = color:
+    let
+      hex = lib.removePrefix "#" color;
+      pair = index: builtins.fromJSON "0x${builtins.substring index 2 hex}";
+    in
+    lib.concatStringsSep "," (map (index: toString (pair index)) [ 0 2 4 ]);
+  ansi = [
+    palette.surface2
+    palette.red
+    palette.green
+    palette.yellow
+    palette.blue
+    palette.pink
+    palette.teal
+    palette.text
+  ];
+  ansiBright = [
+    palette.overlay0
+    palette.red
+    palette.green
+    palette.yellow
+    palette.blue
+    palette.mauve
+    palette.teal
+    palette.text
+  ];
+  colorSections = lib.concatStringsSep "\n" (lib.imap0 (index: normal: ''
+    [Color${toString index}]
+    Color=${toRgb normal}
+    [Color${toString index}Faint]
+    Color=${toRgb normal}
+    [Color${toString index}Intense]
+    Color=${toRgb (builtins.elemAt ansiBright index)}
+  '') ansi);
+  konsoleScheme = ''
+    [General]
+    Description=Catppuccin ${lib.toSentenceCase flavor}
+    Opacity=1
+    Blur=false
+    Wallpaper=
+    [Background]
+    Color=${toRgb palette.base}
+    [BackgroundFaint]
+    Color=${toRgb palette.base}
+    [BackgroundIntense]
+    Color=${toRgb palette.base}
+    [Foreground]
+    Color=${toRgb palette.text}
+    ${colorSections}
+  '';
+in
 {
   programs.wofi = {
     enable = true;
@@ -9,15 +67,27 @@
       insensitive = true;
       width = 640;
       height = 420;
-      # The distro Konsole is the configured terminal for terminal entries.
       term = "/usr/bin/konsole";
     };
     style = ''
-      window { background-color: #282a36; color: #f8f8f2; border: 2px solid #bd93f9; border-radius: 8px; }
-      #input { margin: 8px; background-color: #44475a; color: #f8f8f2; }
+      window {
+        background-color: ${palette.base};
+        color: ${palette.text};
+        border: 2px solid ${palette.peach};
+        border-radius: 8px;
+      }
+      #input {
+        margin: 8px;
+        background-color: ${palette.surface0};
+        color: ${palette.text};
+        border-radius: 6px;
+      }
       #entry { padding: 8px; }
-      #entry:selected { background-color: #6272a4; }
-      #text:selected { color: #f8f8f2; }
+      #entry:selected {
+        background-color: ${palette.surface1};
+        border-radius: 5px;
+      }
+      #text:selected { color: ${palette.text}; }
     '';
   };
 
@@ -25,21 +95,24 @@
     enable = true;
     defaultProfile = "Workstation";
     profiles.Workstation = {
-      colorScheme = "Dracula";
+      colorScheme = "Catppuccin-${flavor}";
       font.name = "Noto Sans Mono";
       font.size = 11;
     };
   };
+
+  xdg.dataFile."konsole/Catppuccin-${flavor}.colorscheme".text = konsoleScheme;
+
   programs.kate = {
     enable = true;
-    # The pinned plasma-manager kate module installs cfg.package (default
-    # pkgs.kdePackages.kate) into home.packages when enabled. Kubuntu owns
-    # the Kate binary, so keep only the declarative editor settings.
     package = null;
-    editor.theme.name = "Dracula";
+    editor.theme.name = "Catppuccin ${lib.toSentenceCase flavor}";
     editor.font = {
       family = "Noto Sans Mono";
       pointSize = 11;
     };
   };
+
+  xdg.dataFile."org.kde.syntax-highlighting/themes/Catppuccin ${lib.toSentenceCase flavor}.theme".source =
+    ./themes/catppuccin-${flavor}.theme;
 }
