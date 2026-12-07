@@ -23,13 +23,20 @@ let
     e = 14;
     f = 15;
   };
-  hexByte = pair:
-    16 * hexDigits.${builtins.substring 0 1 pair} + hexDigits.${builtins.substring 1 1 pair};
-  rgb = color:
+  hexByte =
+    pair: 16 * hexDigits.${builtins.substring 0 1 pair} + hexDigits.${builtins.substring 1 1 pair};
+  rgb =
+    color:
     let
       hex = lib.removePrefix "#" color;
     in
-    lib.concatStringsSep "," (map (offset: toString (hexByte (builtins.substring offset 2 hex))) [ 0 2 4 ]);
+    lib.concatStringsSep "," (
+      map (offset: toString (hexByte (builtins.substring offset 2 hex))) [
+        0
+        2
+        4
+      ]
+    );
 in
 {
   programs.plasma.startup.startupScript.restore-rounded-corners = {
