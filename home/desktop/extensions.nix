@@ -44,7 +44,12 @@ let
       postPatch ? "",
     }:
     pkgs.stdenvNoCC.mkDerivation {
-      inherit pname version src postPatch;
+      inherit
+        pname
+        version
+        src
+        postPatch
+        ;
       dontBuild = true;
       installPhase = ''
         mkdir -p "$out/share/plasma/plasmoids/${id}"
