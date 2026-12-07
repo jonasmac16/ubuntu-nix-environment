@@ -13,16 +13,15 @@
     themes.dracula = {
       theme.name = "Dracula";
       colors = {
-        Base = dracula.background;
-        Red = dracula.red;
-        Green = dracula.green;
-        Yellow = dracula.yellow;
-        Blue = dracula.purple;
-        Magenta = dracula.pink;
-        Cyan = dracula.cyan;
-        Text = dracula.foreground;
-        Subtext1 = dracula.comment;
-        Surface2 = dracula.currentLine;
+        Base = dracula.foreground;
+        AlertInfo = dracula.green;
+        AlertWarn = dracula.orange;
+        AlertError = dracula.red;
+        Annotation = dracula.comment;
+        Guidance = dracula.cyan;
+        Important = dracula.purple;
+        Title = dracula.pink;
+        Muted = dracula.comment;
       };
     };
   };
