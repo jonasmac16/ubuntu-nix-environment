@@ -31,7 +31,7 @@
               inactiveText = "○";
               activeTextYOffset = 0;
               dotSizeCustom = 14;
-              spacingHorizontal = 10;
+              spacingHorizontal = 16;
               spacingVertical = 4;
               boldOnActive = true;
               italicOnActive = false;
@@ -59,8 +59,9 @@
                 };
                 widgets.normal = {
                   enabled = true;
+                  # Preserve applet-specific foreground colors (including Nokara).
                   foregroundColor = {
-                    enabled = true;
+                    enabled = false;
                     custom = "#f8f8f2";
                     sourceType = 0;
                   };
