@@ -121,13 +121,16 @@
             hostname:
             map (flavor: {
               name = "theme-${hostname}-${flavor}";
-              value = pkgs.runCommand "theme-${hostname}-${flavor}-evaluation" {
-                generation = builtins.unsafeDiscardStringContext (homeFor hostname [
-                  { desktop.theme.catppuccin.flavor = nixpkgs.lib.mkForce flavor; }
-                ]).activationPackage.drvPath;
-              } ''
-                printf '%s\n' "$generation" > "$out"
-              '';
+              value =
+                let
+                  alternate = homeFor hostname [
+                    { desktop.theme.catppuccin.flavor = nixpkgs.lib.mkForce flavor; }
+                  ];
+                  generation = builtins.unsafeDiscardStringContext alternate.activationPackage.drvPath;
+                in
+                pkgs.runCommand "theme-${hostname}-${flavor}-evaluation" { inherit generation; } ''
+                  printf '%s\n' "$generation" > "$out"
+                '';
             }) (builtins.attrNames (import ./home/desktop/catppuccin-palette.nix))
           ) hosts
         )
