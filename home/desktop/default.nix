@@ -11,7 +11,6 @@
   # deliberately contains no KDE application, portal or session binaries.
   imports = [
     ./appearance.nix
-    ../terminal/kitty.nix
     ./extensions.nix
     ./startup.nix
     ./tools.nix
