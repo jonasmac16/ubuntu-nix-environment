@@ -501,7 +501,7 @@ After a real login, verify (the runbook's checklist has the full list):
   matrix) — not a silent failure.
 - **Kara is gone**: it no longer renders, no longer loads and no longer
   appears in the activated Nix profile.
-- Dracula scheme, panel layout, wallpaper on all outputs, Konsole/Kate
+- Catppuccin Peach scheme, panel layout, wallpaper on all outputs, Konsole/Kate
   settings; lock/unlock uses the distro PAM stack.
 - Audio, network, suspend/resume and external monitors.
 
