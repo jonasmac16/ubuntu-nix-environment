@@ -6,56 +6,7 @@
 let
   flavor = config.desktop.theme.catppuccin.flavor;
   palette = (import ./catppuccin-palette.nix).${flavor};
-  toRgb = color:
-    let
-      hex = lib.removePrefix "#" color;
-      pair = index: builtins.fromJSON "0x${builtins.substring index 2 hex}";
-    in
-    lib.concatStringsSep "," (map (index: toString (pair index)) [ 0 2 4 ]);
-  ansi = [
-    palette.surface2
-    palette.red
-    palette.green
-    palette.yellow
-    palette.blue
-    palette.pink
-    palette.teal
-    palette.text
-  ];
-  ansiBright = [
-    palette.overlay0
-    palette.red
-    palette.green
-    palette.yellow
-    palette.blue
-    palette.mauve
-    palette.teal
-    palette.text
-  ];
-  colorSections = lib.concatStringsSep "\n" (lib.imap0 (index: normal: ''
-    [Color${toString index}]
-    Color=${toRgb normal}
-    [Color${toString index}Faint]
-    Color=${toRgb normal}
-    [Color${toString index}Intense]
-    Color=${toRgb (builtins.elemAt ansiBright index)}
-  '') ansi);
-  konsoleScheme = ''
-    [General]
-    Description=Catppuccin ${lib.toSentenceCase flavor}
-    Opacity=1
-    Blur=false
-    Wallpaper=
-    [Background]
-    Color=${toRgb palette.base}
-    [BackgroundFaint]
-    Color=${toRgb palette.base}
-    [BackgroundIntense]
-    Color=${toRgb palette.base}
-    [Foreground]
-    Color=${toRgb palette.text}
-    ${colorSections}
-  '';
+
 in
 {
   programs.wofi = {
@@ -101,7 +52,7 @@ in
     };
   };
 
-  xdg.dataFile."konsole/Catppuccin-${flavor}.colorscheme".text = konsoleScheme;
+  xdg.dataFile."konsole/catppuccin-${flavor}.colorscheme".source = ./themes/catppuccin-${flavor}.colorscheme;
 
   programs.kate = {
     enable = true;
