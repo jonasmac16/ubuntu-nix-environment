@@ -427,6 +427,9 @@
       no_log: true
       tags: [vault_ssh]
 
+    - name: Configure the vault-backed Cachix substituter
+      ansible.builtin.import_tasks: tasks/cachix.yml
+
     - name: Restore vault-backed SSH configuration before network enrolment
       ansible.builtin.import_tasks: tasks/vault-ssh.yml
       become: false

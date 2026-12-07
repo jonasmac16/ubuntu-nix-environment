@@ -1,0 +1,47 @@
+---
+- name: Report missing Cachix signing key
+  ansible.builtin.debug:
+    msg: >-
+      vault_cachix_public_key is not configured; leaving Nix cache settings
+      unchanged. See docs/vault.md to enable the public Cachix cache.
+  when: vault_cachix_public_key | default('') | length == 0
+
+- name: Configure Cachix daemon trust
+  when: vault_cachix_public_key | default('') | length > 0
+  block:
+    - name: Validate the Cachix signing key format and cache identity
+      ansible.builtin.assert:
+        that:
+          - vault_cachix_public_key is match('^ubuntu-nix-environment[.]cachix[.]org-1:[A-Za-z0-9+/]{43}=$')
+        fail_msg: Supply the verified public signing key for ubuntu-nix-environment.cachix.org.
+        quiet: true
+
+    - name: Verify the existing standalone Nix configuration
+      ansible.builtin.stat:
+        path: /etc/nix/nix.conf
+      register: cachix_nix_config
+
+    - name: Require the bootstrapped Nix daemon configuration
+      ansible.builtin.assert:
+        that:
+          - cachix_nix_config.stat.exists
+          - cachix_nix_config.stat.isreg
+        fail_msg: Run scripts/bootstrap before configuring Cachix.
+
+    - name: Add the public cache without replacing existing Nix settings
+      ansible.builtin.blockinfile:
+        path: /etc/nix/nix.conf
+        marker: "# {mark} ANSIBLE MANAGED CACHIX CACHE"
+        backup: true
+        block: |
+          extra-substituters = https://ubuntu-nix-environment.cachix.org
+          extra-trusted-public-keys = {{ vault_cachix_public_key }}
+      register: cachix_config
+
+    - name: Restart the Nix daemon to apply cache trust before Home Manager builds
+      ansible.builtin.systemd_service:
+        name: nix-daemon.service
+        state: restarted
+      when:
+        - cachix_config.changed
+        - not ansible_check_mode
