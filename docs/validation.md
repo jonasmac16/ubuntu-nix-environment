@@ -115,7 +115,7 @@ user applications and configuration only. Verified facts behind the rebase:
   Firefox `configPath`, notmuch defaults, zellij KDL escaping,
   `programs.claude-code.configDir`): none of those options is used by this
   configuration, and the Linux Firefox `configPath` is pinned explicitly in
-  `home/research.nix`.
+  `home/applications/firefox/default.nix`.
 - `flake.lock` changed exactly once in the rebase plus two owner-directed
   changes: the `kara-source` input was removed with the first
   Nix-no-build decision, then re-added — pinned by revision

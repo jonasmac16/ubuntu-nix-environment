@@ -26,7 +26,7 @@ flowchart TD
 | `home/common.nix` | Shared user configuration and module imports |
 | `home/hosts/` | Host-specific application selection, workspace profile and hardware preferences |
 | `home/desktop/` | Themes, panels, shortcuts, workspace rules and KWin scripts |
-| `home/applications/`, `home/research.nix` | Independent applications and research tooling |
+| `home/applications/` | Independent applications and research tooling |
 | `ansible/site.yml`, `ansible/tasks/` | Local system provisioning and guarded hardware tasks |
 | `ansible/inventory/`, `ansible/group_vars/` | Host capabilities and shared variables |
 | `scripts/` | Bootstrap, apply, validation and cache publishing |
@@ -36,7 +36,7 @@ Secrets are retrieved at runtime, never during Nix evaluation. Bitwarden is the 
 
 ### Extending Home Manager
 
-Common applications are explicitly imported through `home/applications/default.nix`. The two research hosts share `home/profiles/research.nix`, and both laptops share `home/profiles/laptop.nix`; host modules retain hardware-specific settings. Desktop appearance, panels, extensions, startup compatibility and tools are separated under `home/desktop/`, with `home/desktop/default.nix` composing them alongside window-management modules. Add new applications as focused modules and import them from the appropriate bundle. Prefer native Home Manager and plasma-manager options; preserve writable application state and the distro runtime boundary. Recursive formatting checks cover all Nix files under `home/`.
+Firefox policies, customization and assets are grouped under `home/applications/firefox/`. Common applications are explicitly imported through `home/applications/default.nix`. The two research hosts share `home/profiles/research.nix`, and both laptops share `home/profiles/laptop.nix`; host modules retain hardware-specific settings. Desktop appearance, panels, extensions, startup compatibility and tools are separated under `home/desktop/`, with `home/desktop/default.nix` composing them alongside window-management modules. Add new applications as focused modules and import them from the appropriate bundle. Prefer native Home Manager and plasma-manager options; preserve writable application state and the distro runtime boundary. Recursive formatting checks cover all Nix files under `home/`.
 
 ## Desktop and workspaces
 
@@ -115,7 +115,7 @@ it.
 
 Firefox comes from Nixpkgs and is updated only through `flake.lock`; application
 self-updates are disabled by policy. The official signed [Zotero Connector](https://www.zotero.org/download/)
-is pinned by version and hash in `home/research.nix` and installed through
+is pinned by version and hash in `home/applications/firefox/default.nix` and installed through
 Firefox's `ExtensionSettings` policy, so bump the version and hash together when
 updating it. Zotero itself is installed from Nixpkgs and keeps its profile,
 database, attachments and sync credentials under the user's home.
@@ -379,7 +379,7 @@ Home Manager: the value is in the supported enum, and the 26.11
 state-version delta (Darwin Firefox `configPath`, notmuch defaults,
 zellij KDL escaping, `programs.claude-code.configDir`) touches no option
 this configuration uses — the Linux Firefox profile path is additionally
-pinned explicitly in `home/research.nix`. Ubuntu security/package upgrades
+pinned explicitly in `home/applications/firefox/default.nix`. Ubuntu security/package upgrades
 and Nix installer upgrades
 are separate system-maintenance operations; the Ansible apply verifies
 required distro packages exist rather than silently performing a full OS
