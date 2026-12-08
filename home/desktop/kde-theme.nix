@@ -28,8 +28,8 @@ let
       ${source}/generated/look-and-feel/Classic/Catppuccin-Mocha-Peach/contents/defaults \
       "$global/contents/defaults"
 
-    # Install each preview as a regular file. Avoid cp -a: preserving
-    # upstream directory modes can make the destination unwritable while
+    # Install each preview as a regular file. Archive-mode copying preserves
+    # upstream directory modes and can make the destination unwritable while
     # this derivation is still assembling the package.
     install -D -m 0644 \
       ${source}/Resources/LookAndFeel/Catppuccin-Mocha-Global/contents/previews/preview.png \
