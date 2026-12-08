@@ -998,6 +998,7 @@ Do not remove existing extensions.
 Do not force a configuration that conflicts with synchronisation without documenting the ownership decision.
 
 ### Step 15 — Theme OpenCode
+
 Inspect the existing OpenCode configuration and supported built-in themes.
 
 Retain the existing Catppuccin theme integration.
