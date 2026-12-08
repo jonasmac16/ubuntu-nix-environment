@@ -52,7 +52,7 @@ in
     defaultProfile = "Workstation";
     profiles.Workstation = {
       colorScheme = "catppuccin-${flavor}";
-      font.name = "Noto Sans Mono";
+      font.name = "JetBrainsMono Nerd Font Mono";
       font.size = 11;
     };
   };
