@@ -18,7 +18,7 @@ in
       insensitive = true;
       width = 640;
       height = 420;
-      term = "/usr/bin/konsole";
+      term = "/usr/bin/alacritty";
     };
     style = ''
       window {
@@ -42,12 +42,18 @@ in
     '';
   };
 
+  programs.plasma.configFile."kdeglobals".General = {
+    fixed = "FiraCode Nerd Font Mono,11,-1,5,400,0,0,0,0,0";
+    TerminalApplication = "/usr/bin/alacritty";
+    TerminalService = "Alacritty.desktop";
+  };
+
   programs.konsole = {
     enable = true;
     defaultProfile = "Workstation";
     profiles.Workstation = {
-      colorScheme = "Catppuccin-${flavor}";
-      font.name = "Noto Sans Mono";
+      colorScheme = "catppuccin-${flavor}";
+      font.name = "FiraCode Nerd Font Mono";
       font.size = 11;
     };
   };
@@ -60,7 +66,7 @@ in
     package = null;
     editor.theme.name = "Catppuccin ${lib.toSentenceCase flavor}";
     editor.font = {
-      family = "Noto Sans Mono";
+      family = "FiraCode Nerd Font Mono";
       pointSize = 11;
     };
   };

@@ -5,20 +5,17 @@
 }:
 let
   flavor = config.desktop.theme.catppuccin.flavor;
-  catppuccinAlacritty = pkgs.fetchFromGitHub {
-    owner = "catppuccin";
-    repo = "alacritty";
-    rev = "f6cb5a5c2b404cdaceaff193b9c52317f62c62f7";
-    hash = "sha256-H8bouVCS46h0DgQ+oYY8JitahQDj0V9p2cOoD4cQX+Q=";
-  };
 in
 {
   programs.alacritty = {
     enable = true;
+    # The native theme option reads package.version, which is unavailable
+    # when the executable is owned by Ubuntu. Import only the theme data.
+    package = null;
     settings = {
-      general.import = [ "${catppuccinAlacritty}/catppuccin-${flavor}.toml" ];
+      general.import = [ "${pkgs.alacritty-theme}/share/alacritty-theme/catppuccin_${flavor}.toml" ];
       window = {
-        opacity = 0.90;
+        opacity = 0.8;
         blur = true;
         dimensions = {
           columns = 132;
@@ -29,7 +26,7 @@ in
           y = 6;
         };
       };
-      font.normal.family = "Noto Sans Mono";
+      font.normal.family = "FiraCode Nerd Font Mono";
       font.size = 11;
       selection.save_to_clipboard = true;
       scrolling.history = 16384;

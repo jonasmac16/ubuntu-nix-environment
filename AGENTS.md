@@ -39,6 +39,8 @@ This repository is a public, reproducible Kubuntu 26.04 LTS workstation configur
 
 ## Changes And Verification
 
+- Prefer native Home Manager and plasma-manager options when they preserve runtime ownership and writable application state. Verify against pinned sources; retain raw assets and compatibility scripts where no equivalent exists.
+
 - Make the smallest coherent change, preserve existing composition, and avoid speculative abstractions or broad package lists.
 - Before editing, inspect relevant repository instructions and executable configuration. After editing, run the strongest applicable formatter, syntax check, lint, Nix evaluation/build, Ansible check, and runtime/idempotence verification available in the repository.
 - Inspect the final diff and report checks that were not run. Do not silently change unrelated files or claim validation that was not executed.

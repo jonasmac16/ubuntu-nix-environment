@@ -83,7 +83,7 @@
         "laptop-xps-2in1"
       ];
       homeFor =
-        hostname:
+        hostname: extraModules:
         home-manager.lib.homeManagerConfiguration {
           inherit pkgs;
           extraSpecialArgs = {
@@ -96,14 +96,15 @@
             plasma-manager.homeModules.plasma-manager
             ./home/common.nix
             ./home/hosts/${hostname}.nix
-          ];
+          ]
+          ++ extraModules;
         };
     in
     {
       homeConfigurations = builtins.listToAttrs (
         map (hostname: {
           name = hostname;
-          value = homeFor hostname;
+          value = homeFor hostname [ ];
         }) hosts
       );
 
@@ -116,6 +117,24 @@
           name = hostname;
           value = self.homeConfigurations.${hostname}.activationPackage;
         }) hosts
+        ++ builtins.concatLists (
+          map (
+            hostname:
+            map (flavor: {
+              name = "theme-${hostname}-${flavor}";
+              value =
+                let
+                  alternate = homeFor hostname [
+                    { desktop.theme.catppuccin.flavor = nixpkgs.lib.mkForce flavor; }
+                  ];
+                  generation = builtins.unsafeDiscardStringContext alternate.activationPackage.drvPath;
+                in
+                pkgs.runCommand "theme-${hostname}-${flavor}-evaluation" { inherit generation; } ''
+                  printf '%s\n' "$generation" > "$out"
+                '';
+            }) (builtins.attrNames (import ./home/desktop/catppuccin-palette.nix))
+          ) hosts
+        )
         ++ [
           {
             name = "runtime-ownership";

@@ -11,6 +11,7 @@ in
       location = "top";
       height = 36;
       floating = false;
+      opacity = "translucent";
       widgets = [
         "plasmusic-toolbar"
         {
@@ -47,11 +48,18 @@ in
             isEnabled = true;
             hideWidget = true;
             globalSettings = builtins.toJSON {
+              nativePanel.background = {
+                enabled = true;
+                opacity = 0;
+                shadow = true;
+              };
               panel.normal = {
                 enabled = true;
+                blurBehind = true;
                 backgroundColor = {
                   enabled = true;
                   custom = palette.base;
+                  alpha = 0.8;
                   sourceType = 0;
                 };
               };

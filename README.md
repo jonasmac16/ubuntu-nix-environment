@@ -45,9 +45,13 @@ Run as `jonas`, not root. The apply performs preflight, Ansible provisioning, pi
 
 Home-only mode cannot be combined with Ansible options. Use a full apply when system prerequisites change. Repeat the full apply to check convergence; expect `changed=0` within the apt cache interval.
 
+## Shell environment
+
+Home Manager configures both Bash and Zsh while leaving the Zsh executable owned by Kubuntu. Zsh sources the Nix daemon profile and Home Manager session variables; Starship is enabled for both shells with the selected Catppuccin palette (Mocha by default). Zsh history, completion, autosuggestions and syntax highlighting are managed declaratively. Open a new login shell or log out and back in after applying.
+
 ## Desktop theme
 
-Catppuccin is the shared desktop palette. The default is **Mocha** with Peach accents. Switch `desktop.theme.catppuccin.flavor` (defined in `home/desktop/theme.nix`) to `mocha`, `macchiato`, `frappe`, or `latte`, then run `./scripts/check` and apply the configuration. GTK, Papirus icons, cursors, Plasma colours, Konsole, Kate, Wofi, Panel Colorizer, KWin outlines and Alacritty consume the same selection. The active workspace indicator remains Peach (`#fab387`) in every flavour. Alacritty uses 90% opacity and compositor blur; the top panel itself remains opaque.
+Catppuccin is the shared desktop palette. The default is **Mocha** with Peach accents. Switch `desktop.theme.catppuccin.flavor` (defined in `home/desktop/theme.nix`) to `mocha`, `macchiato`, `frappe`, or `latte`, then run `./scripts/check` and apply the configuration. GTK, Papirus icons, cursors, Plasma colours, Konsole, Kate, Wofi, Panel Colorizer, KWin outlines and Alacritty consume the same selection. The active workspace indicator remains Peach (`#fab387`) in every flavour. Alacritty is installed by Ansible from Ubuntu apt; Home Manager manages only its configuration and theme data. Use a full apply for this migration. Alacritty uses 80% opacity and compositor blur; the top panel also uses 80% background opacity with blur.
 
 | Shortcut | Action |
 | --- | --- |
@@ -111,3 +115,7 @@ Passing CI does not certify a live Plasma session or physical hardware.
 | [Validation](docs/validation.md) | Evidence, upstream references and test boundaries |
 | [Vault usage](docs/vault.md) / [migration](docs/vault-migration.md) | Secret provisioning |
 | [Repository instructions](AGENTS.md) | Maintenance constraints |
+
+The flake checks also evaluate each host with all four Catppuccin flavours. These matrix checks evaluate activation derivations without building alternate generations; the normal host checks still build the selected configurations.
+
+The historical terminal tooling is restored under `home/terminal/`, with Bash and Zsh integrations and shared Catppuccin colours. The `rsync-mirror` alias retains its historical `--delete` behavior; review destinations before use.

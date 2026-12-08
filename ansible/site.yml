@@ -413,6 +413,13 @@
             - rounded_corners_candidate | length > 0
             - rounded_corners_candidate != '(none)'
 
+    - name: Install the native Alacritty terminal
+      ansible.builtin.apt:
+        name: alacritty
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
     - name: Configure laptop battery power management with TLP
       when: tlp_enabled | default(false) | bool
       tags: [tlp]

@@ -5,6 +5,23 @@
 }:
 let
   cfg = config.desktop.firefox;
+  flavor = config.desktop.theme.catppuccin.flavor;
+  palettes = import ../../desktop/catppuccin-palette.nix;
+  palette = palettes.${flavor};
+  colorNames = [
+    "base"
+    "mantle"
+    "surface0"
+    "surface1"
+    "text"
+    "peach"
+  ];
+  themeCss =
+    file:
+    builtins.replaceStrings (map (name: palettes.mocha.${name}) colorNames) (map (
+      name: palette.${name}
+    ) colorNames) (builtins.readFile file);
+  colorScheme = if flavor == "latte" then "light" else "dark";
 in
 {
   options.desktop.firefox = {
@@ -45,8 +62,10 @@ in
         id = 0;
         isDefault = true;
         path = cfg.profilePath;
-        userChrome = ./userChrome.css;
-        userContent = ./userContent.css;
+        userChrome = themeCss ./userChrome.css;
+        userContent = builtins.replaceStrings [ "color-scheme: dark" ] [ "color-scheme: ${colorScheme}" ] (
+          themeCss ./userContent.css
+        );
         settings = cfg.preferences;
       };
     })

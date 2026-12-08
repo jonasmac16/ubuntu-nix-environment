@@ -251,8 +251,8 @@ else
 fi
 ok "the Nix profile carries only the one managed extension and no KDE runtime"
 
-# Core KDE applications resolve to Kubuntu binaries.
-for executable in konsole kate dolphin spectacle systemsettings; do
+# Distro-owned desktop applications resolve to Ubuntu binaries.
+for executable in konsole kate dolphin spectacle systemsettings alacritty; do
   resolved=$(command -v "$executable" 2>/dev/null || true)
   if [[ $resolved == /usr/bin/$executable ]] && dpkg -S "$resolved" >/dev/null 2>&1; then
     ok "$executable resolves to the Kubuntu binary"

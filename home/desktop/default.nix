@@ -24,6 +24,8 @@
   ];
   home.packages = [
     pkgs.noto-fonts
+    pkgs.nerd-fonts.fira-code
+    pkgs.nerd-fonts.symbols-only
   ];
 
   # Kubuntu provides Mesa and the display stack. Disable Home Manager's
