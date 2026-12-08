@@ -1,0 +1,32 @@
+Catppuccin KDE v0.4.0 vendored asset manifest
+Repository: https://github.com/catppuccin/kde
+Commit: 6606b5179cfc1e9ba5c3b6b70e15c468e2dddca2
+Licence: MIT (LICENSE)
+
+The following SHA-1 values are upstream Git blob object IDs, not standalone
+cryptographic download checksums. The regression test recomputes each Git blob
+object ID from the vendored file bytes to verify an exact source copy.
+
+006383b861d7a9b11ebbaf84ec679b0e3c189bac  LICENSE
+5adf26c6d28266d690e595c70640bfe97afe6c22  generated/look-and-feel/Classic/Catppuccin-Mocha-Peach/metadata.desktop
+60a0b2c43fa7869ad71e4cc4abc1b51d080e8a69  generated/look-and-feel/Classic/Catppuccin-Mocha-Peach/metadata.json
+e0f1ca8f8dbe421bd02bf505f5533619a59da7ee  generated/look-and-feel/Classic/Catppuccin-Mocha-Peach/contents/defaults
+fb52b5fb0016f610a058b9bfb78407228e2ada5c  Resources/LookAndFeel/Catppuccin-Mocha-Global/contents/previews/preview.png
+9ef3a3b2f6ac8eb8e0d7066d7309e2dd57572dc1  Resources/LookAndFeel/Catppuccin-Mocha-Global/contents/previews/fullscreenpreview.jpg
+6d26b8900d7a044dcbc23e531366d253c4c44063  generated/splash/Catppuccin-Mocha-Peach-splash/metadata.desktop
+d298d10cd1681b3e950f0bc37c6b89be543acfad  generated/splash/Catppuccin-Mocha-Peach-splash/metadata.json
+e0f73c43404c41ac3ceec4cda77955c446ecbb0a  generated/splash/Catppuccin-Mocha-Peach-splash/contents/splash/images/busywidget.svg
+c07b70156091206dc47b1656f1f34b59fa2c2dec  generated/splash-qml/CatppuccinMocha-Splash.qml
+7d29e39669c609bd90d60a40090e516a1fe93229  Resources/splash-screen/contents/splash/images/Logo.png
+5fa0dd175a2f373d81f3bd0f9506c508ae4e4759  Resources/splash-previews/Mocha.png
+0c1a4c6d616ae2f3fef2af81a1a86ce27eea7200  Resources/Aurorae/CatppuccinMocha-Classic/metadata.desktop
+cd658353da07525cf2e2aa873abaa3bb7bc5e16e  Resources/Aurorae/CatppuccinMocha-Classic/metadata.json
+8a83c040683f0acd029472b86bb6ba5bbb024528  Resources/Aurorae/CatppuccinMocha-Classic/alldesktops.svg
+5e2543795b795689984846d4eca05466ee8aeb6d  Resources/Aurorae/CatppuccinMocha-Classic/close.svg
+d1f54faa1674e808530f06c6126f8822fd8bc476  Resources/Aurorae/CatppuccinMocha-Classic/decoration.svg
+de94beed2ca5350957820d519933aa654ecaf0fa  Resources/Aurorae/CatppuccinMocha-Classic/keepabove.svg
+3c7779461e6f650b6c128b3498f4302da5487e9c  Resources/Aurorae/CatppuccinMocha-Classic/keepbelow.svg
+4659022302876b56860ba43f62de3270514a9a19  Resources/Aurorae/CatppuccinMocha-Classic/maximize.svg
+e1b186237f23de7ba499d159a949a4606774e64c  Resources/Aurorae/CatppuccinMocha-Classic/minimize.svg
+7d474dd7201d824b401c140ac5a54bdc4a31b39d  Resources/Aurorae/CatppuccinMocha-Classic/restore.svg
+50f9f6196accb527f2bceff834933ec5573005b5  Resources/Aurorae/Common/Catppuccin-Classicrc
