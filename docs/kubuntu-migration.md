@@ -70,9 +70,12 @@ at runtime only.
   its actual loading and rendering is a mandatory live gate on the real
   host or VM — never claimed before it passes.
 - **Nokara** is a pinned data-only applet (pure QML/JavaScript, no native
-  library). Its build artifacts are verified by `scripts/check`, but its
-  rendering, desktop switching and settings persistence in the distro
-  Plasma 6.6 shell are likewise a live gate.
+  library). Its upstream v1 metadata retains the legacy KF5
+  `KPlugin.ServiceTypes` field; `home/desktop/extensions.nix` converts
+  this to the required Plasma 6 top-level `KPackageStructure` field during
+  the derivation patch phase. Its build artifacts are verified by
+  `scripts/check`, but its rendering, desktop switching and settings
+  persistence in the distro Plasma 6.6 shell are likewise a live gate.
 - The NVIDIA compute driver on `workstation-orcrb` stays a deliberate
   manual choice; inspect `lspci -nnk`, `ubuntu-drivers list --gpgpu` and
   `nvidia-smi` before installing anything.

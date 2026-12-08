@@ -4,6 +4,11 @@ import subprocess
 import tempfile
 
 checker = Path(__file__).resolve().parent / "check-runtime-ownership"
+repo = checker.parent.parent
+extensions = (repo / "home/desktop/extensions.nix").read_text()
+assert '.KPackageStructure = "Plasma/Applet"' in extensions
+assert '.KPlugin |= del(.ServiceTypes)' in extensions
+assert "com.n3thshan.nokara" in extensions
 
 with tempfile.TemporaryDirectory() as temp:
     profile = Path(temp)
