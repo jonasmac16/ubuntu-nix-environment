@@ -33,15 +33,15 @@ in
         };
         find_position.fg = palette.pink;
         marker_selected = {
-          fg = palette.green;
+          fg = palette.base;
           bg = palette.green;
         };
         marker_copied = {
-          fg = palette.yellow;
+          fg = palette.base;
           bg = palette.yellow;
         };
         marker_cut = {
-          fg = palette.red;
+          fg = palette.base;
           bg = palette.red;
         };
       };

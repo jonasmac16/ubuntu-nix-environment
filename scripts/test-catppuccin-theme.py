@@ -6,7 +6,7 @@ from pathlib import Path
 repo = Path(__file__).resolve().parent.parent
 palette_source = (repo / "home/desktop/catppuccin-palette.nix").read_text()
 
-flavours = re.findall(r"^  (latte|frappe|macchiato|mocha) = \{", palette_source, re.M)
+flavours = re.findall(r"^  (latte|frappe|macchiato|mocha) = \\{", palette_source, re.M)
 assert flavours == ["latte", "frappe", "macchiato", "mocha"], flavours
 for value in [
     'base = "#1e1e2e";',
@@ -41,6 +41,19 @@ assert "catppuccin-" in konsole and ".colorscheme" in konsole
 assert "colorScheme =" in konsole
 assert 'TerminalApplication = "/usr/bin/alacritty";' in konsole
 
+# Yazi marker glyphs must retain contrast against their semantic backgrounds
+# for every flavour; identical foreground/background values hide the marker.
+yazi = (repo / "home/terminal/yazi.nix").read_text()
+for marker, colour in [
+    ("marker_selected", "green"),
+    ("marker_copied", "yellow"),
+    ("marker_cut", "red"),
+]:
+    block = re.search(rf"{marker} = \\{{(.*?)\\}};", yazi, re.S)
+    assert block, marker
+    assert "fg = palette.base;" in block.group(1), marker
+    assert f"bg = palette.{colour};" in block.group(1), marker
+
 for relative in [
     "home/desktop/appearance.nix",
     "home/desktop/tools.nix",
@@ -53,4 +66,4 @@ for relative in [
         "desktop.theme.catppuccin.flavor" in content or relative.endswith("panels.nix")
     ), relative
 
-print("Catppuccin palette, Peach highlight, system-derived Panel Colorizer colours and terminal checks passed.")
+print("Catppuccin palette, Peach highlight, system-derived Panel Colorizer colours, terminal settings and Yazi marker contrast checks passed.")
