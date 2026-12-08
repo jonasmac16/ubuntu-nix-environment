@@ -14,6 +14,18 @@ case "$host" in
     exit 2
     ;;
 esac
+
+# The selected host is a deployment safety boundary, not a caller preference.
+# Do not allow forwarded Ansible arguments to replace or broaden its limit.
+for argument in "$@"; do
+  case "$argument" in
+    --limit | --limit=* | -l | -l?*)
+      printf '%s\n' 'Do not override the local-host Ansible limit; scripts/apply always targets the selected host.' >&2
+      exit 2
+      ;;
+  esac
+done
+
 if [[ $(id -un) != jonas || $(hostname -s) != "$host" ]]; then
   printf '%s\n' 'Run as jonas on the selected local host.' >&2
   exit 1

@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory(prefix="deployment-test-") as temp:
     generation = root / "generation"
     generation.mkdir()
     activate = generation / "activate"
-    activate.write_text('#!/usr/bin/env bash\nprintf "activate\\n" >> "$TEST_LOG"\n')
+    activate.write_text('#!/usr/bin/env bash\\nprintf "activate\\\\n" >> "$TEST_LOG"\\n')
     activate.chmod(0o755)
     setup = root / "shell-env"
     setup.write_text('''
@@ -99,6 +99,16 @@ exit 0
     assert develop and "--extra-vars k=v" in develop[0], calls
     assert "--limit workstation-orcrb" in develop[0], calls
 
+    # A caller must not be able to replace or broaden the selected host limit.
+    for args in (
+        ["laptop-xps", "--limit", "all"],
+        ["laptop-xps", "--limit=all"],
+        ["laptop-xps", "-l", "all"],
+        ["laptop-xps", "-lall"],
+    ):
+        code, calls = run(args)
+        assert code == 2 and calls == "", (args, code, calls)
+
     # Host, user and release guard failures abort before any stage runs.
     assert run(["unknown"])[0] == 2
     assert run(["laptop-xps"], TEST_HOST="workstation-orcrb")[1] == ""
@@ -108,7 +118,7 @@ exit 0
 
     # Preflight failure aborts before Ansible and Home Manager.
     code, calls = run(["laptop-xps"], TEST_CHECK_PREFLIGHT_FAIL="1")
-    assert code != 0 and calls == "checker --preflight\n", calls
+    assert code != 0 and calls == "checker --preflight\\n", calls
 
     # Ansible failure aborts before the Home Manager build and activation.
     code, calls = run(["laptop-xps"], TEST_ANSIBLE_FAIL="1")
@@ -122,7 +132,7 @@ exit 0
 
     # Postflight failure fails the apply after activation.
     code, calls = run(["laptop-xps"], TEST_CHECK_FAIL="1")
-    assert code != 0 and calls.endswith("checker full\n"), calls
+    assert code != 0 and calls.endswith("checker full\\n"), calls
 
     # --check is a playbook simulation only: no build, no activation, and
     # the caller options are forwarded to Ansible verbatim.
@@ -136,4 +146,5 @@ exit 0
     assert "nix build" not in calls and "activate" not in calls and "checker full" not in calls
 
 print("Preflight/Ansible-before-Home-Manager sequencing, fail-fast stages, "
-      "--check isolation, immutable pins and local-host guards passed.")
+      "--check isolation, immutable pins, local-host guards and immutable "
+      "Ansible limits passed.")
