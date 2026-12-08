@@ -64,6 +64,21 @@ assert 'flavor == "mocha"' in module
 assert 'xdg.dataFile."plasma/look-and-feel/' in module
 assert 'xdg.dataFile."aurorae/themes/' in module
 assert "pkgs.runCommand" in module
+assert "cp -a" not in module
+for asset in [
+    "preview.png",
+    "fullscreenpreview.jpg",
+    "splash.png",
+    "alldesktops.svg",
+    "close.svg",
+    "decoration.svg",
+    "keepabove.svg",
+    "keepbelow.svg",
+    "maximize.svg",
+    "minimize.svg",
+    "restore.svg",
+]:
+    assert f'"$global/contents/previews/{asset}"' in module or f'"$aurorae/{asset}"' in module, asset
 assert "pkgs.kdePackages" not in module
 assert "home.packages" not in module
 

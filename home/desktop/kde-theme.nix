@@ -28,10 +28,16 @@ let
       ${source}/generated/look-and-feel/Classic/Catppuccin-Mocha-Peach/contents/defaults \
       "$global/contents/defaults"
 
-    mkdir -p "$global/contents/previews"
-    cp -a ${source}/Resources/LookAndFeel/Catppuccin-Mocha-Global/contents/previews/. \
-      "$global/contents/previews/"
-    install -m 0644 ${source}/Resources/splash-previews/Mocha.png \
+    # Install each preview as a regular file. Avoid cp -a: preserving
+    # upstream directory modes can make the destination unwritable while
+    # this derivation is still assembling the package.
+    install -D -m 0644 \
+      ${source}/Resources/LookAndFeel/Catppuccin-Mocha-Global/contents/previews/preview.png \
+      "$global/contents/previews/preview.png"
+    install -D -m 0644 \
+      ${source}/Resources/LookAndFeel/Catppuccin-Mocha-Global/contents/previews/fullscreenpreview.jpg \
+      "$global/contents/previews/fullscreenpreview.jpg"
+    install -D -m 0644 ${source}/Resources/splash-previews/Mocha.png \
       "$global/contents/previews/splash.png"
 
     install -D -m 0644 ${source}/generated/splash-qml/CatppuccinMocha-Splash.qml \
@@ -41,9 +47,29 @@ let
     install -m 0644 ${source}/Resources/splash-screen/contents/splash/images/Logo.png \
       "$global/contents/splash/images/Logo.png"
 
-    mkdir -p "$aurorae"
-    cp -a ${source}/Resources/Aurorae/CatppuccinMocha-Classic/. "$aurorae/"
-    install -m 0644 ${source}/Resources/Aurorae/Common/Catppuccin-Classicrc \
+    # Install Aurorae files individually with normal read-only data-file
+    # modes; do not preserve source directory permissions from upstream.
+    install -D -m 0644 ${source}/Resources/Aurorae/CatppuccinMocha-Classic/metadata.desktop \
+      "$aurorae/metadata.desktop"
+    install -D -m 0644 ${source}/Resources/Aurorae/CatppuccinMocha-Classic/metadata.json \
+      "$aurorae/metadata.json"
+    install -D -m 0644 ${source}/Resources/Aurorae/CatppuccinMocha-Classic/alldesktops.svg \
+      "$aurorae/alldesktops.svg"
+    install -D -m 0644 ${source}/Resources/Aurorae/CatppuccinMocha-Classic/close.svg \
+      "$aurorae/close.svg"
+    install -D -m 0644 ${source}/Resources/Aurorae/CatppuccinMocha-Classic/decoration.svg \
+      "$aurorae/decoration.svg"
+    install -D -m 0644 ${source}/Resources/Aurorae/CatppuccinMocha-Classic/keepabove.svg \
+      "$aurorae/keepabove.svg"
+    install -D -m 0644 ${source}/Resources/Aurorae/CatppuccinMocha-Classic/keepbelow.svg \
+      "$aurorae/keepbelow.svg"
+    install -D -m 0644 ${source}/Resources/Aurorae/CatppuccinMocha-Classic/maximize.svg \
+      "$aurorae/maximize.svg"
+    install -D -m 0644 ${source}/Resources/Aurorae/CatppuccinMocha-Classic/minimize.svg \
+      "$aurorae/minimize.svg"
+    install -D -m 0644 ${source}/Resources/Aurorae/CatppuccinMocha-Classic/restore.svg \
+      "$aurorae/restore.svg"
+    install -D -m 0644 ${source}/Resources/Aurorae/Common/Catppuccin-Classicrc \
       "$aurorae/CatppuccinMocha-Classicrc"
 
     install -D -m 0644 ${source}/LICENSE \
