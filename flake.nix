@@ -12,6 +12,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
+    spicetify-nix = {
+      url = "github:Gerg-L/spicetify-nix/a14e0837b28bfcb8ba2fffde0f8d74a114a54cc9";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     kwin-scripts = {
       url = "git+https://gitlab.com/carmanaught/kwin-scripts.git?rev=eb3dd9bcc0276d6a36bab8fb49fc2e061f9ac874";
       flake = false;
@@ -36,6 +40,7 @@
       nixpkgs,
       home-manager,
       plasma-manager,
+      spicetify-nix,
       nokara-source,
       kwin-scripts,
       window-title,
@@ -88,12 +93,14 @@
           inherit pkgs;
           extraSpecialArgs = {
             inherit hostname;
+            spicePkgs = spicetify-nix.legacyPackages.${system};
             windowTitleSource = window-title;
             kwinScriptsSource = kwin-scripts;
             nokaraSource = nokara-source;
           };
           modules = [
             plasma-manager.homeModules.plasma-manager
+            spicetify-nix.homeManagerModules.default
             ./home/common.nix
             ./home/hosts/${hostname}.nix
           ]
