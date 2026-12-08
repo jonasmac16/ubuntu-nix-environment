@@ -43,6 +43,7 @@ in
   };
 
   programs.plasma.configFile."kdeglobals".General = {
+    fixed = "FiraCode Nerd Font Mono,11,-1,5,400,0,0,0,0,0";
     TerminalApplication = "/usr/bin/alacritty";
     TerminalService = "Alacritty.desktop";
   };
@@ -65,7 +66,7 @@ in
     package = null;
     editor.theme.name = "Catppuccin ${lib.toSentenceCase flavor}";
     editor.font = {
-      family = "Noto Sans Mono";
+      family = "FiraCode Nerd Font Mono";
       pointSize = 11;
     };
   };

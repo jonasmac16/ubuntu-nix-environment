@@ -49,7 +49,14 @@
   # share directories and session-variable script. The desktop stack itself
   # is Kubuntu-owned; home/desktop/default.nix disables the Nix GPU driver integration.
   targets.genericLinux.enable = true;
-  fonts.fontconfig.enable = true;
+  fonts.fontconfig = {
+    enable = true;
+    defaultFonts.monospace = [
+      "FiraCode Nerd Font Mono"
+      "Symbols Nerd Font Mono"
+      "Noto Sans Mono"
+    ];
+  };
   xdg.enable = true;
 
   # Enable the modern Nix CLI and flakes for interactive user commands.

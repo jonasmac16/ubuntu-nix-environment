@@ -19,7 +19,11 @@ in
     profiles.default = {
       mutableUserSettings = true;
       extensions = [ pkgs.vscode-extensions.catppuccin.catppuccin-vsc ];
-      userSettings."workbench.colorTheme" = "Catppuccin ${label}";
+      userSettings = {
+        "workbench.colorTheme" = "Catppuccin ${label}";
+        "editor.fontFamily" = "FiraCode Nerd Font Mono, monospace";
+        "terminal.integrated.fontFamily" = "FiraCode Nerd Font Mono";
+      };
     };
   };
   programs.opencode = {
