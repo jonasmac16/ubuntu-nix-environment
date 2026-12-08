@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory(prefix="deployment-test-") as temp:
     generation = root / "generation"
     generation.mkdir()
     activate = generation / "activate"
-    activate.write_text('#!/usr/bin/env bash\\nprintf "activate\\\\n" >> "$TEST_LOG"\\n')
+    activate.write_text('#!/usr/bin/env bash\nprintf "activate\\n" >> "$TEST_LOG"\n')
     activate.chmod(0o755)
     setup = root / "shell-env"
     setup.write_text('''
@@ -118,7 +118,7 @@ exit 0
 
     # Preflight failure aborts before Ansible and Home Manager.
     code, calls = run(["laptop-xps"], TEST_CHECK_PREFLIGHT_FAIL="1")
-    assert code != 0 and calls == "checker --preflight\\n", calls
+    assert code != 0 and calls == "checker --preflight\n", calls
 
     # Ansible failure aborts before the Home Manager build and activation.
     code, calls = run(["laptop-xps"], TEST_ANSIBLE_FAIL="1")
@@ -132,7 +132,7 @@ exit 0
 
     # Postflight failure fails the apply after activation.
     code, calls = run(["laptop-xps"], TEST_CHECK_FAIL="1")
-    assert code != 0 and calls.endswith("checker full\\n"), calls
+    assert code != 0 and calls.endswith("checker full\n"), calls
 
     # --check is a playbook simulation only: no build, no activation, and
     # the caller options are forwarded to Ansible verbatim.
