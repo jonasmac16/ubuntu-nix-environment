@@ -35,6 +35,7 @@ for style in styles:
 
 firefox_addons = (repo / "home/applications/firefox/addons.nix").read_text()
 assert "https://addons.mozilla.org/firefox/downloads/latest/styl-us/latest.xpi" in firefox_addons
+assert "https://addons.mozilla.org/firefox/downloads/latest/firefox-color/latest.xpi" in firefox_addons
 for existing in [
     "bitwarden-password-manager",
     "consent-o-matic",

@@ -28,7 +28,7 @@ The shared modules configure Firefox, Zotero, FirefoxPWA, Bitwarden Desktop/CLI,
 | Cursors | Official catppuccin/cursors package | Selected flavour with Peach accent |
 | Icons | Catppuccin Papirus folder integration | Papirus-Light for Latte; Papirus-Dark for dark flavours; Peach folder tint |
 | SDDM | System-owned Ansible configuration | Breeze remains enabled; Catppuccin is blocked pending actual greeter runtime and Qt/QML verification |
-| Firefox | Existing Firefox and enterprise policy; optional profile CSS | Existing profile registration stays unmanaged. Official Firefox theme requires first-run Firefox Color selection. CSS remains limited to chrome/about pages |
+| Firefox | Existing Firefox and enterprise policy; optional profile CSS | Firefox Color is installed by AMO policy; official Mocha Peach theme requires first-run Firefox Color activation. CSS remains limited to chrome/about pages |
 | Stylus | Added Mozilla-signed AMO extension | Original owner-supplied 136 Catppuccin UserCSS import; first-run import into Stylus required |
 | Dark Reader in Firefox | Existing AMO extension retained | First-run Catppuccin/Mocha colour setup and custom selection value required |
 | FirefoxPWA | Separate FirefoxPWA runtime and distribution policy | Dark Reader added to this runtime independently; existing six PWA identities unchanged |
@@ -73,7 +73,7 @@ Before enabling Catppuccin SDDM, use a Kubuntu 26.04 test VM to verify Wayland g
 
 ### Firefox theme and CSS
 
-The official Catppuccin Firefox port provides themes through Firefox Color. Theme activation is a supported first-run UI action, not a browser enterprise policy. Select the official Mocha Peach theme from the Catppuccin Firefox upstream project. Do not register or migrate browser profiles to apply it. The repository's optional userChrome/userContent CSS stays limited to browser chrome and internal about pages. Supplemental focus uses Peach; selection on internal pages uses Surface 2. Existing Firefox profiles remain unmanaged unless an owner configures the optional profilePath setting.
+The official Catppuccin Firefox port provides themes through Firefox Color. The signed Mozilla add-on is installed by the existing Firefox `Extensions.Install` policy using the AMO `firefox-color` slug. Mozilla currently lists Firefox Color 2.1.7 (last updated 15 September 2020); its AMO listing states compatibility with Firefox 57.0a1 and later. Because this release is old, verify that Firefox Color still opens and applies a theme on the installed Firefox version before relying on it. Theme activation remains a supported first-run UI action, not an enterprise-policy setting. Install or open Firefox Color, then apply the official [Catppuccin Mocha Peach theme](https://color.firefox.com/?theme=XQAAAAI_BAAAAAAAAABBqYhm849SCicxcUcPX38oKRicm6da8pvlVVvtDqsqN_7GEOBm_ykToWVWr9yRtvQ1As01G9ez1TrrsEuNMK4izbSRi68rxgJjVbkRqe40Q3xUwYxYQvySHSWhXpSjP79AaqrTIJB5QfNXtvkTpxcPxdIkQoN8qnHvhokYehrXmligFaTtHr_0uQrfS2GqSTWkjkblPsG2nQYvSaAw3RopWoTQ2PqPx1ijt-Dbyhm7__UMPp1e-cpezJT5blE8zOv9VI73caNG4cMZE2BbjxKq7_84ct1suIQSixsPp2F2n2FPa0a7CICMUqe86zPBwsEPd6LlQxOOSK0hofnrKgfnSx7ZBIYhhKVIysucUP4d9sV8zhvF8JTGEeh18tWPl-v9wXXitCxulSW1PELNAb4nu3m328P1oZ8dHHIyADl9M7FhP4Dm3pfbDPdgCqX9q3c5iuCOLItnfBnJ0cTFttVea3jl1qkMXlCfn7oJEjWetpatuQCM1TiPUMZpCkdRrBGi3Sg7bfzd_qlITQjSPVvJnd1FeKvy__r5wAS). Do not register or migrate browser profiles to apply it. The repository's optional userChrome/userContent CSS stays limited to browser chrome and internal about pages. Supplemental focus uses Peach; selection on internal pages uses Surface 2. Existing Firefox profiles remain unmanaged unless an owner configures the optional profilePath setting.
 
 ### Stylus import
 
@@ -101,6 +101,7 @@ OpenCode already uses its built-in Catppuccin theme and the existing per-agent p
 | --- | --- | --- | --- |
 | Stylus UserCSS import | Owner-supplied Stylus JSON; metadata references Catppuccin Userstyles 2026.08.16 | Original JSON committed unchanged; exposed by Home Manager | Manual Stylus import; no generated replacement |
 | Stylus Firefox extension | Mozilla Add-ons styl-us | Signed latest XPI through Firefox enterprise policy | Mozilla owns extension updates |
+| Firefox Color extension | Mozilla Add-ons firefox-color | Signed latest XPI through Firefox enterprise policy | Firefox Color 2.1.7 was last updated 15 September 2020; validate live compatibility before relying on it |
 | Dark Reader in FirefoxPWA | Mozilla Add-ons darkreader, ID addon@darkreader.org | Signed latest XPI through FirefoxPWA-specific policy | Separate from regular Firefox |
 | Panel Colorizer | Existing Nixpkgs 8.0.0 package | Existing pinned Nixpkgs revision | No new package or runtime exception |
 
@@ -140,6 +141,7 @@ The GitHub connector can create commits and PRs but cannot execute local Nix, An
 - Catppuccin Papirus folders: https://github.com/catppuccin/papirus-folders
 - Panel Colorizer v8.0.0: https://github.com/luisbocanegra/plasma-panel-colorizer/tree/v8.0.0/package/contents/ui
 - Catppuccin Firefox: https://github.com/catppuccin/firefox
+- Firefox Color AMO listing and version history: https://addons.mozilla.org/firefox/addon/firefox-color/ and https://addons.mozilla.org/firefox/addon/firefox-color/versions/
 - Stylus AMO listing: https://addons.mozilla.org/firefox/addon/styl-us/
 - Stylus import/export FAQ: https://github.com/openstyles/stylus/wiki/FAQ
 - Catppuccin Userstyles: https://github.com/catppuccin/userstyles
