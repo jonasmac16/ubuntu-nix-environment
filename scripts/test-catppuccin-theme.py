@@ -49,10 +49,9 @@ for marker, colour in [
     ("marker_copied", "yellow"),
     ("marker_cut", "red"),
 ]:
-    block = re.search(rf"{marker} = \\{{(.*?)\\}};", yazi, re.S)
-    assert block, marker
-    assert "fg = palette.base;" in block.group(1), marker
-    assert f"bg = palette.{colour};" in block.group(1), marker
+    block = yazi.split(f"{marker} = {{", 1)[1].split("};", 1)[0]
+    assert "fg = palette.base;" in block, marker
+    assert f"bg = palette.{colour};" in block, marker
 
 for relative in [
     "home/desktop/appearance.nix",
