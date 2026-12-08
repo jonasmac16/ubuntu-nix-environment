@@ -26,10 +26,18 @@ in
     enable = true;
     settings = settings // {
       agents = settings.agents // {
-        plan = settings.agents.plan // { color = palette.mauve; };
-        build = settings.agents.build // { color = palette.green; };
-        build-heavy = settings.agents.build-heavy // { color = palette.peach; };
-        build-fast = settings.agents.build-fast // { color = palette.teal; };
+        plan = settings.agents.plan // {
+          color = palette.mauve;
+        };
+        build = settings.agents.build // {
+          color = palette.green;
+        };
+        build-heavy = settings.agents.build-heavy // {
+          color = palette.peach;
+        };
+        build-fast = settings.agents.build-fast // {
+          color = palette.teal;
+        };
       };
     };
     cli.theme = {
