@@ -52,9 +52,7 @@ let
 in
 {
   config = lib.mkIf (flavor == "mocha") {
-    xdg.dataFile."plasma/look-and-feel/${globalTheme}".source =
-      "${kdeTheme}/${globalThemePath}";
-    xdg.dataFile."aurorae/themes/${auroraeTheme}".source =
-      "${kdeTheme}/${auroraePath}";
+    xdg.dataFile."plasma/look-and-feel/${globalTheme}".source = "${kdeTheme}/${globalThemePath}";
+    xdg.dataFile."aurorae/themes/${auroraeTheme}".source = "${kdeTheme}/${auroraePath}";
   };
 }
