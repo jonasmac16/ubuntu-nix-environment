@@ -11,7 +11,7 @@ let
         };
       };
       ExtensionSettings = {
-        # The PWA runtime is separate from the user\x27s regular Firefox profile.
+        # The PWA runtime is separate from the regular Firefox.
         "addon@darkreader.org" = {
           installation_mode = "force_installed";
           install_url = "https://addons.mozilla.org/firefox/downloads/latest/darkreader/latest.xpi";
