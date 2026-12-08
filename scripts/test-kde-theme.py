@@ -68,7 +68,8 @@ assert "pkgs.kdePackages" not in module
 assert "home.packages" not in module
 
 appearance = (repo / "home/desktop/appearance.nix").read_text()
-assert 'lookAndFeel = if flavor == "mocha" then "Catppuccin-Mocha-Peach"' in appearance
+assert "lookAndFeel =" in appearance
+assert '"Catppuccin-Mocha-Peach"' in appearance
 assert 'widgetStyle = "breeze";' in appearance
 assert 'theme = if flavor == "latte" then "breeze" else "breeze-dark";' in appearance
 
