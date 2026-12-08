@@ -8,6 +8,8 @@ in
     enable = true;
     enableBashIntegration = true;
     enableZshIntegration = true;
+    # Atuin owns Ctrl-R in both shells; retain fzf's other widgets.
+    historyWidget.command = "";
     colors = {
       bg = palette.base;
       "bg+" = palette.surface0;
