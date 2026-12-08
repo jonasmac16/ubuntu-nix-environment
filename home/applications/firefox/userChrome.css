@@ -4,6 +4,7 @@
   --ctp-mantle: #181825;
   --ctp-surface0: #313244;
   --ctp-surface1: #45475a;
+  --ctp-surface2: #585b70;
   --ctp-text: #cdd6f4;
   --ctp-peach: #fab387;
 }
@@ -34,6 +35,11 @@
 
 .tabbrowser-tab[visuallyselected="true"] .tab-label {
   color: var(--ctp-peach) !important;
+}
+
+#urlbar[focused="true"] > #urlbar-background {
+  border-color: var(--ctp-peach) !important;
+  box-shadow: 0 0 0 1px var(--ctp-peach) !important;
 }
 
 #nav-bar {

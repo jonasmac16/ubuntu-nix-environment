@@ -1,0 +1,144 @@
+# Catppuccin theming
+
+## Shared palette
+
+The shared palette in home/desktop/catppuccin-palette.nix is the source of truth for Latte, Frappé, Macchiato and Mocha. Mocha remains the default. Key Mocha values are Base #1e1e2e, Text #cdd6f4, Surface 2 #585b70 (browser selection), and Peach #fab387 (accent and focus). Red, yellow, green and blue retain their semantic roles for errors, warnings, success and information.
+
+The existing Peach virtual-desktop indicator and Rounded Corners outline are intentionally retained. The Catppuccin Mocha Peach KDE colour-scheme file is byte-for-byte the same Git blob as the official Catppuccin KDE v0.4.0 generated colour-scheme asset. Existing KSyntaxHighlighting and Konsole theme data also remain in place. No new Catppuccin/Nix module or blanket module enablement is introduced.
+
+## Host and application inventory
+
+The three host files select these configurations. All hosts import home/common.nix, which includes shared desktop, application, shell and terminal modules.
+
+| Host | Profile(s) | Host-specific configuration |
+| --- | --- | --- |
+| workstation-orcrb | Research | Research and development tools; Intel display path and NVIDIA compute-only hardware |
+| laptop-xps | Laptop + Research | Research tools and internal eDP 125% scaling startup script |
+| laptop-xps-2in1 | Laptop | Minimal workspace profile; no Research profile |
+
+The shared modules configure Firefox, Zotero, FirefoxPWA, Bitwarden Desktop/CLI, GIMP, Inkscape, PDFpc, yEd, Obsidian, OneDrive and Spotify. The Research profile adds VS Code, OpenCode, Fiji, QuPath and Nextflow. Konsole and Kate are Kubuntu-owned applications with Home Manager-managed settings. Alacritty, Wofi and Starship use user-level settings. This is a static inventory derived from the checked-in host and profile modules, not a live package inventory collected from physical machines.
+
+| Application / component | Existing or added integration | Coverage and limits |
+| --- | --- | --- |
+| GTK3 | Official catppuccin/gtk package through Home Manager | All four flavours and Peach accent |
+| GTK4 | Existing GTK settings and upstream theme package | Native theme inheritance only; no unsupported libadwaita CSS injection |
+| KDE colour scheme | Official Catppuccin KDE-generated Mocha Peach colour scheme | Existing four flavour files retained; native Breeze widget style stays selected |
+| KDE global theme, Aurorae and splash | Not switched in this branch | v0.4.0 has pre-generated assets, but a declarative asset package and Plasma 6.6 live validation remain outstanding |
+| Panel Colorizer 8 | Existing owner-authorised native extension; Home Manager owns its JSON config | Now follows System/View background and text colours; existing opacity, blur, shadow and panel layout retained |
+| Cursors | Official catppuccin/cursors package | Selected flavour with Peach accent |
+| Icons | Catppuccin Papirus folder integration | Papirus-Light for Latte; Papirus-Dark for dark flavours; Peach folder tint |
+| SDDM | System-owned Ansible configuration | Breeze remains enabled; Catppuccin is blocked pending actual greeter runtime and Qt/QML verification |
+| Firefox | Existing Firefox and enterprise policy; optional profile CSS | Existing profile registration stays unmanaged. Official Firefox theme requires first-run Firefox Color selection. CSS remains limited to chrome/about pages |
+| Stylus | Added Mozilla-signed AMO extension | Original owner-supplied 136 Catppuccin UserCSS import; first-run import into Stylus required |
+| Dark Reader in Firefox | Existing AMO extension retained | First-run Catppuccin/Mocha colour setup and custom selection value required |
+| FirefoxPWA | Separate FirefoxPWA runtime and distribution policy | Dark Reader added to this runtime independently; existing six PWA identities unchanged |
+| VS Code | Official catppuccin/vscode extension already configured | Shared flavour selection; accent customisation is not forced because upstream theme generation writes inside the extension directory and the Nix-store-managed extension is immutable |
+| OpenCode | Built-in Catppuccin theme and existing agent palette | Shared flavour and distinct agent meanings retained |
+| Spotify | Official catppuccin/spicetify theme through pinned Spicetify Nix | Shared flavour; official accent selection remains in Spotify settings |
+| Alacritty | Official Catppuccin theme data from pinned Nixpkgs | Shared flavour; font, 80% opacity and blur retained |
+| Konsole | Existing repository-managed Catppuccin colour schemes | Kubuntu executable and profiles retained |
+| Kate | Existing repository-managed Catppuccin KSyntaxHighlighting theme data | Kubuntu executable and editor settings retained |
+| Wofi | Existing palette-driven stylesheet | Peach selection/focus treatment |
+| Starship | Existing Catppuccin palette | Peach prompt accent; semantic success/error colours retained |
+| Bitwarden Desktop/CLI | No dedicated Catppuccin port configured | Existing installation and vault data remain untouched |
+| Zotero | No dedicated theme applied | Pinned connector retained; database, profile, attachments and sync remain app-owned |
+| GIMP, Inkscape, yEd | No verified Catppuccin integration applied | Native application settings remain unchanged; document and diagram colours preserved |
+| Fiji, QuPath | No verified supported Catppuccin integration applied | Scientific imagery, LUTs, annotations and analysis outputs are not recoloured |
+| Obsidian | Explicitly excluded | Theme, vault settings and plugins stay application-managed for cross-platform synchronisation |
+| Nextflow, PDFpc, OneDrive | No supported theme selected | Existing application and sync configuration unchanged |
+
+## KDE Plasma and Panel Colorizer
+
+The repository already contains the official generated Catppuccin Mocha Peach colour scheme. The Breeze widget style remains selected, consistent with the upstream Plasma port. The Catppuccin KDE v0.4.0 release has generated global-theme metadata, colour schemes and splash assets checked in. This branch does not yet deploy its global theme, Aurorae decoration or splash assets. A declarative user-data asset package and test against the target Plasma 6.6 release are still required. The upstream installer is not executed because it modifies KWin border configuration outside the theme asset directories.
+
+Panel Colorizer v8.0.0's upstream enum defines System as sourceType 1. Its preset schema uses systemColor, systemColorSet = "View", and names such as backgroundColor and textColor. The panel background now inherits the System/View background role and widget text inherits System/View text. Existing 0.8 alpha, blur, shadow, panel height, widget order, wallpaper and Peach workspace indicator remain unchanged. Visually verify by changing KDE colour schemes between Mocha and Latte.
+
+## SDDM safety gate
+
+The official Catppuccin SDDM v1.1.2 release contains catppuccin-mocha-peach-sddm.zip, SHA-256 6c7a3d438a4e5d6f9a8bc099a6c43912dc30fa973515b637e03d94fe40311feb. Its README warns that the theme may not work properly when SDDM runs an X11 greeter. This implementation environment cannot inspect the target hosts' effective greeter display server, actual Qt6 QML import set or fallback-login readiness. The repository's existing Ansible flow explicitly selects Breeze and configures its wallpaper. This branch therefore preserves Breeze and its wallpaper task rather than enabling an unverified greeter theme.
+
+Before enabling Catppuccin SDDM, use a Kubuntu 26.04 test VM to verify Wayland greeter compatibility, resolve actual missing Qt6 QML modules against the Resolute archive, inspect the downloaded archive and theme metadata, add checksum-verified Ansible provisioning, preserve Breeze and prove TTY rollback. Do not change SDDM ownership, PAM, authentication, autologin, session selection, display server or service lifecycle. Do not restart SDDM during provisioning.
+
+## Firefox, Stylus and Dark Reader
+
+### Firefox theme and CSS
+
+The official Catppuccin Firefox port provides themes through Firefox Color. Theme activation is a supported first-run UI action, not a browser enterprise policy. Select the official Mocha Peach theme from the Catppuccin Firefox upstream project. Do not register or migrate browser profiles to apply it. The repository's optional userChrome/userContent CSS stays limited to browser chrome and internal about pages. Supplemental focus uses Peach; selection on internal pages uses Surface 2. Existing Firefox profiles remain unmanaged unless an owner configures the optional profilePath setting.
+
+### Stylus import
+
+The signed Mozilla Add-ons Stylus extension is added to the existing Firefox extension install list using the AMO slug styl-us. Its Firefox ID is {7a7a4a92-a2a0-41d1-9fd7-1e92480d612d}. Home Manager exposes the exact owner-supplied export at ~/.config/stylus/import.json. Import it once through Stylus Manager > Manage > Import. The file contains 136 enabled Catppuccin styles with Latte light, Mocha dark and Peach accent values.
+
+The official customizer has no documented reproducible command or API established in this work, so no export was reconstructed or generated. The owner-supplied file is retained unchanged. The export's patchCsp setting is true. This setting is retained as supplied; CSP patching changes how Stylus applies styles to sites whose policy would otherwise block a userstyle. Only trusted styles should be enabled and sensitive sites should be checked. No Stylus IndexedDB, UUID mapping or extension-owned storage is written by Home Manager.
+
+### Dark Reader
+
+Follow the official Catppuccin Dark Reader README. In Dark Reader UI select More > All Settings > Advanced > Dev Tools > Enable design prototype. Then use See all options > Colors > Color Scheme: Catppuccin. For Mocha set Background #1e1e2e, Text #cdd6f4, and change Selection from Automatic to Custom #585b70. Dark Reader does not expose a Peach accent in the documented preset, so no unsupported accent is added.
+
+The supplied Stylus export contains many domains and some multi-domain, URL-prefix and regular-expression patterns. A complete safe Dark Reader exclusion list cannot be derived from domain names alone. Keep Dark Reader enabled; use its per-site switch or ignore list on pages where an active Catppuccin Stylus style already provides the theme. Check authentication, payment, document and scientific canvas pages individually.
+
+FirefoxPWA is a separate Firefox runtime. Dark Reader is force-installed through that runtime's own policy and must be configured separately from regular Firefox. The six existing PWA IDs, URLs, icons, names and launch behavior are unchanged. The existing toolbar patch hides the extension bar; temporarily expose the toolbar or use the extension settings keyboard/menu entry during first-run setup, then restore the managed toolbar behavior. Never overwrite PWA profile storage or site registrations.
+
+## Development and terminal applications
+
+The official VS Code Catppuccin extension and shared flavour selection are already declared. Its accent setting is documented upstream, but the upstream theme notes that generated theme files are written into the extension directory. The existing extension is Nix-store-managed and must not be made mutable or unpinned as a side effect. Do not conflict with Settings Sync. A Peach accent can be enabled in a future change using the upstream Catppuccin/Nix built theme module or a reviewed extension ownership model.
+
+OpenCode already uses its built-in Catppuccin theme and the existing per-agent palette mapping. Spotify uses the official Catppuccin Spicetify theme; upstream supports four flavours and instructs users to select the accent in Spotify itself. Alacritty, Konsole, Kate, Wofi and Starship already use official or repository-managed Catppuccin data. Konsole and Kate executables remain Kubuntu-owned.
+
+## New dependencies and reproducibility
+
+| Dependency | Source | Integrity and ownership | Notes |
+| --- | --- | --- | --- |
+| Stylus UserCSS import | Owner-supplied Stylus JSON; metadata references Catppuccin Userstyles 2026.08.16 | Original JSON committed unchanged; exposed by Home Manager | Manual Stylus import; no generated replacement |
+| Stylus Firefox extension | Mozilla Add-ons styl-us | Signed latest XPI through Firefox enterprise policy | Mozilla owns extension updates |
+| Dark Reader in FirefoxPWA | Mozilla Add-ons darkreader, ID addon@darkreader.org | Signed latest XPI through FirefoxPWA-specific policy | Separate from regular Firefox |
+| Panel Colorizer | Existing Nixpkgs 8.0.0 package | Existing pinned Nixpkgs revision | No new package or runtime exception |
+
+No flake input, flake.lock entry, application version, host package selection, runtime ownership exception or user-data migration is introduced by this change.
+
+## Validation
+
+Automated regression tests validate the shared four-flavour palette, Peach and Surface 2 values, Panel Colorizer system roles, preserved opacity/blur/shadow, Stylus JSON format and metadata, AMO policy entries, separate FirefoxPWA policy and existing six PWA identifiers.
+
+Run these commands on a machine with the repository toolchain:
+
+- python3 -m json.tool home/applications/firefox/stylus/import.json
+- python3 scripts/test-catppuccin-theme.py
+- python3 scripts/test-browser-theming.py
+- nix fmt -- --ci
+- ./scripts/check
+- git diff --check
+
+The GitHub connector can create commits and PRs but cannot execute local Nix, Ansible, shell or graphical checks. GitHub Actions must run before approval. CI still cannot prove SDDM greeter startup, Plasma rendering, Panel Colorizer live theme following, Firefox profile behavior, extension UI behavior, PWA authentication or image-canvas correctness.
+
+## Rollback
+
+- Home Manager: select a previous generation with home-manager generations and activate the listed generation. Revert this branch and reactivate to remove the managed Stylus import symlink and restore previous panel/browser configuration.
+- Panel Colorizer: the previous Home Manager generation restores its explicit palette values.
+- Firefox: disable or remove only Stylus from about:addons. Do not delete Firefox profiles or databases. Restore extension settings from Stylus/Dark Reader exports if needed.
+- FirefoxPWA: revert the Dark Reader policy and rebuild the PWA runtime. Do not delete PWA profiles or site registrations.
+- KDE/SDDM: no global theme or SDDM theme is enabled by this branch; Breeze stays available as the system greeter.
+
+## Official upstream references
+
+- Catppuccin ports catalogue: https://catppuccin.com/ports/
+- Catppuccin palette: https://github.com/catppuccin/palette
+- Catppuccin KDE v0.4.0 and commit 6606b5179cfc1e9ba5c3b6b70e15c468e2dddca2: https://github.com/catppuccin/kde/tree/v0.4.0
+- Catppuccin SDDM v1.1.2: https://github.com/catppuccin/sddm/releases/tag/v1.1.2
+- Catppuccin GTK: https://github.com/catppuccin/gtk
+- Catppuccin cursors: https://github.com/catppuccin/cursors
+- Catppuccin Papirus folders: https://github.com/catppuccin/papirus-folders
+- Panel Colorizer v8.0.0: https://github.com/luisbocanegra/plasma-panel-colorizer/tree/v8.0.0/package/contents/ui
+- Catppuccin Firefox: https://github.com/catppuccin/firefox
+- Stylus AMO listing: https://addons.mozilla.org/firefox/addon/styl-us/
+- Stylus import/export FAQ: https://github.com/openstyles/stylus/wiki/FAQ
+- Catppuccin Userstyles: https://github.com/catppuccin/userstyles
+- Catppuccin Userstyles customizer: https://catppuccin-userstyles-customizer.uncenter.dev/
+- Catppuccin Dark Reader: https://github.com/catppuccin/dark-reader
+- Firefox enterprise policies: https://mozilla.github.io/policy-templates/
+- FirefoxPWA: https://github.com/filips123/PWAsForFirefox
+- Catppuccin VS Code: https://github.com/catppuccin/vscode
+- Catppuccin Spicetify: https://github.com/catppuccin/spicetify
+- Spicetify Nix: https://github.com/Gerg-L/spicetify-nix
+- Home Manager options: https://nix-community.github.io/home-manager/options.xhtml
+- Ansible documentation: https://docs.ansible.com/

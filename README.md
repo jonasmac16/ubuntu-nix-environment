@@ -119,3 +119,6 @@ Passing CI does not certify a live Plasma session or physical hardware.
 The flake checks also evaluate each host with all four Catppuccin flavours. These matrix checks evaluate activation derivations without building alternate generations; the normal host checks still build the selected configurations.
 
 The historical terminal tooling is restored under `home/terminal/`, with Bash and Zsh integrations and shared Catppuccin colours. The `rsync-mirror` alias retains its historical `--delete` behavior; review destinations before use.
+
+
+For the detailed Catppuccin palette, audited application coverage, Stylus import and remaining desktop/SDDM verification, see docs/catppuccin-theming.md.

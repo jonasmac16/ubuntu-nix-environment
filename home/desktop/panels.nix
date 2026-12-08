@@ -1,10 +1,4 @@
-{
-  config,
-  ...
-}:
-let
-  palette = (import ./catppuccin-palette.nix).${config.desktop.theme.catppuccin.flavor};
-in
+{ ... }:
 {
   programs.plasma.panels = [
     {
@@ -58,17 +52,19 @@ in
                 blurBehind = true;
                 backgroundColor = {
                   enabled = true;
-                  custom = palette.base;
+                  systemColor = "backgroundColor";
+                  systemColorSet = "View";
                   alpha = 0.8;
-                  sourceType = 0;
+                  sourceType = 1;
                 };
               };
               widgets.normal = {
                 enabled = true;
                 foregroundColor = {
                   enabled = true;
-                  custom = palette.text;
-                  sourceType = 0;
+                  systemColor = "textColor";
+                  systemColorSet = "View";
+                  sourceType = 1;
                 };
               };
             };

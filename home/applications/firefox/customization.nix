@@ -13,6 +13,7 @@ let
     "mantle"
     "surface0"
     "surface1"
+    "surface2"
     "text"
     "peach"
   ];

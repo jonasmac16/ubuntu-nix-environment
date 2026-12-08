@@ -402,3 +402,8 @@ notices, not playbook lint failures.
 - [LP #2175824: TPM FDE missing components for Intel MIPI camera](https://bugs.launchpad.net/canonical-kernel-snaps/+bug/2175824)
 - [systemd-cryptenroll](https://www.freedesktop.org/software/systemd/man/latest/systemd-cryptenroll.html)
 - [KDE bug 515299: prompt submissions dropped when authentication starts too soon](https://bugs.kde.org/show_bug.cgi?id=515299)
+
+
+## Catppuccin regression coverage
+
+scripts/check-static runs test-catppuccin-theme.py and test-browser-theming.py. The browser test validates the owner-supplied Stylus export, AMO policy entries, independent FirefoxPWA policy and existing PWA identities. Graphical SDDM, Plasma, browser-profile and PWA acceptance still require a Kubuntu VM or target host; see catppuccin-theming.md.

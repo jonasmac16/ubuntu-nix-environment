@@ -1,0 +1,81 @@
+"""Regression tests for the owner-supplied Stylus export and browser policies."""
+
+import json
+from pathlib import Path
+
+repo = Path(__file__).resolve().parent.parent
+
+stylus_path = repo / "home/applications/firefox/stylus/import.json"
+payload = json.loads(stylus_path.read_text(encoding="utf-8"))
+assert isinstance(payload, list) and len(payload) == 137
+settings = payload[0]["settings"]
+assert settings["updateInterval"] == 24
+assert settings["updateOnlyEnabled"] is True
+assert settings["patchCsp"] is True
+
+styles = payload[1:]
+assert len(styles) == 136
+assert all(style.get("enabled") is True for style in styles)
+namespaces = [style["usercssData"]["namespace"] for style in styles]
+assert len(namespaces) == len(set(namespaces)) == 136
+for style in styles:
+    metadata = style["usercssData"]
+    assert metadata["author"] == "Catppuccin"
+    assert metadata["license"] == "MIT"
+    assert metadata["vars"]["lightFlavor"]["value"] == "latte"
+    assert metadata["vars"]["darkFlavor"]["value"] == "mocha"
+    assert metadata["vars"]["accentColor"]["value"] == "peach"
+    assert metadata["updateURL"].startswith(
+        "https://github.com/catppuccin/userstyles/raw/main/styles/"
+    )
+    assert metadata["namespace"].startswith(
+        "github.com/catppuccin/userstyles/styles/"
+    )
+    assert style["sourceCode"].startswith("/* ==UserStyle==")
+
+firefox_addons = (repo / "home/applications/firefox/addons.nix").read_text()
+assert "https://addons.mozilla.org/firefox/downloads/latest/styl-us/latest.xpi" in firefox_addons
+for existing in [
+    "bitwarden-password-manager",
+    "consent-o-matic",
+    "darkreader",
+    "istilldontcareaboutcookies",
+    "tridactyl-vim",
+    "ublock-origin",
+]:
+    assert existing in firefox_addons, existing
+
+pwa = (repo / "home/applications/web-apps.nix").read_text()
+assert '"addon@darkreader.org"' in pwa
+assert '"https://addons.mozilla.org/firefox/downloads/latest/darkreader/latest.xpi"' in pwa
+for name in [
+    "Microsoft Teams",
+    "Oxford Outlook",
+    "ACMT SharePoint",
+    "ChatGPT",
+    "Oxford OneDrive",
+    "BioRender",
+]:
+    assert name in pwa, name
+for site_id in [
+    "01J00000000000000000000001",
+    "01J00000000000000000000002",
+    "01J00000000000000000000003",
+    "01J00000000000000000000004",
+    "01J00000000000000000000005",
+    "01J00000000000000000000006",
+]:
+    assert site_id in pwa, site_id
+
+firefox = (repo / "home/applications/firefox/default.nix").read_text()
+assert ".mozilla/firefox" in firefox
+assert "zotero" in firefox.lower()
+assert "profilePath" not in firefox
+
+user_content = (repo / "home/applications/firefox/userContent.css").read_text()
+assert "#585b70" in user_content
+user_chrome = (repo / "home/applications/firefox/userChrome.css").read_text()
+assert "#fab387" in user_chrome
+assert '#urlbar[focused="true"]' in user_chrome
+
+print("Stylus import, AMO policy, FirefoxPWA separation and existing web-app checks passed.")

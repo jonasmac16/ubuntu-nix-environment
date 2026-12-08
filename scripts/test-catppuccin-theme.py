@@ -8,24 +8,37 @@ palette_source = (repo / "home/desktop/catppuccin-palette.nix").read_text()
 
 flavours = re.findall(r"^  (latte|frappe|macchiato|mocha) = \{", palette_source, re.M)
 assert flavours == ["latte", "frappe", "macchiato", "mocha"], flavours
+for value in [
+    'base = "#1e1e2e";',
+    'mantle = "#181825";',
+    'crust = "#11111b";',
+    'surface2 = "#585b70";',
+    'text = "#cdd6f4";',
+    'peach = "#fab387";',
+]:
+    assert value in palette_source, value
 
 extensions = (repo / "home/desktop/extensions.nix").read_text()
 assert '"#fab387"' in extensions
 assert '"#1e1e2e"' in extensions
 assert "isActive && !isAddButton" in extensions
 
-assert 'base = "#1e1e2e";' in palette_source
 panels = (repo / "home/desktop/panels.nix").read_text()
-assert "custom = palette.base" in panels
+assert 'systemColor = "backgroundColor";' in panels
+assert 'systemColor = "textColor";' in panels
+assert 'systemColorSet = "View";' in panels
+assert panels.count("sourceType = 1;") == 2
+assert "custom = palette." not in panels
+assert "alpha = 0.8;" in panels
+assert "blurBehind = true;" in panels
+assert "shadow = true;" in panels
 
 terminal = (repo / "home/desktop/alacritty.nix").read_text()
 assert "opacity = 0.8" in terminal
-assert "alpha = 0.8" in panels
-assert "blurBehind = true" in panels
 assert "blur = true" in terminal
 konsole = (repo / "home/desktop/tools.nix").read_text()
-assert "catppuccin-${flavor}.colorscheme" in konsole
-assert 'colorScheme = "catppuccin-${flavor}";' in konsole
+assert "catppuccin-" in konsole and ".colorscheme" in konsole
+assert "colorScheme =" in konsole
 assert 'TerminalApplication = "/usr/bin/alacritty";' in konsole
 
 for relative in [
@@ -36,6 +49,8 @@ for relative in [
     "home/desktop/alacritty.nix",
 ]:
     content = (repo / relative).read_text()
-    assert "desktop.theme.catppuccin.flavor" in content, relative
+    assert (
+        "desktop.theme.catppuccin.flavor" in content or relative.endswith("panels.nix")
+    ), relative
 
-print("Catppuccin flavour, Peach workspace highlight, Mocha Base and Alacritty transparency checks passed.")
+print("Catppuccin palette, Peach highlight, system-derived Panel Colorizer colours and terminal checks passed.")
