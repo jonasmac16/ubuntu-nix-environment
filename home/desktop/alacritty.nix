@@ -15,7 +15,7 @@ in
     settings = {
       general.import = [ "${pkgs.alacritty-theme}/share/alacritty-theme/catppuccin_${flavor}.toml" ];
       window = {
-        opacity = 0.90;
+        opacity = 0.8;
         blur = true;
         dimensions = {
           columns = 132;

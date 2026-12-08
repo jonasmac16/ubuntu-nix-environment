@@ -18,7 +18,7 @@ in
       insensitive = true;
       width = 640;
       height = 420;
-      term = "/usr/bin/konsole";
+      term = "/usr/bin/alacritty";
     };
     style = ''
       window {
@@ -42,11 +42,16 @@ in
     '';
   };
 
+  programs.plasma.configFile."kdeglobals".General = {
+    TerminalApplication = "/usr/bin/alacritty";
+    TerminalService = "Alacritty.desktop";
+  };
+
   programs.konsole = {
     enable = true;
     defaultProfile = "Workstation";
     profiles.Workstation = {
-      colorScheme = "Catppuccin-${flavor}";
+      colorScheme = "catppuccin-${flavor}";
       font.name = "Noto Sans Mono";
       font.size = 11;
     };

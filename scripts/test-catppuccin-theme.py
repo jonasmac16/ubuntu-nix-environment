@@ -19,10 +19,14 @@ panels = (repo / "home/desktop/panels.nix").read_text()
 assert "custom = palette.base" in panels
 
 terminal = (repo / "home/desktop/alacritty.nix").read_text()
-assert "opacity = 0.90" in terminal
+assert "opacity = 0.8" in terminal
+assert "alpha = 0.8" in panels
+assert "blurBehind = true" in panels
 assert "blur = true" in terminal
 konsole = (repo / "home/desktop/tools.nix").read_text()
 assert "catppuccin-${flavor}.colorscheme" in konsole
+assert 'colorScheme = "catppuccin-${flavor}";' in konsole
+assert 'TerminalApplication = "/usr/bin/alacritty";' in konsole
 
 for relative in [
     "home/desktop/appearance.nix",
