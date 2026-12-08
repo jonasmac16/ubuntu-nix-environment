@@ -6,7 +6,7 @@ from pathlib import Path
 repo = Path(__file__).resolve().parent.parent
 palette_source = (repo / "home/desktop/catppuccin-palette.nix").read_text()
 
-flavours = re.findall(r"^  (latte|frappe|macchiato|mocha) = \\{", palette_source, re.M)
+flavours = re.findall(r"^  (latte|frappe|macchiato|mocha) =", palette_source, re.M)
 assert flavours == ["latte", "frappe", "macchiato", "mocha"], flavours
 for value in [
     'base = "#1e1e2e";',
