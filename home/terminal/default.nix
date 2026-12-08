@@ -2,6 +2,7 @@
 {
   imports = [
     ./atuin.nix
+    ./search.nix
     ./eza.nix
     ./git.nix
     ./micro.nix
