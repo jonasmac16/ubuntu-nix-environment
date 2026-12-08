@@ -26,7 +26,7 @@ in
           y = 6;
         };
       };
-      font.normal.family = "JetBrainsMono Nerd Font Mono";
+      font.normal.family = "FiraCode Nerd Font Mono";
       font.size = 11;
       selection.save_to_clipboard = true;
       scrolling.history = 16384;
