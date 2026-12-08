@@ -61,7 +61,10 @@ in
     workspace = {
       wallpaper = wallpaper;
       lookAndFeel =
-        if flavor == "mocha" then "Catppuccin-Mocha-Peach" else "org.kde.breezedark.desktop";
+        if flavor == "mocha" then
+          "Catppuccin-Mocha-Peach"
+        else
+          "org.kde.breezedark.desktop";
       widgetStyle = "breeze";
       colorScheme = "Catppuccin${gtkFlavor}Peach";
       theme = if flavor == "latte" then "breeze" else "breeze-dark";
