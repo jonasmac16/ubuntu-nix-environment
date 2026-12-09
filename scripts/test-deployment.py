@@ -99,6 +99,16 @@ exit 0
     assert develop and "--extra-vars k=v" in develop[0], calls
     assert "--limit workstation-orcrb" in develop[0], calls
 
+    # A caller must not be able to replace or broaden the selected host limit.
+    for args in (
+        ["laptop-xps", "--limit", "all"],
+        ["laptop-xps", "--limit=all"],
+        ["laptop-xps", "-l", "all"],
+        ["laptop-xps", "-lall"],
+    ):
+        code, calls = run(args)
+        assert code == 2 and calls == "", (args, code, calls)
+
     # Host, user and release guard failures abort before any stage runs.
     assert run(["unknown"])[0] == 2
     assert run(["laptop-xps"], TEST_HOST="workstation-orcrb")[1] == ""
@@ -136,4 +146,5 @@ exit 0
     assert "nix build" not in calls and "activate" not in calls and "checker full" not in calls
 
 print("Preflight/Ansible-before-Home-Manager sequencing, fail-fast stages, "
-      "--check isolation, immutable pins and local-host guards passed.")
+      "--check isolation, immutable pins, local-host guards and immutable "
+      "Ansible limits passed.")
