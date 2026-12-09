@@ -165,10 +165,11 @@
             ) (nixpkgs.lib.range 1 10);
             assert keys."Toggle Last Used Desktop" == "Meta+Z";
             assert plasma.krunner.position == "center";
-            assert plasma.krunner.shortcuts.launch == [
-              "Meta+D"
-              "Alt+F2"
-            ];
+            assert
+              plasma.krunner.shortcuts.launch == [
+                "Meta+D"
+                "Alt+F2"
+              ];
             assert plasma.hotkeys.commands.launch-search.command == "/usr/bin/krunner --runner baloosearch";
             assert !(plasma.hotkeys.commands ? launch-wofi);
             pkgs.runCommand "navigation-${host}" { } "touch $out";
