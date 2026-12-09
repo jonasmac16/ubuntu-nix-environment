@@ -92,3 +92,27 @@ Host-side cache consumption is configured by Ansible using the verified public s
 ## Updating a deployed host
 
 Run `./scripts/update` as `jonas` on a supported host. It requires a clean `kubuntu` checkout, fetches and fast-forwards from origin, runs Kubuntu preflight, refreshes APT and previews then installs upgrades with `--no-remove --with-new-pkgs`, and invokes the full apply. APT may hold back packages requiring removals; no release upgrade, autoremove, automatic reboot or local flake update is performed. The committed branch is consumed, not a pending weekly PR; the script does not independently verify GitHub CI status. A failure stops later stages but does not roll back completed Git or APT changes. Review the existing KWin compatibility guard and reboot if required.
+
+
+## Relationship to routine system deployment
+
+The weekly integration workflow's full upgrade occurs in its disposable
+Ubuntu 26.04 VM before Kubuntu installation. It then executes the Ansible
+playbook directly for each profile; it does **not** call `scripts/apply` and
+therefore does not validate the wrapper's default-upgrade sequencing,
+command-line parser or reboot gates.
+
+On a workstation, a full `scripts/apply [host]` performs the conservative
+APT upgrade before Ansible and Home Manager. `scripts/update` fast-forwards
+the clean `kubuntu` checkout and delegates to apply exactly once. The
+`--skip-system-upgrade` option is a deliberate full-apply exception, while
+`--check --diff` and `--home-only` never perform the general APT upgrade.
+No CI gate is required by the wrapper; routine updates should follow a
+successful native validation run and the appropriate Kubuntu integration
+evidence.
+
+The integration runner may have different archive phasing and package
+availability from a workstation. Installed version diagnostics are
+informational and must not be interpreted as exact version equality or live
+Plasma certification. The CI workflow does not publish a production host
+identity, vault secret or physical machine identifier.

@@ -533,3 +533,53 @@ These hardware/login checks are separate from successful native builds and
 the extension asset checks. Physical-host acceptance (touchscreen, sensors,
 NVIDIA compute, docking) is a manual checklist in the runbook and is never
 claimed from CI.
+
+## Full deployment order
+
+A full `scripts/apply [host]` uses the Kubuntu 26.04 distro as its default
+system baseline before configuring user state:
+
+1. Validate the local `jonas` user, selected short hostname and Ubuntu 26.04
+   release; run the read-only Kubuntu preflight.
+2. Unless `--skip-system-upgrade` is explicitly supplied, run the guarded
+   `scripts/upgrade-system` helper. It refreshes configured APT sources,
+   simulates `apt-get --no-remove upgrade --with-new-pkgs`, and then presents
+   the same conservative transaction for interactive confirmation. It never
+   uses `-y`, `full-upgrade`, `dist-upgrade`, autoremove, forced package
+   operations or an automatic reboot.
+3. Stop with exit status 75 whenever `/run/reboot-required` is present.
+   The gate runs before an upgrade, after APT, and after Ansible; Home Manager
+   is not built or activated until those gates pass. Reboot and rerun the
+   same apply command from the same checkout.
+4. Run the local Ansible playbook with the selected host limit, existing
+   become handling and vault options.
+5. Build the pinned Home Manager activation package with
+   `--no-update-lock-file`, activate it, and run read-only postflight.
+
+The upgrade helper repeats the user, host, release and Kubuntu preflight
+guards when invoked directly. A check-mode call
+(`scripts/apply [host] --check --diff`) stops after Ansible simulation;
+home-only skips both APT and Ansible; and `--skip-system-upgrade` skips only
+the general APT transaction, not provisioning or reboot gates. Bootstrap and
+scripts/check do not perform a system upgrade.
+
+The package policy intentionally retains Ubuntu phasing and package holds.
+Ansible continues to refresh metadata for repositories it manages, including
+the Rounded Corners compatibility checks. APT reads every configured source,
+including PPAs; package maintainer scripts can start or restart services and
+otherwise affect the distro runtime. This is not a promise of zero service
+disruption. APT and Git state are not rolled back if a later stage fails.
+
+After a KWin, Plasma, Qt or KDE Frameworks package version changes, log out
+and back in (or reboot when required) before graphical acceptance. The reboot
+marker does not identify every stale-library/session case. Keep the
+Rounded Corners/KWin compatibility guard and use its reported version
+mismatch and documented package recovery path; do not bypass it by forcing
+package removals or replacing Kubuntu's desktop runtime.
+
+The weekly Kubuntu integration job upgrades a disposable VM before installing
+Kubuntu and applying the Ansible profiles. It does not execute this wrapper,
+and archive phasing, PPAs, host profiles and package timing prevent an exact
+package-version parity claim. A matching subset of version diagnostics is
+not CI parity. See [validation](validation.md) and
+[automated updates](flake-updates.md).

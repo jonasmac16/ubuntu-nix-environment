@@ -26,7 +26,7 @@ cd ubuntu-nix-environment
 ./scripts/apply "$(hostname -s)"
 ```
 
-Run as `jonas`, not root. The apply performs preflight, Ansible provisioning, pinned Home Manager build and activation, then postflight. Log out and back into **Plasma (Wayland)** after applying. Reboot after OEM kernel/camera changes on `laptop-xps`; see [hardware deployment details](docs/architecture.md#hardware-provisioning).
+Run as `jonas`, not root. A full apply performs read-only preflight, an interactive conservative APT upgrade, reboot gates, Ansible provisioning, pinned Home Manager build and activation, then postflight. Review and confirm the APT transaction when prompted. Log out and back into **Plasma (Wayland)** after applying; reboot first whenever requested. See [deployment ordering](docs/architecture.md#full-deployment-order).
 
 ## Routine usage
 
@@ -37,13 +37,14 @@ Run as `jonas`, not root. The apply performs preflight, Ansible provisioning, pi
 | `./scripts/check` | Lint, evaluate and build all host configurations without activation |
 | `nix fmt` | Format all tracked Nix files |
 | `nix fmt -- --ci` | Check repository-wide Nix formatting (fails on changes) |
-| `./scripts/apply <host>` | Full local deployment |
-| `./scripts/apply <host> --check --diff` | Ansible simulation only |
-| `./scripts/apply --home-only` | User configuration only, after successful system provisioning |
+| `./scripts/apply [host]` | Full local deployment, including the conservative interactive system upgrade |
+| `./scripts/apply [host] --skip-system-upgrade` | Full provisioning without the general APT upgrade |
+| `./scripts/apply [host] --check --diff` | Ansible simulation only; no package mutation or activation |
+| `./scripts/apply [host] --home-only` | User configuration only; no APT or Ansible |
 | `./scripts/check-kubuntu --preflight` | Read-only system checks |
 | `./scripts/check-kubuntu` | Read-only post-activation checks |
 
-Home-only mode cannot be combined with Ansible options. Use a full apply when system prerequisites change. Repeat the full apply to check convergence; expect `changed=0` within the apt cache interval.
+The host argument is optional and defaults to the local short hostname. Home-only mode cannot be combined with Ansible options; it performs no system upgrade or Ansible work and warns if a reboot is pending. `--skip-system-upgrade` is a deliberate full-apply opt-out and cannot be combined with home-only or check mode. Repeat a full apply to check convergence; expect Ansible `changed=0` within its apt cache interval.
 
 ## Shell environment
 
@@ -79,7 +80,7 @@ See [architecture](docs/architecture.md#desktop-and-workspaces) for workspace te
 
 ## Updates and rollback
 
-For routine host updates, run `./scripts/update` as `jonas` from a clean `kubuntu` checkout. It fast-forwards from origin, previews and installs apt upgrades without removals, then runs a full apply using the committed lockfile. Review the apt prompt and reboot if requested. It does not merge pending dependency PRs.
+For routine host updates, run `./scripts/update` as `jonas` from a clean `kubuntu` checkout. It verifies the branch is fast-forwardable, updates it from origin, then delegates once to `scripts/apply`. The full apply performs the conservative APT refresh, simulation and interactive upgrade using `apt-get --no-remove upgrade --with-new-pkgs`, followed by Ansible and the pinned Home Manager activation. The wrapper never performs a second package transaction. Held-back packages are left alone; reboot-required stops the deployment with status 75. It does not merge pending dependency PRs.
 
 Normal deployments preserve `flake.lock`. Review the [automated dependency update workflow](docs/flake-updates.md), or explicitly update and validate:
 
@@ -90,7 +91,7 @@ git diff -- flake.lock
 ./scripts/apply "$(hostname -s)"
 ```
 
-Ubuntu package updates and Nix dependency pin changes remain separate transactions, even when orchestrated by the update script. Do not change `home.stateVersion` as part of routine updates.
+Ubuntu package updates and Nix dependency pin changes remain separate transactions, even when orchestrated by the update script. A later failure does not roll back the Git fast-forward or APT changes. Home Manager generation rollback only restores user configuration; it cannot revert system packages, kernels, running services or repository state. Do not change `home.stateVersion` as part of routine updates.
 
 For user configuration rollback, run `home-manager generations` and execute the desired generation's `activate` script, then re-run the Ansible baseline and log out/in. Keep the previous generation until the new session is verified. Home Manager rollback does not revert apt packages, kernels, SDDM, PAM or network configuration; see [rollback boundaries](docs/kubuntu-migration.md#6-rollback-boundaries).
 
@@ -98,7 +99,8 @@ For user configuration rollback, run `home-manager generations` and execute the 
 
 - Nix missing from PATH: source `/etc/profile.d/nix.sh`; if the daemon is unreachable, inspect `systemctl status nix-daemon.socket nix-daemon.service`.
 - Ansible become prompt timeout: verify `/usr/bin/sudo.ws` exists; rerun bootstrap if needed.
-- Rounded Corners package mismatch: synchronize Kubuntu packages, reboot and retry the full apply.
+- Rounded Corners package mismatch: inspect the installed KWin and effect versions, update through the conservative full apply, reboot when requested, and retry. Never force-remove the effect or force KWin package changes.
+- If `scripts/apply` exits 75, reboot Kubuntu and rerun the same command from the same checkout. Git and completed APT transactions remain applied; the next run resumes through preflight and the normal sequence.
 - After login, run `./scripts/check-kubuntu` and inspect `journalctl --user -b` for extension or startup failures. Test shortcuts, tiling, application launches, lock/unlock and the panel.
 - For camera, power, scaling and native extension verification, follow the [architecture and acceptance notes](docs/architecture.md) and [migration runbook](docs/kubuntu-migration.md).
 
