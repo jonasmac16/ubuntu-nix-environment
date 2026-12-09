@@ -1,16 +1,47 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
 repo=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
 host=$(hostname -s)
-case "$host" in workstation-orcrb|laptop-xps|laptop-xps-2in1) ;; *) echo "Unsupported local host: $host" >&2; exit 2 ;; esac
-if [[ $(id -un) != jonas ]]; then echo 'Run as jonas, not root.' >&2; exit 1; fi
+
+case "$host" in
+  workstation-orcrb | laptop-xps | laptop-xps-2in1)
+    ;;
+  *)
+    printf 'Unsupported local host: %s\n' "$host" >&2
+    exit 2
+    ;;
+esac
+
+if [[ $(id -un) != jonas ]]; then
+  printf '%s\n' 'Run as jonas, not root.' >&2
+  exit 1
+fi
+
 # shellcheck disable=SC1091
 source /etc/os-release
-if [[ $ID != ubuntu || $VERSION_ID != 26.04 ]]; then echo 'Ubuntu 26.04 is required.' >&2; exit 1; fi
-if (($#)); then echo "Usage: $0 (no arguments)" >&2; exit 2; fi
-if [[ $(git -C "$repo" branch --show-current) != kubuntu || -n $(git -C "$repo" status --porcelain) ]]; then echo 'Require a clean checkout of kubuntu; commit or stash local changes first.' >&2; exit 1; fi
+if [[ $ID != ubuntu || $VERSION_ID != 26.04 ]]; then
+  printf '%s\n' 'Ubuntu 26.04 is required.' >&2
+  exit 1
+fi
+
+if (($#)); then
+  printf 'Usage: %s (no arguments)\n' "$0" >&2
+  exit 2
+fi
+
+if [[ $(git -C "$repo" branch --show-current) != kubuntu ||
+  -n $(git -C "$repo" status --porcelain) ]]; then
+  printf '%s\n' 'Require a clean checkout of kubuntu; commit or stash local changes first.' >&2
+  exit 1
+fi
+
 git -C "$repo" fetch origin kubuntu
-if ! git -C "$repo" merge-base --is-ancestor HEAD FETCH_HEAD; then echo 'Local branch has diverged or contains unpublished commits.' >&2; exit 1; fi
+if ! git -C "$repo" merge-base --is-ancestor HEAD FETCH_HEAD; then
+  printf '%s\n' 'Local branch has diverged or contains unpublished commits.' >&2
+  exit 1
+fi
 git -C "$repo" merge --ff-only FETCH_HEAD
+
 # scripts/apply owns the single APT transaction and every reboot gate.
 "$repo/scripts/apply" "$host"
