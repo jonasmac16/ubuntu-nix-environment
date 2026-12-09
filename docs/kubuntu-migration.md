@@ -242,3 +242,35 @@ Never switch all hosts in one unattended batch.
 - Before any risky change: current package versions
   (`dpkg-query -W`), a filesystem snapshot or backup, the recovery medium,
   and a confirmed fallback login.
+
+
+## Conservative system upgrade and reboot recovery
+
+A full deployment now refreshes APT metadata and runs the interactive
+`apt-get --no-remove upgrade --with-new-pkgs` policy before Ansible.
+The simulation is shown first. Review the proposed changes and confirm at
+the APT prompt; do not treat the command as harmless to running services,
+because configured third-party sources and package maintainer scripts take
+part in the transaction. Package removals are prohibited by APT, and the
+script does not automatically accept the prompt.
+
+If `/run/reboot-required` exists before the transaction, after APT, or after
+Ansible, apply stops with exit status 75 before Home Manager activation.
+Reboot manually, log in as `jonas`, return to the same repository checkout
+and rerun the same apply command. The Git fast-forward and any completed APT
+transaction are retained; this is a resume, not a rollback. Home-only mode
+does not attempt the upgrade and only warns about a pending reboot.
+
+Use `--skip-system-upgrade` only when intentionally applying Ansible and
+Home Manager without the general package upgrade. It does not bypass
+preflight, reboot checks, Ansible compatibility guards or hardware gates.
+Use `--check --diff` to inspect Ansible changes without an APT transaction,
+normal provisioning or Home Manager activation.
+
+If the Rounded Corners effect no longer matches the installed KWin package,
+do not force a KWin upgrade or remove the effect to make the apply pass.
+Review the reported versions and package origin, use a supported compatible
+effect package, and reboot/log out as required before retrying. The updater
+never forces held or phased packages. APT, kernel and Git changes require
+their own recovery procedure; Home Manager generation rollback affects only
+the user profile.
