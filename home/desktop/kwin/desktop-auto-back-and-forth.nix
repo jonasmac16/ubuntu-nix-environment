@@ -29,12 +29,14 @@ in
 {
   xdg.dataFile."kwin/scripts/desktop-auto-back-and-forth".source = script;
   programs.plasma.configFile.kwinrc.Plugins."desktop-auto-back-and-forthEnabled" = true;
-  programs.plasma.shortcuts.kwin = lib.listToAttrs (
-    map (n: {
-      name = "Switch to Desktop ${toString n} (AutoBackAndForth)";
-      value = if n > desktopCount then [ ] else "Meta+${if n == 10 then "0" else toString n}";
-    }) (lib.range 1 10)
-  ) // {
-    "Toggle Last Used Desktop" = "Meta+Z";
-  };
+  programs.plasma.shortcuts.kwin =
+    lib.listToAttrs (
+      map (n: {
+        name = "Switch to Desktop ${toString n} (AutoBackAndForth)";
+        value = if n > desktopCount then [ ] else "Meta+${if n == 10 then "0" else toString n}";
+      }) (lib.range 1 10)
+    )
+    // {
+      "Toggle Last Used Desktop" = "Meta+Z";
+    };
 }
