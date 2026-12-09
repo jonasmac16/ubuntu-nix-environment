@@ -1,0 +1,48 @@
+teams.microsoft.com
+
+CSS
+:root,
+.fui-FluentProvider {
+    --darkreader-text--colorNeutralForeground1: #cdd6f4 !important;
+    --darkreader-text--colorNeutralForeground2: #bac2de !important;
+    --darkreader-text--colorNeutralForeground3: #a6adc8 !important;
+
+    --darkreader-text--colorNeutralForeground1Hover: #cdd6f4 !important;
+    --darkreader-text--colorNeutralForeground2Hover: #cdd6f4 !important;
+    --darkreader-text--colorNeutralForeground2BrandHover: #fab387 !important;
+}
+
+button[data-testid="team-name"] {
+    color: #cdd6f4 !important;
+}
+
+button[data-testid="team-name"]:hover {
+    color: #fab387 !important;
+}
+
+::selection {
+    background-color: #585b70 !important;
+    color: #cdd6f4 !important;
+}
+
+/* Active navigation item */
+button[aria-pressed="true"][data-is-launch-tile="true"],
+button[aria-pressed="true"][data-is-launch-tile="true"] .fui-Button__icon {
+    color: #fab387 !important;
+}
+
+/* Active navigation SVG */
+button[aria-pressed="true"][data-is-launch-tile="true"] .fui-Button__icon svg {
+    color: #fab387 !important;
+    fill: currentColor !important;
+}
+
+button[aria-pressed="true"][data-is-launch-tile="true"] .fui-Button__icon svg path:not([fill="none"]) {
+    fill: currentColor !important;
+}
+
+/* Search placeholder */
+input[placeholder]::placeholder {
+    color: #a6adc8 !important;
+    opacity: 1 !important;
+}

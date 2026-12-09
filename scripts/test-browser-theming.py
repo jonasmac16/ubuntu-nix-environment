@@ -79,4 +79,23 @@ user_chrome = (repo / "home/applications/firefox/userChrome.css").read_text()
 assert "#fab387" in user_chrome
 assert '#urlbar[focused="true"]' in user_chrome
 
+# The manual Teams fix is scoped to one domain and retains the tested rules.
+teams_fix = (
+    repo / "home/applications/firefox/dark-reader/teams-dynamic-fix.txt"
+).read_text(encoding="utf-8")
+assert teams_fix.splitlines()[:3] == ["teams.microsoft.com", "", "CSS"]
+for rule in [
+    ".fui-FluentProvider",
+    "--darkreader-text--colorNeutralForeground1: #cdd6f4",
+    "--darkreader-text--colorNeutralForeground2BrandHover: #fab387",
+    'button[data-testid="team-name"]:hover',
+    'button[aria-pressed="true"][data-is-launch-tile="true"]',
+    'svg path:not([fill="none"])',
+    "fill: currentColor !important",
+    "input[placeholder]::placeholder",
+    "color: #a6adc8 !important",
+    "background-color: #585b70 !important",
+]:
+    assert rule in teams_fix, rule
+
 print("Stylus import, AMO policy, FirefoxPWA separation and existing web-app checks passed.")

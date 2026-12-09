@@ -89,6 +89,12 @@ The supplied Stylus export contains many domains and some multi-domain, URL-pref
 
 FirefoxPWA is a separate Firefox runtime. Dark Reader is force-installed through that runtime's own policy and must be configured separately from regular Firefox. The six existing PWA IDs, URLs, icons, names and launch behavior are unchanged. The existing toolbar patch hides the extension bar; temporarily expose the toolbar or use the extension settings keyboard/menu entry during first-run setup, then restore the managed toolbar behavior. Never overwrite PWA profile storage or site registrations.
 
+### Browser acceptance (December 2026)
+
+The owner confirmed Firefox Color Mocha Peach activation, import of the supplied 136 Stylus styles, Firefox Dark Reader configuration, representative double-theming prevention, independent FirefoxPWA Dark Reader configuration and functional acceptance of all six PWAs: Microsoft Teams, Oxford Outlook, ACMT SharePoint, ChatGPT, Oxford OneDrive and BioRender. These are owner-reported live results for the tested session, not CI results or proof of verification on all three hosts. Exhaustive rendering of all 136 styles and independent review remain outstanding.
+
+Teams in native light mode exhibited excessively blue foregrounds under Dark Reader. The owner verified the iterative local fix, including neutral text, Peach hover and active navigation icons, and improved search placeholder contrast. See [Dark Reader setup and rollback](../home/applications/firefox/dark-reader/README.md) and the [Teams dynamic fix](../home/applications/firefox/dark-reader/teams-dynamic-fix.txt). This manually applied, Mocha-specific fix is not an official Catppuccin port. No extension storage or PWA policies are changed.
+
 ## Development and terminal applications
 
 The official VS Code Catppuccin extension and shared flavour selection are already declared. Its accent setting is documented upstream, but the upstream theme notes that generated theme files are written into the extension directory. The existing extension is Nix-store-managed and must not be made mutable or unpinned as a side effect. Do not conflict with Settings Sync. A Peach accent can be enabled in a future change using the upstream Catppuccin/Nix built theme module or a reviewed extension ownership model.
