@@ -166,7 +166,7 @@
             assert keys."Toggle Last Used Desktop" == "Meta+Z";
             assert plasma.krunner.position == "center";
             assert
-              plasma.krunner.shortcuts.launch == [
+              plasma.shortcuts."org.kde.krunner.desktop"._launch == [
                 "Meta+D"
                 "Alt+F2"
               ];

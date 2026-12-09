@@ -438,7 +438,7 @@ GPL-2.0-or-later) is installed as user data under
 patch adds Meta+Z and corrects desktop ten to Meta+0. Plasma 6.6 sources
 confirm the previous-desktop signal and KRunner's `--runner` option.
 The Plasma Search KCM stores ordered favourites in [Plugins][Favorites],
-key plugins. The configured IDs are krunner_kwin, krunner_services,
+key plugins. The configured IDs are windows, krunner_services,
 baloosearch and krunner_webshortcuts. The owner supplied the Activities ID (org.kde.activities2), now explicitly disabled.
 Actual installed plugin inventory and ranking remain live acceptance gates.
 
@@ -467,3 +467,5 @@ values of the affected keys in the four configuration files (including native
 numbered shortcuts, Wofi Meta+D, KRunner launch and file-only actions, Meta+Z,
 runner favourites and Baloo settings). Remove newly introduced keys that had
 no prior value. Preserve unrelated settings and the index; do not reset Plasma.
+
+Live feedback (2026-12-09): numbered navigation, Meta+Z, edge cases, movement, file-only search, Baloo and Wofi passed owner testing. General launch shortcuts were absent and KWin was incorrectly favourited. Corrected Windows ID from KWin 6.6 kwin-runner-windows.desktop and restored the pre-feature shortcut component group; retest both shortcuts and favourites after activation.

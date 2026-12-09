@@ -1,17 +1,11 @@
 {
   # KRunner and Baloo remain Kubuntu-owned; manage only user preferences.
   programs.plasma = {
-    krunner = {
-      position = "center";
-      shortcuts.launch = [
-        "Meta+D"
-        "Alt+F2"
-      ];
-    };
+    krunner.position = "center";
     # Plasma 6.6 KCM stores ordered QStringList favourites in Plugins/Favorites.
     configFile.krunnerrc = {
       Plugins = {
-        krunner_kwinEnabled = true;
+        windowsEnabled = true;
         krunner_servicesEnabled = true;
         baloosearchEnabled = true;
         krunner_webshortcutsEnabled = true;
@@ -27,14 +21,19 @@
         krunner_appstreamEnabled = false;
         # Other runners retain distro defaults until target inventory is verified.
       };
-      "Plugins/Favorites".plugins = "krunner_kwin,krunner_services,baloosearch,krunner_webshortcuts";
+      "Plugins/Favorites".plugins = "windows,krunner_services,baloosearch,krunner_webshortcuts";
     };
     configFile.baloofilerc = {
       "Basic Settings"."Indexing-Enabled" = true;
       General."only basic indexing" = false;
     };
     # Clear legacy shortcut entries without resetting other user settings.
-    shortcuts."org.kde.krunner.desktop"._launch = [ ];
+    # Use the legacy component group proven by the pre-feature configuration.
+    shortcuts."org.kde.krunner.desktop"._launch = [
+      "Meta+D"
+      "Alt+F2"
+    ];
+    shortcuts."services/org.kde.krunner.desktop"._launch = [ ];
     shortcuts."plasma-manager-commands.desktop".launch-wofi = [ ];
   };
 }
