@@ -1,4 +1,10 @@
 {
-  # KRunner remains a Kubuntu-owned application; manage only its preferences.
-  programs.plasma.krunner.position = "center";
+  # KRunner and Baloo remain Kubuntu-owned; manage only user preferences.
+  programs.plasma = {
+    krunner.position = "center";
+    configFile.baloofilerc = {
+      "Basic Settings"."Indexing-Enabled" = true;
+      General."only basic indexing" = false;
+    };
+  };
 }
