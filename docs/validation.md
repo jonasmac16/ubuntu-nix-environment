@@ -429,3 +429,43 @@ live KWin/Rounded Corners compatibility and Plasma session acceptance remain
 manual Kubuntu VM/host checks; see the migration runbook. A missing reboot
 marker is not evidence that the running graphical session has reloaded
 upgraded Qt/KWin libraries.
+
+## KRunner and workspace navigation acceptance
+
+The pinned Sporif script (57a32e26c0389f5f1331a5f5435b7bc143d5b8dc,
+GPL-2.0-or-later) is installed as user data under
+`~/.local/share/kwin/scripts/desktop-auto-back-and-forth`. A reproducible
+patch adds Meta+Z and corrects desktop ten to Meta+0. Plasma 6.6 sources
+confirm the previous-desktop signal and KRunner's `--runner` option.
+The Plasma Search KCM stores ordered favourites in [Plugins][Favorites],
+key plugins. The configured IDs are windows, krunner_services,
+baloosearch and krunner_webshortcuts. The owner supplied the Activities ID (org.kde.activities2), now explicitly disabled.
+Actual installed plugin inventory and ranking remain live acceptance gates.
+
+Before activation, record package versions with `dpkg-query -W plasma-workspace
+kwin-wayland libkf6runner6 libkf6baloo6` (adjust package names if necessary),
+inspect runner metadata in /usr/share/krunner/dbusplugins and the distro
+kf6/krunner plugin directory, and save the current Home Manager generation
+and copies of kwinrc, kglobalshortcutsrc, krunnerrc and baloofilerc.
+Use an authorised host only. Apply with `./scripts/apply "$(hostname -s)" --home-only`
+after prerequisites are provisioned, log out/in, then run
+`./scripts/check-kubuntu`. Test numbered repeat, Meta+Z on nonadjacent
+desktops, pager and move-follow history, startup and deleted desktop cases,
+positional navigation, all movement aliases, and absence of duplicate keys.
+Test Meta+D and Alt+F2, Meta+S followed by general search, centered position,
+favourite order and disabled runners. Launch Wofi manually and check styling.
+Create a harmless temporary text file with unique filename and content in an
+already indexed directory; wait for Baloo to index it and search for both.
+Delete the temporary file afterward. Initial indexing can increase CPU and
+disk use. Do not change exclusions or purge the index. Repeat apply to check
+convergence. CI is not evidence of these live results.
+
+Rollback: activate the saved previous Home Manager generation, disable the
+new KWin script, remove its user-data link if still present, and log out/in.
+Because overrideConfig=false preserves unmanaged entries, restore the saved
+values of the affected keys in the four configuration files (including native
+numbered shortcuts, Wofi Meta+D, KRunner launch and file-only actions, Meta+Z,
+runner favourites and Baloo settings). Remove newly introduced keys that had
+no prior value. Preserve unrelated settings and the index; do not reset Plasma.
+
+Live feedback (2026-12-09): numbered navigation, Meta+Z, edge cases, movement, file-only search, Baloo and Wofi passed owner testing. General launch shortcuts were absent and KWin was incorrectly favourited. Corrected Windows ID from KWin 6.6 kwin-runner-windows.desktop and restored the pre-feature shortcut component group; retest both shortcuts and favourites after activation.

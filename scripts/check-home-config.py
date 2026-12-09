@@ -287,8 +287,9 @@ for key, value in [
 
 # The hotkey commands keep their shortcuts without a Nix systemd wrapper.
 commands_entry = (profile / "share/applications/plasma-manager-commands.desktop").read_text()
-assert "Exec=/usr/bin/konsole" in commands_entry, "the Konsole hotkey must launch the Kubuntu binary"
-assert "Exec=/nix/store/" in commands_entry and "wofi --show drun" in commands_entry
+assert "Exec=/usr/bin/alacritty" in commands_entry
+assert "wofi --show drun" not in commands_entry
+assert "Exec=/usr/bin/krunner --runner baloosearch" in commands_entry
 assert "systemd-cat" not in commands_entry
 
 with tempfile.TemporaryDirectory() as temp:
@@ -345,7 +346,8 @@ with tempfile.TemporaryDirectory() as temp:
     assert rule["noborder"] == "true" and rule["noborderrule"] == "2"
 
     shortcuts = read_ini(home / ".config/kglobalshortcutsrc")
-    assert shortcuts["plasma-manager-commands.desktop"]["launch-wofi"].startswith("Meta+D,")
+    assert shortcuts["plasma-manager-commands.desktop"]["launch-wofi"] == "none,,"
+    assert shortcuts["kwin"]["Toggle Last Used Desktop"] == "Meta+Z,,"
     assert kwin["Plugins"]["move-windows-to-desktopsEnabled"] == "true"
     assert kwin["Desktops"]["Number"] == "6"
     for n, name in enumerate(["Web", "Research", "Writing", "Development", "Comms", "Utilities"], 1):
@@ -362,7 +364,9 @@ with tempfile.TemporaryDirectory() as temp:
     assert (script / "contents/code/main.js").is_file()
     for n in range(1, 11):
         key = str(n % 10)
-        for action, modifier in [("Switch to Desktop", "Meta"),
+        assert shortcuts["kwin"][f"Switch to Desktop {n}"] == "none,,"
+        assert shortcuts["kwin"][f"Switch to Desktop {n} (AutoBackAndForth)"].startswith(f"Meta+{key}," if n <= int(kwin["Desktops"]["Number"]) else "none,,")
+        for action, modifier in [
                                  ("Window to Desktop", "Meta+Ctrl"),
                                  ("Move with Window to Desktop", "Meta+Shift")]:
             binding = shortcuts["kwin"][f"{action} {n}"]
@@ -371,7 +375,7 @@ with tempfile.TemporaryDirectory() as temp:
             else:
                 assert binding == "none,,", binding
     assert shortcuts["plasma-manager-commands.desktop"]["launch-konsole"].startswith("Meta+Return,")
-    assert shortcuts["org.kde.krunner.desktop"]["_launch"] == "Alt+F2,,"
+    assert shortcuts["org.kde.krunner.desktop"]["_launch"] == "none,,"
     for key, binding in [
         ("KrohnkiteFocusRight", "Meta+Right,,"),
         ("KrohnkiteFocusLeft", "Meta+Left,,"),

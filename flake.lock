@@ -1,5 +1,22 @@
 {
   "nodes": {
+    "desktop-auto-back-and-forth": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1727948922,
+        "narHash": "sha256-U2bdzU+iDta6SewidMKuA9fXA75shvS7eByL23GlabI=",
+        "owner": "Sporif",
+        "repo": "desktop-auto-back-and-forth",
+        "rev": "57a32e26c0389f5f1331a5f5435b7bc143d5b8dc",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Sporif",
+        "repo": "desktop-auto-back-and-forth",
+        "rev": "57a32e26c0389f5f1331a5f5435b7bc143d5b8dc",
+        "type": "github"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -98,6 +115,7 @@
     },
     "root": {
       "inputs": {
+        "desktop-auto-back-and-forth": "desktop-auto-back-and-forth",
         "home-manager": "home-manager",
         "kwin-scripts": "kwin-scripts",
         "nixpkgs": "nixpkgs",

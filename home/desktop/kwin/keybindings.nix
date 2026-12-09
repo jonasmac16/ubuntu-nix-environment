@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
@@ -19,7 +18,8 @@ let
       }) desktops
     );
   desktopShortcuts =
-    bindings "Switch to Desktop " "Meta" // bindings "Window to Desktop " "Meta+Ctrl";
+    lib.genAttrs (map (n: "Switch to Desktop ${toString n}") desktops) (_: [ ])
+    // bindings "Window to Desktop " "Meta+Ctrl";
   # Clear the retired third-party Move-with-Window actions. The replacement
   # KWin script registers its own action names; configure those separately.
   clearedMoveFollowShortcuts = lib.genAttrs (map (
@@ -29,11 +29,6 @@ in
 {
   programs.plasma = {
     hotkeys.commands = {
-      launch-wofi = {
-        key = "Meta+D";
-        logs.enabled = false;
-        command = "${pkgs.wofi}/bin/wofi --show drun";
-      };
       launch-konsole = {
         key = "Meta+Return";
         logs.enabled = false;
@@ -47,7 +42,7 @@ in
       launch-search = {
         key = "Meta+S";
         logs.enabled = false;
-        command = "/usr/bin/krunner";
+        command = "/usr/bin/krunner --runner baloosearch";
       };
       launch-browser = {
         key = "Meta+B";
@@ -85,7 +80,6 @@ in
         ];
         ActiveWindowScreenShot = "Alt+Print";
       };
-      "org.kde.krunner.desktop"._launch = "Alt+F2";
       ksmserver."Lock Session" = [
         "Ctrl+Alt+L"
         "Screensaver"
