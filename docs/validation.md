@@ -439,8 +439,8 @@ patch adds Meta+Z and corrects desktop ten to Meta+0. Plasma 6.6 sources
 confirm the previous-desktop signal and KRunner's `--runner` option.
 The Plasma Search KCM stores ordered favourites in [Plugins][Favorites],
 key plugins. The configured IDs are krunner_kwin, krunner_services,
-baloosearch and krunner_webshortcuts. Actual installed plugin inventory,
-Activities availability and ranking remain live acceptance gates.
+baloosearch and krunner_webshortcuts. The owner supplied the Activities ID (org.kde.activities2), now explicitly disabled.
+Actual installed plugin inventory and ranking remain live acceptance gates.
 
 Before activation, record package versions with `dpkg-query -W plasma-workspace
 kwin-wayland libkf6runner6 libkf6baloo6` (adjust package names if necessary),

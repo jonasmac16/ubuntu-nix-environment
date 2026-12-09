@@ -15,6 +15,8 @@
         krunner_servicesEnabled = true;
         baloosearchEnabled = true;
         krunner_webshortcutsEnabled = true;
+        # Activities runner ID supplied by the repository owner.
+        "org.kde.activities2Enabled" = false;
         browserhistoryEnabled = false;
         krunner_colorsEnabled = false;
         "org.kde.datetimeEnabled" = false;
