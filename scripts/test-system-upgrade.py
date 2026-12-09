@@ -65,7 +65,18 @@ source() {
         if variable == "TEST_APT_UPDATE_FAIL":
             assert "--simulate" not in log and " upgrade " not in log, log
         elif variable == "TEST_APT_SIM_FAIL":
-            assert " update " in log and " --simulate " in log and " upgrade " not in log, log
+            apt_invocations = [
+                line for line in log.splitlines()
+                if "</usr/bin/apt-get>" in line
+            ]
+            assert len(apt_invocations) == 2, (apt_invocations, log)
+            assert " <update>" in apt_invocations[0], apt_invocations
+            assert " <--simulate>" in apt_invocations[1], apt_invocations
+            real_upgrade_invocations = [
+                line for line in apt_invocations
+                if " <upgrade>" in line and " <--simulate>" not in line
+            ]
+            assert not real_upgrade_invocations, (real_upgrade_invocations, log)
         else:
             assert " --simulate " in log and " upgrade " in log, log
 
