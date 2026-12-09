@@ -79,6 +79,8 @@ assert "programs.firefox.profiles" not in customization
 assert "home.activation.firefoxCascade" in customization
 assert "cfg.profilePath != null" in customization
 assert "cascade-colours.css" not in customization
+assert '"browser.newtabpage.enabled" = false;' in customization
+assert '"browser.startup.homepage" = "about:blank";' in customization
 cascade = repo / "home/applications/firefox/cascade"
 for line in (cascade / "UPSTREAM-SHA1SUMS").read_text().splitlines():
     expected, path = line.split("  ", 1)

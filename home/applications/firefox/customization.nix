@@ -54,6 +54,9 @@ in
         "toolkit.legacyUserProfileCustomizations.stylesheets" = true;
         # Keep Firefox open when its final tab is closed.
         "browser.tabs.closeWindowWithLastTab" = false;
+        # Use blank new tabs and homepage without changing session restoration.
+        "browser.newtabpage.enabled" = false;
+        "browser.startup.homepage" = "about:blank";
         # Use Bitwarden rather than Firefox built-in password storage.
         "signon.rememberSignons" = false;
       };
