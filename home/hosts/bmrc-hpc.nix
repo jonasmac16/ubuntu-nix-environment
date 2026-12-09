@@ -11,7 +11,7 @@
   xdg.enable = true;
   targets.genericLinux.enable = false;
   programs.starship.settings = {
-    format = lib.mkForce "$username$hostname$directory$git_branch${custom.slurm}${custom.modules}$nix_shell$python$conda$line_break$character";
+    format = lib.mkForce "$username$hostname$directory$git_branch\${custom.slurm}\${custom.modules}$nix_shell$python$conda$line_break$character";
     git_status.disabled = true;
     command_timeout = lib.mkForce 100;
     directory.read_only = lib.mkForce " RO";
