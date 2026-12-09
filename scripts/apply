@@ -114,7 +114,7 @@ for argument in "${ansible_args[@]}"; do
       ;;
   esac
 done
-if ((!home_only && !explicit_vault)) &&
+if ((! home_only && ! explicit_vault)) &&
   [[ -z ${ANSIBLE_VAULT_PASSWORD_FILE:-} && -z ${ANSIBLE_VAULT_IDENTITY_LIST:-} ]]; then
   if [[ -f $HOME/.ansible/vault_pass ]]; then
     vault_args=(--vault-password-file "$HOME/.ansible/vault_pass")
@@ -143,7 +143,7 @@ if ((home_only)); then
 else
   require_no_reboot
 
-  if ((!skip_system_upgrade)); then
+  if ((! skip_system_upgrade)); then
     "$upgrade_helper"
   fi
 

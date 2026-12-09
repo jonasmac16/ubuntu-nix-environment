@@ -31,7 +31,7 @@ if (($#)); then
 fi
 
 if [[ $(git -C "$repo" branch --show-current) != kubuntu ||
-  -n $(git -C "$repo" status --porcelain) ]]; then
+-n $(git -C "$repo" status --porcelain) ]]; then
   printf '%s\n' 'Require a clean checkout of kubuntu; commit or stash local changes first.' >&2
   exit 1
 fi
