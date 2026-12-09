@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
+bash "$repo/scripts/check-hpc"
+die "Activation disabled until shared store, runtime entry and rollback have been validated"

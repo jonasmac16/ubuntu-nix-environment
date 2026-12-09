@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+repo=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
+die() { printf '%s\n' "$*" >&2; exit 1; }
+[[ $(id -u) != 0 ]] || die "Root is not supported"
+[[ $(uname -m) == x86_64 ]] || die "Unsupported architecture"
+: "${BMRC_WELL:?Set BMRC_WELL to approved personal storage}"
+: "${BMRC_NIX_PORTABLE:?Set BMRC_NIX_PORTABLE to a verified launcher}"
+: "${BMRC_NIX_SHA256:?Set BMRC_NIX_SHA256 to the independently verified digest}"
+[[ ${BMRC_POLICY_APPROVED:-} == yes ]] || die "BMRC policy approval required"
+[[ $HOME == /* && -d $HOME && -O $HOME ]] || die "Invalid home"
+[[ $(getent passwd "$(id -un)" | cut -d: -f6) == "$HOME" ]] || die "Account home mismatch"
+[[ $BMRC_WELL == /well/* && -d $BMRC_WELL && -O $BMRC_WELL && -w $BMRC_WELL ]] || die "Invalid storage"
+[[ $BMRC_NIX_PORTABLE == /* && -f $BMRC_NIX_PORTABLE && -x $BMRC_NIX_PORTABLE ]] || die "Invalid launcher"
+[[ $BMRC_NIX_SHA256 =~ ^[0-9a-f]{64}$ ]] || die "Invalid digest"
+[[ $(sha256sum "$BMRC_NIX_PORTABLE" | cut -d' ' -f1) == "$BMRC_NIX_SHA256" ]] || die "Launcher digest mismatch"
+command -v bwrap >/dev/null || die "Bubblewrap missing"
+export NP_RUNTIME=bwrap
+export NP_LOCATION="$BMRC_WELL/.nix-portable"
+export NP_BWRAP=/usr/bin/bwrap
+nix_hpc() { "$BMRC_NIX_PORTABLE" nix "$@"; }

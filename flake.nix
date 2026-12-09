@@ -114,12 +114,23 @@
         };
     in
     {
-      homeConfigurations = builtins.listToAttrs (
-        map (hostname: {
-          name = hostname;
-          value = homeFor hostname [ ];
-        }) hosts
-      ) // { bmrc-hpc = hpcFor [ ]; };
+      lib.mkHpcHome =
+        identity:
+        hpcFor [
+          {
+            home.username = identity.username;
+            home.homeDirectory = identity.homeDirectory;
+          }
+        ];
+
+      homeConfigurations =
+        builtins.listToAttrs (
+          map (hostname: {
+            name = hostname;
+            value = homeFor hostname [ ];
+          }) hosts
+        )
+        // { bmrc-hpc = hpcFor [ ]; };
 
       packages.${system}.home-manager = home-manager.packages.${system}.home-manager;
       formatter.${system} = pkgs.nixfmt-tree;
