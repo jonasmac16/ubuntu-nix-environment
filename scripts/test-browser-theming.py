@@ -82,8 +82,7 @@ cascade = repo / "home/applications/firefox/cascade"
 for line in (cascade / "UPSTREAM-SHA1SUMS").read_text().splitlines():
     expected, path = line.split("  ", 1)
     data = (cascade / path).read_bytes()
-    assert hashlib.sha1(f"blob {len(data)}\\0".encode() + data).hexdigest() == expected, path
-
+    assert hashlib.sha1(f"blob {len(data)}".encode() + bytes([0]) + data).hexdigest() == expected, path
 
 user_content = (repo / "home/applications/firefox/userContent.css").read_text()
 assert "#585b70" in user_content
