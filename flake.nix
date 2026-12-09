@@ -87,6 +87,12 @@
         "laptop-xps"
         "laptop-xps-2in1"
       ];
+      hpcFor =
+        extraModules:
+        home-manager.lib.homeManagerConfiguration {
+          pkgs = import nixpkgs { inherit system; };
+          modules = [ ./home/hosts/bmrc-hpc.nix ] ++ extraModules;
+        };
       homeFor =
         hostname: extraModules:
         home-manager.lib.homeManagerConfiguration {
@@ -108,12 +114,23 @@
         };
     in
     {
-      homeConfigurations = builtins.listToAttrs (
-        map (hostname: {
-          name = hostname;
-          value = homeFor hostname [ ];
-        }) hosts
-      );
+      lib.mkHpcHome =
+        identity:
+        hpcFor [
+          {
+            home.username = identity.username;
+            home.homeDirectory = identity.homeDirectory;
+          }
+        ];
+
+      homeConfigurations =
+        builtins.listToAttrs (
+          map (hostname: {
+            name = hostname;
+            value = homeFor hostname [ ];
+          }) hosts
+        )
+        // { bmrc-hpc = hpcFor [ ]; };
 
       packages.${system}.home-manager = home-manager.packages.${system}.home-manager;
       formatter.${system} = pkgs.nixfmt-tree;
@@ -123,7 +140,7 @@
         map (hostname: {
           name = hostname;
           value = self.homeConfigurations.${hostname}.activationPackage;
-        }) hosts
+        }) (hosts ++ [ "bmrc-hpc" ])
         ++ builtins.concatLists (
           map (
             hostname:
@@ -131,7 +148,7 @@
               name = "theme-${hostname}-${flavor}";
               value =
                 let
-                  alternate = homeFor hostname [
+                  alternate = (if hostname == "bmrc-hpc" then hpcFor else homeFor hostname) [
                     { desktop.theme.catppuccin.flavor = nixpkgs.lib.mkForce flavor; }
                   ];
                   generation = builtins.unsafeDiscardStringContext alternate.activationPackage.drvPath;
@@ -140,7 +157,7 @@
                   printf '%s\n' "$generation" > "$out"
                 '';
             }) (builtins.attrNames (import ./home/desktop/catppuccin-palette.nix))
-          ) hosts
+          ) (hosts ++ [ "bmrc-hpc" ])
         )
         ++ [
           {

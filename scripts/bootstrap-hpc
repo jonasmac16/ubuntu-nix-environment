@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
+umask 077
+mkdir -p -- "$NP_LOCATION"
+[[ -O $NP_LOCATION && ! -L $NP_LOCATION && $(stat -c %a "$NP_LOCATION") == 700 ]] || die "Runtime directory must be private"
+bwrap --unshare-user --ro-bind / / -- /bin/true
+nix_hpc --version
+printf '%s\n' "Bootstrap probe complete; verify shared store and runtime before activation."
