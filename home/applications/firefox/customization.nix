@@ -54,11 +54,24 @@ in
         "toolkit.legacyUserProfileCustomizations.stylesheets" = true;
         # Keep Firefox open when its final tab is closed.
         "browser.tabs.closeWindowWithLastTab" = false;
-        # Use blank new tabs and homepage without changing session restoration.
-        "browser.newtabpage.enabled" = false;
-        "browser.startup.homepage" = "about:blank";
         # Use Bitwarden rather than Firefox built-in password storage.
         "signon.rememberSignons" = false;
+      };
+      programs.firefox.policies.NewTabPage = false;
+      programs.firefox.policies.Homepage = {
+        URL = "about:blank";
+        Locked = true;
+        StartPage = "homepage-locked";
+      };
+      # History includes download history; Cookies includes offline site storage.
+      programs.firefox.policies.SanitizeOnShutdown = {
+        Cache = true;
+        Cookies = true;
+        FormData = true;
+        History = true;
+        Sessions = true;
+        SiteSettings = false;
+        Locked = true;
       };
       programs.firefox.policies.Preferences = lib.mapAttrs (_: value: {
         Value = value;

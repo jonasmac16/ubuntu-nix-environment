@@ -79,8 +79,18 @@ assert "programs.firefox.profiles" not in customization
 assert "home.activation.firefoxCascade" in customization
 assert "cfg.profilePath != null" in customization
 assert "cascade-colours.css" not in customization
-assert '"browser.newtabpage.enabled" = false;' in customization
-assert '"browser.startup.homepage" = "about:blank";' in customization
+assert "programs.firefox.policies.NewTabPage = false;" in customization
+homepage = customization.split("programs.firefox.policies.Homepage = {", 1)[1].split("};", 1)[0]
+assert 'URL = "about:blank";' in homepage
+assert 'StartPage = "homepage-locked";' in homepage
+assert "Locked = true;" in homepage
+sanitize = customization.split("programs.firefox.policies.SanitizeOnShutdown = {", 1)[1].split("};", 1)[0]
+for field in ["Cache", "Cookies", "FormData", "History", "Sessions", "Locked"]:
+    assert f"{field} = true;" in sanitize
+assert "SiteSettings = false;" in sanitize
+assert "SanitizeOnShutdown" not in pwa
+assert '"browser.newtabpage.enabled"' not in customization
+assert '"browser.startup.homepage"' not in customization
 cascade = repo / "home/applications/firefox/cascade"
 for line in (cascade / "UPSTREAM-SHA1SUMS").read_text().splitlines():
     expected, path = line.split("  ", 1)
