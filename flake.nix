@@ -16,6 +16,10 @@
       url = "github:Gerg-L/spicetify-nix/a14e0837b28bfcb8ba2fffde0f8d74a114a54cc9";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    desktop-auto-back-and-forth = {
+      url = "github:Sporif/desktop-auto-back-and-forth/57a32e26c0389f5f1331a5f5435b7bc143d5b8dc";
+      flake = false;
+    };
     kwin-scripts = {
       url = "git+https://gitlab.com/carmanaught/kwin-scripts.git?rev=eb3dd9bcc0276d6a36bab8fb49fc2e061f9ac874";
       flake = false;
@@ -43,6 +47,7 @@
       spicetify-nix,
       nokara-source,
       kwin-scripts,
+      desktop-auto-back-and-forth,
       window-title,
     }:
     let
@@ -96,6 +101,7 @@
             spicePkgs = spicetify-nix.legacyPackages.${system};
             windowTitleSource = window-title;
             kwinScriptsSource = kwin-scripts;
+            desktopAutoBackAndForthSource = desktop-auto-back-and-forth;
             nokaraSource = nokara-source;
           };
           modules = [

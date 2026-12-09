@@ -20,6 +20,7 @@
     ./alacritty.nix
     ./panels.nix
     ./kwin/keybindings.nix
+    ./kwin/desktop-auto-back-and-forth.nix
     ./kwin/rounded-corners.nix
     ./kwin/workspaces.nix
     ./kwin/move-follow.nix

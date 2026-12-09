@@ -19,7 +19,8 @@ let
       }) desktops
     );
   desktopShortcuts =
-    bindings "Switch to Desktop " "Meta" // bindings "Window to Desktop " "Meta+Ctrl";
+    lib.genAttrs (map (n: "Switch to Desktop ${toString n}") desktops) (_: [ ])
+    // bindings "Window to Desktop " "Meta+Ctrl";
   # Clear the retired third-party Move-with-Window actions. The replacement
   # KWin script registers its own action names; configure those separately.
   clearedMoveFollowShortcuts = lib.genAttrs (map (
