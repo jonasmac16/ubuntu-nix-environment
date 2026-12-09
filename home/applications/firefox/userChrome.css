@@ -1,36 +1,29 @@
-/* Catppuccin browser chrome. Applied when desktop.firefox.profilePath is set. */
+/* Local Cascade configuration; Firefox Color owns the browser palette.
+ * Based on upstream cascade-config-mouse.css; hiding controls is omitted.
+ */
 :root {
-  --ctp-base: #1e1e2e;
-  --ctp-mantle: #181825;
-  --ctp-surface0: #313244;
-  --ctp-surface1: #45475a;
-  --ctp-surface2: #585b70;
-  --ctp-text: #cdd6f4;
+  --uc-border-radius: 8px;
+  --uc-status-panel-spacing: 12px;
+  --uc-toolbar-position: 4;
+  --uc-darken-toolbar: 0;
+  --uc-urlbar-min-width: 35vw;
+  --uc-urlbar-max-width: 35vw;
+  --uc-urlbar-position: 1;
+  --uc-active-tab-width: clamp(100px, 30vw, 300px);
+  --uc-inactive-tab-width: clamp(100px, 20vw, 200px);
+  --show-tab-close-button: none;
+  --show-tab-close-button-hover: inline-flex;
+  --uc-show-all-tabs-button: flex;
+  --container-tabs-indicator-margin: 10px;
+  --uc-identity-glow: 0 1px 10px 1px;
+  --uc-highlight-colour: var(--lwt-selected-tab-background-color, var(--toolbar-bgcolor));
   --ctp-peach: #fab387;
 }
 
-#navigator-toolbox,
-#TabsToolbar,
-#nav-bar,
-#PersonalToolbar,
-#sidebar-box {
-  background-color: var(--ctp-mantle) !important;
-  color: var(--ctp-text) !important;
-}
-
-.tabbrowser-tab[visuallyselected="true"] .tab-background {
-  background-color: var(--ctp-base) !important;
-}
-
-.tabbrowser-tab .tab-label,
-#urlbar,
-#searchbar {
-  color: var(--ctp-text) !important;
-}
-
-#urlbar-background,
-#searchbar {
-  background-color: var(--ctp-surface0) !important;
+/* Retain new-tab controls hidden by the upstream tab layout. */
+#vertical-tabs-newtab-button,
+#tabs-newtab-button {
+  display: revert !important;
 }
 
 .tabbrowser-tab[visuallyselected="true"] .tab-label {
@@ -40,8 +33,4 @@
 #urlbar[focused="true"] > #urlbar-background {
   border-color: var(--ctp-peach) !important;
   box-shadow: 0 0 0 1px var(--ctp-peach) !important;
-}
-
-#nav-bar {
-  border-top: 1px solid var(--ctp-surface1) !important;
 }

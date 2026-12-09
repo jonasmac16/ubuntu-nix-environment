@@ -1,5 +1,6 @@
 """Regression tests for the owner-supplied Stylus export and browser policies."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -72,6 +73,17 @@ firefox = (repo / "home/applications/firefox/default.nix").read_text()
 assert ".mozilla/firefox" in firefox
 assert "zotero" in firefox.lower()
 assert "profilePath" not in firefox
+
+customization = (repo / "home/applications/firefox/customization.nix").read_text()
+assert "programs.firefox.profiles" not in customization
+assert "cfg.profilePath != null" in customization
+assert "cascade-colours.css" not in customization
+cascade = repo / "home/applications/firefox/cascade"
+for line in (cascade / "UPSTREAM-SHA1SUMS").read_text().splitlines():
+    expected, path = line.split("  ", 1)
+    data = (cascade / path).read_bytes()
+    assert hashlib.sha1(f"blob {len(data)}\\0".encode() + data).hexdigest() == expected, path
+
 
 user_content = (repo / "home/applications/firefox/userContent.css").read_text()
 assert "#585b70" in user_content

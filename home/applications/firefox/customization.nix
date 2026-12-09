@@ -59,15 +59,24 @@ in
       }) cfg.preferences;
     }
     (lib.mkIf (cfg.profilePath != null) {
-      programs.firefox.profiles.jonas = {
-        id = 0;
-        isDefault = true;
-        path = cfg.profilePath;
-        userChrome = themeCss ./userChrome.css;
-        userContent = builtins.replaceStrings [ "color-scheme: dark" ] [ "color-scheme: ${colorScheme}" ] (
-          themeCss ./userContent.css
-        );
-        settings = cfg.preferences;
+      # Manage only CSS files in the explicitly selected existing profile.
+      # Do not generate profiles.ini or user.js.
+      home.file = {
+        ".mozilla/firefox/${cfg.profilePath}/chrome/userChrome.css".text =
+          lib.concatStringsSep "\n" (
+            map builtins.readFile [
+              ./cascade/chrome/includes/cascade-layout.css
+              ./cascade/chrome/includes/cascade-responsive.css
+              ./cascade/chrome/includes/cascade-floating-panel.css
+              ./cascade/chrome/includes/cascade-nav-bar.css
+              ./cascade/chrome/includes/cascade-tabs.css
+            ]
+            ++ [ (themeCss ./userChrome.css) ]
+          );
+        ".mozilla/firefox/${cfg.profilePath}/chrome/userContent.css".text =
+          builtins.replaceStrings [ "color-scheme: dark" ] [ "color-scheme: ${colorScheme}" ] (
+            themeCss ./userContent.css
+          );
       };
     })
   ];
