@@ -148,6 +148,31 @@
             }) (builtins.attrNames (import ./home/desktop/catppuccin-palette.nix))
           ) hosts
         )
+        ++ map (host: {
+          name = "navigation-${host}";
+          value =
+            let
+              plasma = self.homeConfigurations.${host}.config.programs.plasma;
+              count = if host == "laptop-xps-2in1" then 4 else 10;
+              keys = plasma.shortcuts.kwin;
+            in
+            assert builtins.length plasma.kwin.virtualDesktops.names == count;
+            assert builtins.all (n: keys."Switch to Desktop ${toString n}" == [ ]) (nixpkgs.lib.range 1 10);
+            assert builtins.all (
+              n:
+              keys."Switch to Desktop ${toString n} (AutoBackAndForth)"
+              == (if n > count then [ ] else "Meta+${if n == 10 then "0" else toString n}")
+            ) (nixpkgs.lib.range 1 10);
+            assert keys."Toggle Last Used Desktop" == "Meta+Z";
+            assert plasma.krunner.position == "center";
+            assert plasma.krunner.shortcuts.launch == [
+              "Meta+D"
+              "Alt+F2"
+            ];
+            assert plasma.hotkeys.commands.launch-search.command == "/usr/bin/krunner --runner baloosearch";
+            assert !(plasma.hotkeys.commands ? launch-wofi);
+            pkgs.runCommand "navigation-${host}" { } "touch $out";
+        }) hosts
         ++ [
           {
             name = "runtime-ownership";
