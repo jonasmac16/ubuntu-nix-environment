@@ -32,7 +32,9 @@ in
       default = null;
       description = "Existing Firefox profile directory relative to ~/.mozilla/firefox, or null to discover the existing default at activation.";
     };
-    cascade.enable = lib.mkEnableOption "automatic Cascade CSS linking" // { default = true; };
+    cascade.enable = lib.mkEnableOption "automatic Cascade CSS linking" // {
+      default = true;
+    };
     preferences = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.oneOf [
@@ -64,21 +66,19 @@ in
       # Manage only CSS files in the explicitly selected existing profile.
       # Do not generate profiles.ini or user.js.
       xdg.configFile = {
-        "firefox-cascade/userChrome.css".text =
-          lib.concatStringsSep "\n" (
-            map builtins.readFile [
-              ./cascade/chrome/includes/cascade-layout.css
-              ./cascade/chrome/includes/cascade-responsive.css
-              ./cascade/chrome/includes/cascade-floating-panel.css
-              ./cascade/chrome/includes/cascade-nav-bar.css
-              ./cascade/chrome/includes/cascade-tabs.css
-            ]
-            ++ [ (themeCss ./userChrome.css) ]
-          );
+        "firefox-cascade/userChrome.css".text = lib.concatStringsSep "\n" (
+          map builtins.readFile [
+            ./cascade/chrome/includes/cascade-layout.css
+            ./cascade/chrome/includes/cascade-responsive.css
+            ./cascade/chrome/includes/cascade-floating-panel.css
+            ./cascade/chrome/includes/cascade-nav-bar.css
+            ./cascade/chrome/includes/cascade-tabs.css
+          ]
+          ++ [ (themeCss ./userChrome.css) ]
+        );
         "firefox-cascade/userContent.css".text =
-          builtins.replaceStrings [ "color-scheme: dark" ] [ "color-scheme: ${colorScheme}" ] (
-            themeCss ./userContent.css
-          );
+          builtins.replaceStrings [ "color-scheme: dark" ] [ "color-scheme: ${colorScheme}" ]
+            (themeCss ./userContent.css);
       };
     })
     {
@@ -86,7 +86,9 @@ in
         run ${pkgs.python3}/bin/python3 ${./cascade/install.py} \
           --root "$HOME/.mozilla/firefox" \
           --source ${lib.escapeShellArg "${config.xdg.configHome}/firefox-cascade"} \
-          ${lib.optionalString (cfg.profilePath != null) "--profile ${lib.escapeShellArg cfg.profilePath}"} \
+          ${
+            lib.optionalString (cfg.profilePath != null) "--profile ${lib.escapeShellArg cfg.profilePath}"
+          } \
           ${lib.optionalString (!cfg.cascade.enable) "--remove"}
       '';
     }
