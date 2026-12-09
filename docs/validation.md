@@ -407,3 +407,25 @@ notices, not playbook lint failures.
 ## Catppuccin regression coverage
 
 scripts/check-static runs test-catppuccin-theme.py, test-kde-theme.py and test-browser-theming.py. The KDE test recomputes upstream Git blob IDs for each vendored Catppuccin KDE v0.4.0 file, checks package identifiers, and asserts that the global-theme defaults do not contain panel, workspace, shortcut or autostart configuration. The browser test validates the owner-supplied Stylus export, AMO policy entries, independent FirefoxPWA policy and existing PWA identities. Graphical SDDM, Plasma, browser-profile and PWA acceptance still require a Kubuntu VM or target host; see catppuccin-theming.md.
+
+
+## Full-apply system-upgrade regression coverage
+
+The deployment regression harness stubs external commands. It covers
+preflight → system-upgrade → Ansible → reboot gate → pinned Home Manager
+build/activation → postflight ordering, upgrade and Ansible failure
+propagation, pending reboot markers before and after both system stages,
+home-only/check-mode/skip semantics, wrapper-option rejection, host and
+vault argument forwarding, and update-wrapper delegation without duplicate
+APT commands. The APT helper harness simulates refresh, simulation and
+transaction failures and asserts that the command line never requests
+removal, full-upgrade, autoremove, forced confirmation or automatic reboot.
+No generic regression test executes a real APT transaction.
+
+Repository CI is the source of executed static tests, Nix builds and Ansible
+syntax/lint checks. The weekly Kubuntu integration job does not invoke
+`scripts/apply`, so it cannot prove the new wrapper sequence. Pending reboot,
+live KWin/Rounded Corners compatibility and Plasma session acceptance remain
+manual Kubuntu VM/host checks; see the migration runbook. A missing reboot
+marker is not evidence that the running graphical session has reloaded
+upgraded Qt/KWin libraries.

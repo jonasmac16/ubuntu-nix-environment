@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Conservative Kubuntu system-package upgrade. No removals, full-upgrade,
+# autoremove, forced package operations or automatic reboot.
+set -euo pipefail
+
+repo=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
+if (($#)); then
+  printf 'usage: %s\n' "$0" >&2
+  exit 2
+fi
+
+host=$(hostname -s)
+case "$host" in
+  workstation-orcrb | laptop-xps | laptop-xps-2in1)
+    ;;
+  *)
+    printf 'Unsupported local host: %s\n' "$host" >&2
+    exit 1
+    ;;
+esac
+
+if [[ $(id -un) != jonas ]]; then
+  printf '%s\n' 'Run as jonas, not root.' >&2
+  exit 1
+fi
+
+# shellcheck disable=SC1091
+source /etc/os-release
+if [[ $ID != ubuntu || $VERSION_ID != 26.04 ]]; then
+  printf '%s\n' 'Ubuntu 26.04 is required.' >&2
+  exit 1
+fi
+
+export LC_ALL=C
+export LANG=C
+
+checker=${CHECK_KUBUNTU:-$repo/scripts/check-kubuntu}
+reboot_file=${REBOOT_REQUIRED_FILE:-/run/reboot-required}
+sudo_bin=${SUDO_BIN:-/usr/bin/sudo}
+apt_get=/usr/bin/apt-get
+
+require_no_reboot() {
+  if [[ -e $reboot_file ]]; then
+    printf '%s\n' 'A reboot is required. Reboot Kubuntu and rerun scripts/apply from this checkout.' >&2
+    exit 75
+  fi
+}
+
+# Repeat the full distro guard so direct invocation cannot bypass preflight.
+"$checker" --preflight
+require_no_reboot
+
+desktop_packages=(
+  kubuntu-desktop
+  plasma-workspace
+  plasma-desktop
+  kwin-wayland
+  libqt6core6t64
+  libkf6coreaddons6
+  sddm
+  kwin-effect-roundcorners
+)
+
+read_desktop_versions() {
+  local package
+  local version
+
+  for package in "${desktop_packages[@]}"; do
+    if version=$(/usr/bin/dpkg-query -W -f='${Version}' "$package" 2>/dev/null); then
+      printf '%s\t%s\n' "$package" "$version"
+    fi
+  done
+}
+
+before_versions=$(read_desktop_versions)
+
+printf '%s\n' 'Refreshing APT metadata for all configured sources.'
+"$sudo_bin" -- "$apt_get" -o APT::Update::Error-Mode=any update
+
+printf '%s\n' 'Simulating a conservative upgrade; package removals are prohibited.'
+if simulation=$("$sudo_bin" -- "$apt_get" --simulate --no-remove upgrade --with-new-pkgs 2>&1); then
+  printf '%s\n' "$simulation"
+else
+  status=$?
+  printf '%s\n' "$simulation" >&2
+  printf 'APT upgrade simulation failed (status %s); no upgrade was started.\n' "$status" >&2
+  exit "$status"
+fi
+
+printf '%s\n' 'Starting the interactive conservative APT upgrade. Review the proposed transaction before confirming.'
+"$sudo_bin" -- "$apt_get" --no-remove upgrade --with-new-pkgs
+
+require_no_reboot
+
+after_versions=$(read_desktop_versions)
+printf '%s\n' 'Installed Kubuntu desktop package versions (optional packages omitted when absent):'
+if [[ -n $after_versions ]]; then
+  printf '%s\n' "$after_versions"
+else
+  printf '%s\n' 'No optional desktop-version diagnostics were available.'
+fi
+
+if [[ $before_versions != "$after_versions" ]]; then
+  printf '%s\n' 'Desktop package versions before the upgrade:' >&2
+  printf '%s\n' "$before_versions" >&2
+  printf '%s\n' 'Desktop package versions after the upgrade:' >&2
+  printf '%s\n' "$after_versions" >&2
+  printf '%s\n' 'Plasma/KWin/Qt/KF6 versions changed. Log out and back in; reboot when requested before graphical acceptance.' >&2
+fi
+
+# Keep the second read-only preflight: Ansible metadata/source guards still follow.
+"$checker" --preflight
+printf '%s\n' 'Conservative system upgrade stage complete.'

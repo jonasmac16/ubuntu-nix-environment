@@ -3,71 +3,119 @@ set -euo pipefail
 
 repo=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
 host=$(hostname -s)
-if (($#)) && [[ $1 != --home-only ]]; then
+if (($#)) && [[ $1 != -* ]]; then
   host=$1
   shift
 fi
+
 case "$host" in
-  workstation-orcrb | laptop-xps | laptop-xps-2in1) ;;
+  workstation-orcrb | laptop-xps | laptop-xps-2in1)
+    ;;
   *)
-    printf 'usage: %s [workstation-orcrb|laptop-xps|laptop-xps-2in1] [--home-only | ansible options]\n' "$0" >&2
+    printf 'usage: %s [host] [--skip-system-upgrade | --home-only | --check [--diff] | ansible options]\n' "$0" >&2
     exit 2
     ;;
 esac
+
 if [[ $(id -un) != jonas || $(hostname -s) != "$host" ]]; then
   printf '%s\n' 'Run as jonas on the selected local host.' >&2
   exit 1
 fi
+
 # shellcheck disable=SC1091
 source /etc/os-release
 if [[ $ID != ubuntu || $VERSION_ID != 26.04 ]]; then
   printf '%s\n' 'Ubuntu 26.04 is required.' >&2
   exit 1
 fi
+
 export NIX_CONFIG="${NIX_CONFIG:-}
 experimental-features = nix-command flakes"
 
-# The read-only pre/postflight checker. The variable lets the stub-based
-# orchestration test substitute a fake; every real invocation uses the
-# repository's own script.
 kubuntu_checker=${CHECK_KUBUNTU:-$repo/scripts/check-kubuntu}
+upgrade_helper=${SYSTEM_UPGRADE_HELPER:-$repo/scripts/upgrade-system}
+reboot_required_file=${REBOOT_REQUIRED_FILE:-/run/reboot-required}
 
-# A caller-supplied --check turns this into a playbook simulation only:
-# Ansible runs with the passed options, and Home Manager is never built or
-# activated. Anything after --check is not treated as a request to apply.
+home_only=0
+skip_system_upgrade=0
 check_only=0
+check_seen=0
+diff_seen=0
+home_seen=0
+skip_seen=0
+ansible_args=()
+
 for argument in "$@"; do
   case "$argument" in
-    --check | -C) check_only=1 ;;
+    --home-only)
+      ((home_seen == 0)) || {
+        printf '%s\n' 'Duplicate --home-only option.' >&2
+        exit 2
+      }
+      home_seen=1
+      home_only=1
+      ;;
+    --skip-system-upgrade)
+      ((skip_seen == 0)) || {
+        printf '%s\n' 'Duplicate --skip-system-upgrade option.' >&2
+        exit 2
+      }
+      skip_seen=1
+      skip_system_upgrade=1
+      ;;
+    --check | -C)
+      ((check_seen == 0)) || {
+        printf '%s\n' 'Duplicate Ansible check-mode option.' >&2
+        exit 2
+      }
+      check_seen=1
+      check_only=1
+      ansible_args+=("$argument")
+      ;;
+    --diff | -D)
+      ((diff_seen == 0)) || {
+        printf '%s\n' 'Duplicate Ansible diff-mode option.' >&2
+        exit 2
+      }
+      diff_seen=1
+      ansible_args+=("$argument")
+      ;;
+    *)
+      ansible_args+=("$argument")
+      ;;
   esac
 done
 
-if [[ ${1:-} == --home-only ]]; then
-  if (($# != 1)); then
-    printf '%s\n' '--home-only cannot be combined with Ansible options.' >&2
-    exit 2
-  fi
-  home_only=1
-else
-  home_only=0
-  for argument in "$@"; do
-    if [[ $argument == --home-only ]]; then
-      printf '%s\n' '--home-only cannot be combined with Ansible options.' >&2
-      exit 2
-    fi
-  done
+if ((home_only && (skip_system_upgrade || check_only || ${#ansible_args[@]} != 0))); then
+  printf '%s\n' '--home-only cannot be combined with system-upgrade, check-mode or Ansible options.' >&2
+  exit 2
+fi
+if ((skip_system_upgrade && check_only)); then
+  printf '%s\n' '--skip-system-upgrade cannot be combined with Ansible check mode.' >&2
+  exit 2
 fi
 
-# Use the original vault password file if present, otherwise prompt.
+require_no_reboot() {
+  if [[ -e $reboot_required_file ]]; then
+    printf '%s\n' \
+      'A reboot is required before continuing. Reboot Kubuntu, then rerun scripts/apply from this checkout.' \
+      'No automatic reboot was attempted.' >&2
+    exit 75
+  fi
+}
+
 # Honour explicit Ansible vault options and environment configuration.
 vault_args=()
 explicit_vault=0
-for argument in "$@"; do
+for argument in "${ansible_args[@]}"; do
   case "$argument" in
-    --ask-vault-pass | --vault-password-file | --vault-password-file=* | --vault-id | --vault-id=*) explicit_vault=1 ;;
+    --ask-vault-pass | --vault-password-file | --vault-password-file=* | --vault-id | --vault-id=*)
+      explicit_vault=1
+      ;;
   esac
 done
-if ((! home_only && ! explicit_vault)) && [[ -z ${ANSIBLE_VAULT_PASSWORD_FILE:-} && -z ${ANSIBLE_VAULT_IDENTITY_LIST:-} ]]; then
+if ((! home_only && ! explicit_vault)) &&
+  [[ -z ${ANSIBLE_VAULT_PASSWORD_FILE:-} && -z ${ANSIBLE_VAULT_IDENTITY_LIST:-} ]]; then
   if [[ -f $HOME/.ansible/vault_pass ]]; then
     vault_args=(--vault-password-file "$HOME/.ansible/vault_pass")
   else
@@ -75,35 +123,43 @@ if ((! home_only && ! explicit_vault)) && [[ -z ${ANSIBLE_VAULT_PASSWORD_FILE:-}
   fi
 fi
 
+# Check mode is Ansible simulation only: no APT, normal provisioning or activation.
 if ((check_only)); then
   "$kubuntu_checker" --preflight
   nix develop --no-update-lock-file "path:$repo" --command \
     ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" \
-    --limit "$host" --ask-become-pass "${vault_args[@]}" "$@"
-  printf '%s\n' 'Check complete: nothing was applied. Home Manager was not built or activated.'
+    --limit "$host" --ask-become-pass "${vault_args[@]}" "${ansible_args[@]}"
+  printf '%s\n' 'Check complete: nothing was applied. System packages and Home Manager were not changed.'
   exit 0
 fi
 
-# 1. Non-destructive preflight: the distro Kubuntu baseline must already be
-#    in place. The apply never constructs a desktop.
 "$kubuntu_checker" --preflight
 
-# 2. Ansible verifies the distro-managed prerequisites and fails the whole
-#    apply when the Kubuntu stack is missing or legacy artifacts remain.
-#    Home Manager is not built or activated when this stage fails.
-if ((! home_only)); then
+if ((home_only)); then
+  if [[ -e $reboot_required_file ]]; then
+    printf '%s\n' \
+      'WARNING: /run/reboot-required is present. Home-only activation does not upgrade packages or reboot; reboot before graphical acceptance.' >&2
+  fi
+else
+  require_no_reboot
+
+  if ((! skip_system_upgrade)); then
+    "$upgrade_helper"
+  fi
+
+  require_no_reboot
+
   nix develop --no-update-lock-file "path:$repo" --command \
     ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" \
-    --limit "$host" --ask-become-pass "${vault_args[@]}" "$@"
+    --limit "$host" --ask-become-pass "${vault_args[@]}" "${ansible_args[@]}"
+
+  # Ansible may install an OEM kernel or other packages requiring a reboot.
+  require_no_reboot
 fi
 
-# 3. Build and activate the pinned Home Manager generation, never updating
-#    the lock file.
 generation=$(nix build --no-update-lock-file --no-link --print-out-paths \
   "path:$repo#homeConfigurations.$host.activationPackage")
 "$generation/activate"
-
-# 4. Read-only postflight against the activated profile.
 "$kubuntu_checker"
 
 printf '%s\n' 'Apply complete. Use the Kubuntu Plasma (Wayland) session from SDDM; log out and back in so panel, shortcut and theme changes take effect.'
