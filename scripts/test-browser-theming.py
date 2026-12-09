@@ -90,6 +90,11 @@ for line in (cascade / "UPSTREAM-SHA1SUMS").read_text().splitlines():
 user_content = (repo / "home/applications/firefox/userContent.css").read_text()
 assert "#585b70" in user_content
 user_chrome = (repo / "home/applications/firefox/userChrome.css").read_text()
+assert "--show-tab-close-button-hover: none;" in user_chrome
+assert "--uc-show-all-tabs-button: none;" in user_chrome
+assert "#back-button,\n#forward-button" in user_chrome
+assert "#identity-permission-box {" not in user_chrome
+assert "#identity-box.extensionPage {" not in user_chrome
 assert "#fab387" in user_chrome
 assert '#urlbar[focused="true"]' in user_chrome
 

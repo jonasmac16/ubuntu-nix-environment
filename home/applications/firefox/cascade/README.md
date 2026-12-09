@@ -1,6 +1,6 @@
 # Cascade for Firefox
 
-Source: https://github.com/cascadefox/cascade/tree/52dd00e76348bab226701c6316a8b6581549d21b (MIT; see LICENSE). UPSTREAM-SHA1SUMS records upstream Git blob IDs. The five layout includes are concatenated in Home Manager; the original mouse configuration is retained as reference. The local userChrome.css supplies layout variables and Peach focus/active tab accents, omitting upstream colour overrides and rules hiding navigation, window controls, menus and permission indicators. Firefox Color remains the palette authority. Upstream tab layout hides new-tab buttons; the local stylesheet restores their native display. No upstream installer is executed.
+Source: https://github.com/cascadefox/cascade/tree/52dd00e76348bab226701c6316a8b6581549d21b (MIT; see LICENSE). UPSTREAM-SHA1SUMS records upstream Git blob IDs. The five layout includes are concatenated in Home Manager. Both upstream configuration variants are retained as references. The local userChrome.css is based on the pinned keyboard-driven cascade-config.css, with security/permission and extension identity indicators retained, toolbar darkening disabled to preserve Firefox Color, and supplemental Peach focus/active tab accents. Back/forward and window controls, tab close buttons and all-tabs button are hidden; the hamburger menu is minimised. The extension menu is not hidden. Upstream colour overrides are excluded. No upstream installer is executed.
 
 ## Activation
 
@@ -8,7 +8,7 @@ Automatic discovery runs at Home Manager activation, after managed CSS assets ar
 
 The installer links only userChrome.css and userContent.css to the managed XDG assets. It never overwrites existing files or foreign symlinks. Back up existing chrome CSS outside Git before manually resolving a conflict. Close Firefox before apply and restart afterward. No profile registration or user.js is generated.
 
-Check horizontal tabs, narrow/wide windows, menus, window controls, back/forward, new/close tabs, permission/security indicators, extension access, Bitwarden, Zotero and Tridactyl. Firefox internal CSS is version-sensitive; upstream README warns of maintenance limitations. Live compatibility is not established by CI. FirefoxPWA is unaffected.
+Check horizontal tabs, narrow/wide windows, keyboard access to menus, window controls, back/forward and new/close tabs, visible permission/security indicators, extension access, Bitwarden, Zotero and Tridactyl. Firefox internal CSS is version-sensitive; upstream README warns of maintenance limitations. Live compatibility is not established by CI. FirefoxPWA is unaffected.
 
 ## Rollback
 
