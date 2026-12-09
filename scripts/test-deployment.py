@@ -17,19 +17,19 @@ with tempfile.TemporaryDirectory(prefix="deployment-test-") as temp:
     generation = root / "generation"
     generation.mkdir()
     activate = generation / "activate"
-    activate.write_text('#!/usr/bin/env bash\nprintf "activate\\n" >> "$TEST_LOG"\n')
+    activate.write_text('#!/usr/bin/env bash\nprintf "activate\n" >> "$TEST_LOG"\n')
     activate.chmod(0o755)
     upgrade = root / "upgrade-system-stub"
     upgrade.write_text("""#!/usr/bin/env bash
-printf 'upgrade\\n' >> "$TEST_LOG"
+printf 'upgrade\n' >> "$TEST_LOG"
 [[ ${TEST_UPGRADE_FAIL:-0} == 0 ]] || exit 1
 if [[ ${TEST_REBOOT_AFTER_UPGRADE:-0} == 1 ]]; then : > "$REBOOT_REQUIRED_FILE"; fi
 """)
     upgrade.chmod(0o755)
     setup = root / "shell-env"
     setup.write_text('''
-hostname() { printf '%s\\n' "${TEST_HOST:-laptop-xps}"; }
-id() { printf '%s\\n' "${TEST_USER:-jonas}"; }
+hostname() { printf '%s\n' "${TEST_HOST:-laptop-xps}"; }
+id() { printf '%s\n' "${TEST_USER:-jonas}"; }
 source() {
   if [[ $1 == /etc/os-release ]]; then
     ID=${TEST_OS_ID:-ubuntu}; VERSION_ID=${TEST_OS_VERSION:-26.04}
@@ -38,7 +38,7 @@ source() {
   fi
 }
 nix() {
-  printf 'nix %s\\n' "$*" >> "$TEST_LOG"
+  printf 'nix %s\n' "$*" >> "$TEST_LOG"
   if [[ $1 == develop ]]; then
     [[ ${TEST_ANSIBLE_FAIL:-0} == 0 ]] || return 1
     if [[ ${TEST_REBOOT_AFTER_ANSIBLE:-0} == 1 ]]; then : > "$REBOOT_REQUIRED_FILE"; fi
@@ -46,7 +46,7 @@ nix() {
   fi
   if [[ $1 == build ]]; then
     [[ ${TEST_BUILD_FAIL:-0} == 0 ]] || return 1
-    printf '%s\\n' "$TEST_GENERATION"
+    printf '%s\n' "$TEST_GENERATION"
     return 0
   fi
   return 0
@@ -54,7 +54,7 @@ nix() {
 ''')
     checker = root / "check-kubuntu-stub"
     checker.write_text('''#!/usr/bin/env bash
-printf 'checker %s\\n' "${1:-full}" >> "$TEST_LOG"
+printf 'checker %s\n' "${1:-full}" >> "$TEST_LOG"
 if [[ -n ${1:-} && $1 == --preflight ]]; then
   [[ ${TEST_CHECK_PREFLIGHT_FAIL:-0} == 0 ]] || exit 1
   exit 0
@@ -163,9 +163,9 @@ exit 0
     result = subprocess.run(["bash", str(repo / "scripts/apply"), "laptop-xps"],
                             cwd=root, env=env, capture_output=True, text=True)
     calls = (root / "calls").read_text()
-    assert result.returncode == 75 and calls == "checker --preflight\\n", (result.returncode, calls)
+    assert result.returncode == 75 and calls == "checker --preflight\n", (result.returncode, calls)
     code, calls = run(["laptop-xps"], TEST_REBOOT_AFTER_UPGRADE="1")
-    assert code == 75 and calls == "checker --preflight\\nupgrade\\n", (code, calls)
+    assert code == 75 and calls == "checker --preflight\nupgrade\n", (code, calls)
     code, calls = run(["laptop-xps"], TEST_REBOOT_AFTER_ANSIBLE="1")
     assert code == 75 and "nix develop" in calls and "nix build" not in calls and "activate" not in calls, (code, calls)
 
