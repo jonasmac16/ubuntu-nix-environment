@@ -56,10 +56,11 @@ Catppuccin is the shared desktop palette. The default is **Mocha** with Peach ac
 
 | Shortcut | Action |
 | --- | --- |
-| Meta+D | Wofi application launcher |
-| Meta+Return | Konsole |
+| Meta+D | KRunner application launcher |
+| Meta+Return | Alacritty |
 | Meta+E / B | Dolphin / browser |
-| Alt+F2 / Meta+S | KRunner |
+| Alt+F2 | General KRunner |
+| Meta+S | KRunner file search |
 | Meta+Space | Toggle floating |
 | Meta+Q / F | Close / maximize window |
 | Meta+J / K | Next / previous window |
@@ -70,10 +71,11 @@ Catppuccin is the shared desktop palette. The default is **Mocha** with Peach ac
 | Meta+I / Meta+Ctrl+D | Increase / decrease master count |
 | Meta+Alt+1 through 9 | Select tiling layout |
 | Meta+Alt+L | Cycle layout |
-| Meta+1 through 9, 0 (active desktops only) | Switch desktop |
+| Meta+1 through 9, 0 (active desktops only) | Switch desktop; repeat to return to last-used desktop |
 | Meta+Shift+1 through 9, 0 (active desktops only) | Move window and follow |
 | Meta+Ctrl+1 through 9, 0 (active desktops only) | Move window without following |
 | Meta+Tab / Meta+Shift+Tab | Next / previous desktop |
+| Meta+Z | Toggle last-used desktop |
 | Meta+Print / Meta+Shift+Print | Full / region screenshot |
 
 See [architecture](docs/architecture.md#desktop-and-workspaces) for workspace templates and configuration locations.
