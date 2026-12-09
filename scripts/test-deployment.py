@@ -64,7 +64,9 @@ exit 0
 ''')
     checker.chmod(0o755)
     env = os.environ | {"BASH_ENV": str(setup), "TEST_LOG": str(root / "calls"),
-                        "TEST_GENERATION": str(generation), "CHECK_KUBUNTU": str(checker),\n                        "SYSTEM_UPGRADE_HELPER": str(upgrade),\n                        "REBOOT_REQUIRED_FILE": str(root / "reboot-required")}
+                        "TEST_GENERATION": str(generation), "CHECK_KUBUNTU": str(checker),
+                        "SYSTEM_UPGRADE_HELPER": str(upgrade),
+                        "REBOOT_REQUIRED_FILE": str(root / "reboot-required")}
 
     def run(args, **overrides):
         (root / "calls").write_text("")
@@ -80,7 +82,7 @@ exit 0
     assert lines[0] == "checker --preflight", calls
     assert lines[1] == "upgrade", calls
     assert lines[2].startswith("nix develop"), calls
-    assert "--no-update-lock-file" in lines[2] and f"path:{repo}" in lines[1], calls
+    assert "--no-update-lock-file" in lines[2] and f"path:{repo}" in lines[2], calls
     assert f"{repo}/ansible/site.yml" in lines[2] and "--limit laptop-xps" in lines[2], calls
     assert "--ask-become-pass" in lines[2], calls
     assert lines[3].startswith("nix build"), calls
