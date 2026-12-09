@@ -12,6 +12,7 @@
   imports = [
     ./theme.nix
     ./appearance.nix
+    ./kde-theme.nix
     ./extensions.nix
     ./startup.nix
     ./tools.nix

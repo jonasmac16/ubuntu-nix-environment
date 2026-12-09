@@ -1,0 +1,130 @@
+"""Regression tests for the owner-supplied Stylus export and browser policies."""
+
+import hashlib
+import json
+from pathlib import Path
+
+repo = Path(__file__).resolve().parent.parent
+
+stylus_path = repo / "home/applications/firefox/stylus/import.json"
+payload = json.loads(stylus_path.read_text(encoding="utf-8"))
+assert isinstance(payload, list) and len(payload) == 137
+settings = payload[0]["settings"]
+assert settings["updateInterval"] == 24
+assert settings["updateOnlyEnabled"] is True
+assert settings["patchCsp"] is True
+
+styles = payload[1:]
+assert len(styles) == 136
+assert all(style.get("enabled") is True for style in styles)
+namespaces = [style["usercssData"]["namespace"] for style in styles]
+assert len(namespaces) == len(set(namespaces)) == 136
+for style in styles:
+    metadata = style["usercssData"]
+    assert metadata["author"] == "Catppuccin"
+    assert metadata["license"] == "MIT"
+    assert metadata["vars"]["lightFlavor"]["value"] == "latte"
+    assert metadata["vars"]["darkFlavor"]["value"] == "mocha"
+    assert metadata["vars"]["accentColor"]["value"] == "peach"
+    assert metadata["updateURL"].startswith(
+        "https://github.com/catppuccin/userstyles/raw/main/styles/"
+    )
+    assert metadata["namespace"].startswith(
+        "github.com/catppuccin/userstyles/styles/"
+    )
+    assert style["sourceCode"].startswith("/* ==UserStyle==")
+
+firefox_addons = (repo / "home/applications/firefox/addons.nix").read_text()
+assert "https://addons.mozilla.org/firefox/downloads/latest/styl-us/latest.xpi" in firefox_addons
+assert "https://addons.mozilla.org/firefox/downloads/latest/firefox-color/latest.xpi" in firefox_addons
+for existing in [
+    "bitwarden-password-manager",
+    "consent-o-matic",
+    "darkreader",
+    "istilldontcareaboutcookies",
+    "tridactyl-vim",
+    "ublock-origin",
+]:
+    assert existing in firefox_addons, existing
+
+pwa = (repo / "home/applications/web-apps.nix").read_text()
+assert '"addon@darkreader.org"' in pwa
+assert '"https://addons.mozilla.org/firefox/downloads/latest/darkreader/latest.xpi"' in pwa
+for name in [
+    "Microsoft Teams",
+    "Oxford Outlook",
+    "ACMT SharePoint",
+    "ChatGPT",
+    "Oxford OneDrive",
+    "BioRender",
+]:
+    assert name in pwa, name
+for site_id in [
+    "01J00000000000000000000001",
+    "01J00000000000000000000002",
+    "01J00000000000000000000003",
+    "01J00000000000000000000004",
+    "01J00000000000000000000005",
+    "01J00000000000000000000006",
+]:
+    assert site_id in pwa, site_id
+
+firefox = (repo / "home/applications/firefox/default.nix").read_text()
+assert ".mozilla/firefox" in firefox
+assert "zotero" in firefox.lower()
+assert "profilePath" not in firefox
+
+customization = (repo / "home/applications/firefox/customization.nix").read_text()
+assert "programs.firefox.profiles" not in customization
+assert "home.activation.firefoxCascade" in customization
+assert "cfg.profilePath != null" in customization
+assert "cascade-colours.css" not in customization
+assert "programs.firefox.policies.NewTabPage = false;" in customization
+homepage = customization.split("programs.firefox.policies.Homepage = {", 1)[1].split("};", 1)[0]
+assert 'URL = "about:blank";' in homepage
+assert 'StartPage = "homepage-locked";' in homepage
+assert "Locked = true;" in homepage
+sanitize = customization.split("programs.firefox.policies.SanitizeOnShutdown = {", 1)[1].split("};", 1)[0]
+for field in ["Cache", "Cookies", "FormData", "History", "Sessions", "Locked"]:
+    assert f"{field} = true;" in sanitize
+assert "SiteSettings = false;" in sanitize
+assert "SanitizeOnShutdown" not in pwa
+assert '"browser.newtabpage.enabled"' not in customization
+assert '"browser.startup.homepage"' not in customization
+cascade = repo / "home/applications/firefox/cascade"
+for line in (cascade / "UPSTREAM-SHA1SUMS").read_text().splitlines():
+    expected, path = line.split("  ", 1)
+    data = (cascade / path).read_bytes()
+    assert hashlib.sha1(f"blob {len(data)}".encode() + bytes([0]) + data).hexdigest() == expected, path
+
+user_content = (repo / "home/applications/firefox/userContent.css").read_text()
+assert "#585b70" in user_content
+user_chrome = (repo / "home/applications/firefox/userChrome.css").read_text()
+assert "--show-tab-close-button-hover: none;" in user_chrome
+assert "--uc-show-all-tabs-button: none;" in user_chrome
+assert "#back-button,\n#forward-button" in user_chrome
+assert "#identity-permission-box {" not in user_chrome
+assert "#identity-box.extensionPage {" not in user_chrome
+assert "#fab387" in user_chrome
+assert '#urlbar[focused="true"]' in user_chrome
+
+# The manual Teams fix is scoped to one domain and retains the tested rules.
+teams_fix = (
+    repo / "home/applications/firefox/dark-reader/teams-dynamic-fix.txt"
+).read_text(encoding="utf-8")
+assert teams_fix.splitlines()[:3] == ["teams.microsoft.com", "", "CSS"]
+for rule in [
+    ".fui-FluentProvider",
+    "--darkreader-text--colorNeutralForeground1: #cdd6f4",
+    "--darkreader-text--colorNeutralForeground2BrandHover: #fab387",
+    'button[data-testid="team-name"]:hover',
+    'button[aria-pressed="true"][data-is-launch-tile="true"]',
+    'svg path:not([fill="none"])',
+    "fill: currentColor !important",
+    "input[placeholder]::placeholder",
+    "color: #a6adc8 !important",
+    "background-color: #585b70 !important",
+]:
+    assert rule in teams_fix, rule
+
+print("Stylus import, AMO policy, FirefoxPWA separation and existing web-app checks passed.")

@@ -44,6 +44,20 @@ let
       substituteInPlace contents/ui/DesktopRepresentation.qml \
         --replace-fail 'color: Kirigami.Theme.textColor' \
           'color: isActive && !isAddButton ? "#1e1e2e" : Kirigami.Theme.textColor'
+
+      # Upstream retains the legacy KF5 ServiceTypes field. Plasma 6 requires
+      # KPackageStructure at the top level of metadata.json instead.
+      ${pkgs.jq}/bin/jq '
+        .KPackageStructure = "Plasma/Applet"
+        | .KPlugin |= del(.ServiceTypes)
+      ' metadata.json > metadata.json.tmp
+      mv metadata.json.tmp metadata.json
+
+      ${pkgs.jq}/bin/jq -e '
+        .KPackageStructure == "Plasma/Applet"
+        and .KPlugin.Id == "com.n3thshan.nokara"
+        and (.KPlugin.ServiceTypes == null)
+      ' metadata.json >/dev/null
     '';
   };
 in

@@ -17,12 +17,12 @@
     runAlways = true;
     text = ''
       for attempt in {1..30}; do
-        output_id="$(/usr/bin/kscreen-doctor -o 2>/dev/null | /usr/bin/awk '/^Output: / && /eDP-/ { print $2; exit }')"
+        output_id="$(/usr/bin/kscreen-doctor -o 2>/dev/null | /usr/bin/awk '/^Output: / && /eDP-/ { print $2; exit }' || true)"
         if [[ -n "$output_id" ]]; then
           current_scale="$(/usr/bin/kscreen-doctor -o | /usr/bin/awk -v id="$output_id" '
             $1 == "Output:" { in_output = ($2 == id); next }
             in_output && $1 == "Scale:" { print $2; exit }
-          ')"
+          ' || true)"
           if [[ "$current_scale" != "1.25" ]]; then
             if ! /usr/bin/kscreen-doctor "output.$output_id.scale.1.25"; then
               sleep 1
@@ -33,8 +33,8 @@
         fi
         sleep 1
       done
-      echo "laptop-xps: internal eDP display not found; skipped 125% scaling." >&2
-      exit 1
+      echo "laptop-xps: unable to apply internal eDP 125% scaling; continuing startup." >&2
+      exit 0
     '';
   };
 }

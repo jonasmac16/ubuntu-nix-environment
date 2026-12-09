@@ -286,6 +286,11 @@ if grep -q '"Id"[[:space:]]*:[[:space:]]*"com.n3thshan.nokara"' "$nokara/metadat
 else
   fail "the Nokara manifest does not declare the com.n3thshan.nokara applet ID"
 fi
+if grep -Eq '"KPackageStructure"[[:space:]]*:[[:space:]]*"Plasma/Applet"' "$nokara/metadata.json" 2>/dev/null; then
+  ok "the Nokara manifest declares the Plasma 6 KPackageStructure"
+else
+  fail "the Nokara manifest lacks top-level KPackageStructure=Plasma/Applet; activate the updated Home Manager generation"
+fi
 if find -L "$nokara" -name '*.so' -print -quit 2>/dev/null | grep -q .; then
   fail "the Nokara applet ships a native library; it must stay pure data"
 else

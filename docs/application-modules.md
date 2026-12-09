@@ -160,3 +160,8 @@ Microsoft and ChatGPT icons are sourced from a pinned dashboard-icons
 revision; BioRender uses an original DNA pictogram. Existing PWA IDs and
 URLs are preserved. Launcher icons are declarative; runtime window/taskbar
 matching depends on FirefoxPWA and Plasma and must be checked live.
+
+
+## Appearance and theming
+
+The shared Catppuccin palette, application coverage, browser extension setup and outstanding KDE/SDDM safety gates are documented in catppuccin-theming.md.
