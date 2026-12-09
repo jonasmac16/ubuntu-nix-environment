@@ -62,23 +62,21 @@ source() {
     for variable, expected in [("TEST_APT_UPDATE_FAIL", 31), ("TEST_APT_SIM_FAIL", 32), ("TEST_APT_UPGRADE_FAIL", 33)]:
         result, log = run(**{variable: "1"})
         assert result.returncode == expected, (variable, result.returncode, log, result.stderr)
+        apt_invocations = [
+            line for line in log.splitlines()
+            if "</usr/bin/apt-get>" in line
+        ]
+        assert " <update>" in apt_invocations[0], (apt_invocations, log)
         if variable == "TEST_APT_UPDATE_FAIL":
-            assert "--simulate" not in log and " upgrade " not in log, log
+            assert len(apt_invocations) == 1, (apt_invocations, log)
         elif variable == "TEST_APT_SIM_FAIL":
-            apt_invocations = [
-                line for line in log.splitlines()
-                if "</usr/bin/apt-get>" in line
-            ]
             assert len(apt_invocations) == 2, (apt_invocations, log)
-            assert " <update>" in apt_invocations[0], apt_invocations
             assert " <--simulate>" in apt_invocations[1], apt_invocations
-            real_upgrade_invocations = [
-                line for line in apt_invocations
-                if " <upgrade>" in line and " <--simulate>" not in line
-            ]
-            assert not real_upgrade_invocations, (real_upgrade_invocations, log)
         else:
-            assert " --simulate " in log and " upgrade " in log, log
+            assert len(apt_invocations) == 3, (apt_invocations, log)
+            assert " <--simulate>" in apt_invocations[1], apt_invocations
+            assert " <upgrade>" in apt_invocations[2], apt_invocations
+            assert " <--simulate>" not in apt_invocations[2], apt_invocations
 
     result, log = run(TEST_REBOOT_AFTER_APT="1")
     assert result.returncode == 75 and log.count("sudo ") == 3, (result.returncode, log)
