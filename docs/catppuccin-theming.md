@@ -77,7 +77,7 @@ The official Catppuccin Firefox port provides themes through Firefox Color. The 
 
 ### Cascade browser layout
 
-Cascade is an optional userChrome layout pinned to upstream commit `52dd00e76348bab226701c6316a8b6581549d21b`. Firefox Color remains the colour authority; the local stylesheet retains Peach focus and active-tab accents. Only an explicitly selected existing profile receives CSS, without generating profile registration or user.js. See [Cascade activation and rollback](../home/applications/firefox/cascade/README.md). Live Firefox compatibility remains unverified; FirefoxPWA and extension policies are unchanged.
+Cascade is an optional userChrome layout pinned to upstream commit `52dd00e76348bab226701c6316a8b6581549d21b`. Firefox Color remains the colour authority; the local stylesheet retains Peach focus and active-tab accents. Activation discovers an unambiguous existing regular Firefox profile, with an optional explicit override, and links managed CSS without overwriting unmanaged files or generating profile registration or user.js. See [Cascade activation and rollback](../home/applications/firefox/cascade/README.md). Live Firefox compatibility remains unverified; FirefoxPWA and extension policies are unchanged.
 
 ### Stylus import
 

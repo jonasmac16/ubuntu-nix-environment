@@ -4,10 +4,12 @@ Source: https://github.com/cascadefox/cascade/tree/52dd00e76348bab226701c6316a8b
 
 ## Activation
 
-In regular Firefox open about:profiles and identify the existing profile root under ~/.mozilla/firefox. Back up any existing chrome directory outside Git, and close Firefox. Set desktop.firefox.profilePath to the relative directory name in your existing host/user configuration only after confirming the path. This option defaults to null; no profile is selected automatically. Home Manager manages only the two CSS files, not profiles.ini or user.js. Existing unmanaged files may cause activation to refuse a collision; move them to a safe backup only with owner approval. Do not force overwrite. Restart Firefox after the normal repository apply. Keep Firefox Color Mocha Peach active.
+Automatic discovery runs at Home Manager activation, after managed CSS assets are linked in the XDG config directory. It reads profiles.ini and installs.ini without changing them. A unique installation default takes priority, followed by a unique profile default or sole eligible profile. Conflicting installation defaults, missing profiles and unmanaged CSS cause a reported skip. Only existing relative, direct-child regular Firefox profiles are eligible; absolute paths and symlinked profiles are intentionally excluded. An explicit desktop.firefox.profilePath selects a registered eligible profile instead.
+
+The installer links only userChrome.css and userContent.css to the managed XDG assets. It never overwrites existing files or foreign symlinks. Back up existing chrome CSS outside Git before manually resolving a conflict. Close Firefox before apply and restart afterward. No profile registration or user.js is generated.
 
 Check horizontal tabs, narrow/wide windows, menus, window controls, back/forward, new/close tabs, permission/security indicators, extension access, Bitwarden, Zotero and Tridactyl. Firefox internal CSS is version-sensitive; upstream README warns of maintenance limitations. Live compatibility is not established by CI. FirefoxPWA is unaffected.
 
 ## Rollback
 
-Unset profilePath or revert the Home Manager generation, then restore backed-up CSS files if needed. Restart Firefox. Do not remove the profile or extension settings.
+Set desktop.firefox.cascade.enable = false and apply to remove the two owned links from the selected profile. If the default profile changed, select the previous profile explicitly for cleanup. Before reverting to a generation without the installer, disable Cascade and apply first; otherwise dangling links may remain. Restore backed-up CSS if needed. Restart Firefox. Do not remove the profile or extension settings.

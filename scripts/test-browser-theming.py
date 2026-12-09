@@ -76,6 +76,7 @@ assert "profilePath" not in firefox
 
 customization = (repo / "home/applications/firefox/customization.nix").read_text()
 assert "programs.firefox.profiles" not in customization
+assert "home.activation.firefoxCascade" in customization
 assert "cfg.profilePath != null" in customization
 assert "cascade-colours.css" not in customization
 cascade = repo / "home/applications/firefox/cascade"

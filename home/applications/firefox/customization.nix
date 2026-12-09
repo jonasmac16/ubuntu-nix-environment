@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -29,8 +30,9 @@ in
     profilePath = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "Existing Firefox profile directory relative to ~/.mozilla/firefox, or null to leave profile registration unmanaged.";
+      description = "Existing Firefox profile directory relative to ~/.mozilla/firefox, or null to discover the existing default at activation.";
     };
+    cascade.enable = lib.mkEnableOption "automatic Cascade CSS linking" // { default = true; };
     preferences = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.oneOf [
@@ -58,11 +60,11 @@ in
         Status = "default";
       }) cfg.preferences;
     }
-    (lib.mkIf (cfg.profilePath != null) {
+    (lib.mkIf cfg.cascade.enable {
       # Manage only CSS files in the explicitly selected existing profile.
       # Do not generate profiles.ini or user.js.
-      home.file = {
-        ".mozilla/firefox/${cfg.profilePath}/chrome/userChrome.css".text =
+      xdg.configFile = {
+        "firefox-cascade/userChrome.css".text =
           lib.concatStringsSep "\n" (
             map builtins.readFile [
               ./cascade/chrome/includes/cascade-layout.css
@@ -73,11 +75,20 @@ in
             ]
             ++ [ (themeCss ./userChrome.css) ]
           );
-        ".mozilla/firefox/${cfg.profilePath}/chrome/userContent.css".text =
+        "firefox-cascade/userContent.css".text =
           builtins.replaceStrings [ "color-scheme: dark" ] [ "color-scheme: ${colorScheme}" ] (
             themeCss ./userContent.css
           );
       };
     })
+    {
+      home.activation.firefoxCascade = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+        run ${pkgs.python3}/bin/python3 ${./cascade/install.py} \
+          --root "$HOME/.mozilla/firefox" \
+          --source ${lib.escapeShellArg "${config.xdg.configHome}/firefox-cascade"} \
+          ${lib.optionalString (cfg.profilePath != null) "--profile ${lib.escapeShellArg cfg.profilePath}"} \
+          ${lib.optionalString (!cfg.cascade.enable) "--remove"}
+      '';
+    }
   ];
 }
