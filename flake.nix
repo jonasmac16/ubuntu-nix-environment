@@ -103,6 +103,7 @@
           inherit pkgs;
           extraSpecialArgs = {
             inherit hostname;
+            nixGLPackages = nixGL.packages;
             spicePkgs = spicetify-nix.legacyPackages.${system};
             windowTitleSource = window-title;
             kwinScriptsSource = kwin-scripts;
@@ -178,6 +179,32 @@
             assert plasma.hotkeys.commands.launch-search.command == "/usr/bin/krunner --runner baloosearch";
             assert !(plasma.hotkeys.commands ? launch-wofi);
             pkgs.runCommand "navigation-${host}" { } "touch $out";
+        }) hosts
+        ++ map (host: {
+          name = "graphics-${host}";
+          value =
+            let
+              cfg = self.homeConfigurations.${host}.config;
+              gl = cfg.targets.genericLinux.nixGL;
+              sites = cfg.programs.firefoxpwa.profiles."01J00000000000000000000000".sites;
+              research = host != "laptop-xps-2in1";
+            in
+            assert cfg.targets.genericLinux.enable;
+            assert !cfg.targets.genericLinux.gpu.enable;
+            assert gl.defaultWrapper == "mesa";
+            assert !gl.vulkan.enable;
+            assert gl.packages.${system}.nixGLIntel.drvPath == nixGL.packages.${system}.nixGLIntel.drvPath;
+            assert cfg.programs.firefox.configPath == ".mozilla/firefox";
+            assert cfg.programs.firefox.policies.DisableAppUpdate;
+            assert cfg.programs.firefox.policies.ExtensionSettings ? "zotero@chnm.gmu.edu";
+            assert builtins.length (builtins.attrNames sites) == 6;
+            assert cfg.programs.vscode.enable == research;
+            pkgs.runCommand "graphics-${host}" { } ''
+              grep -q nixGLCombinedWrapper-Intel ${cfg.programs.firefox.finalPackage}/bin/firefox
+              grep -q nixGLCombinedWrapper-Intel ${cfg.programs.firefoxpwa.package}/bin/firefoxpwa
+              test -x ${cfg.programs.firefoxpwa.package}/share/firefoxpwa/runtime/firefox
+              touch "$out"
+            '';
         }) hosts
         ++ [
           {

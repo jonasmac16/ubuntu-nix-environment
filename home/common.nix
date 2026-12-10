@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ lib, nixGLPackages, ... }:
 {
   imports = [
     ./desktop
@@ -49,6 +49,12 @@
   # share directories and session-variable script. The desktop stack itself
   # is Kubuntu-owned; home/desktop/default.nix disables the Nix GPU driver integration.
   targets.genericLinux.enable = true;
+  # Application-local graphics libraries only; Kubuntu owns the desktop GPU stack.
+  targets.genericLinux.nixGL = {
+    packages = nixGLPackages;
+    defaultWrapper = "mesa";
+    vulkan.enable = false;
+  };
   fonts.fontconfig = {
     enable = true;
     defaultFonts.monospace = [

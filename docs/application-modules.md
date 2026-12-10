@@ -172,3 +172,39 @@ matching depends on FirefoxPWA and Plasma and must be checked live.
 ## Appearance and theming
 
 The shared Catppuccin palette, application coverage, browser extension setup and outstanding KDE/SDDM safety gates are documented in catppuccin-theming.md.
+
+## Application-local GPU acceleration
+
+Kubuntu owns the display stack. Independent Nix Firefox and FirefoxPWA use
+Home Manager's pinned nixGL Mesa wrapper; Vulkan and global GPU integration
+remain disabled. The PWA CLI passes its environment to the selected browser
+runtime, including an existing user runtime. No profile migration is needed.
+The nixGL input follows the root nixpkgs pin; flake-utils and its systems input
+are transitive dependencies.
+
+For future applications, prefer distro packages for KDE-integrated software;
+never wrap Plasma or KWin. Measure the actual renderer and representative
+workload before wrapping independent OpenGL/EGL, WebGL, Electron or JavaFX/JOGL
+applications. Blender, Krita, CAD viewers and Chromium are examples to assess,
+not installation requests. Use `config.lib.nixGL.wrap` only where justified,
+preserving final package customization, desktop entries and writable state.
+Enable Vulkan only for a demonstrated need and verify device selection.
+VA-API requires separate codec and video-engine testing; CUDA, OpenCL and
+container compute are outside this mechanism. Never use NVIDIA offload here.
+Recheck after pin updates and roll back to the previous Home Manager generation
+if needed, without deleting profiles or application data.
+
+### Pending application audit
+
+Zotero (PDF/connector), Fiji (JOGL/3D Viewer), QuPath (JavaFX/FHS), VS Code
+(Electron/terminal/Sync), Obsidian (vault/Canvas), Bitwarden Desktop (unlock and
+browser integration), and Spotify (final Spicetify theme/playback) remain
+unwrapped pending application-specific renderer and workload evidence. Fiji,
+QuPath and VS Code remain research-only; the others remain all-host apps.
+QuPath may require integration inside its FHS boundary; Spotify must preserve
+the final themed package. No sandbox relaxation is permitted.
+
+Live acceptance remains pending: compare Intel WebRender/WebGL and supported
+VA-API codecs on each host, all six PWA launchers, native messaging, profiles,
+portal dialogs and external distro handlers. Check that host applications do
+not inherit incompatible Nix library paths. Generic builds cannot prove GPU use.
