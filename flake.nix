@@ -130,7 +130,9 @@
             value = homeFor hostname [ ];
           }) hosts
         )
-        // { bmrc-hpc = hpcFor [ ]; };
+        // {
+          bmrc-hpc = hpcFor [ ];
+        };
 
       packages.${system}.home-manager = home-manager.packages.${system}.home-manager;
       formatter.${system} = pkgs.nixfmt-tree;
