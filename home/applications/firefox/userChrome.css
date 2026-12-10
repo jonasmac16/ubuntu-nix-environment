@@ -166,17 +166,7 @@
   display: none !important;
 }
 
-/* Firefox Color owns the palette; retain local Peach focus accents. */
+/* Firefox Color owns the palette; Cascade uses the active theme. */
 :root {
   --uc-highlight-colour: var(--lwt-selected-tab-background-color, var(--toolbar-bgcolor));
-  --ctp-peach: #fab387;
-}
-
-.tabbrowser-tab[visuallyselected="true"] .tab-label {
-  color: var(--ctp-peach) !important;
-}
-
-#urlbar[focused="true"] > #urlbar-background {
-  border-color: var(--ctp-peach) !important;
-  box-shadow: 0 0 0 1px var(--ctp-peach) !important;
 }

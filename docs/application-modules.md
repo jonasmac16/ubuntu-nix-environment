@@ -41,8 +41,8 @@ connectivity in a real session. No live host checks were run for this change.
 ## Firefox customization
 
 Edit home/applications/firefox/userChrome.css for browser UI styles and
-userContent.css for page styles. The initial files are intentionally empty
-apart from comments. All hosts enable legacy stylesheets and can set
+userContent.css for page styles. Cascade supplies layout; userContent.css is intentionally comment-only.
+Firefox Color owns the browser palette independently of desktop flavour. All hosts enable legacy stylesheets and can set
 desktop.firefox.preferences in common.nix or individual host files.
 
 For example, in the appropriate host module:
@@ -57,15 +57,11 @@ desktop.firefox = {
 ```
 
 Find the existing profile's Root Directory in about:profiles. Leave
-profilePath null until ready to manage profile registration: Home Manager
-will otherwise generate profiles.ini and user.js and link the two CSS
-files. Back up profiles.ini and any existing user.js and CSS, close Firefox,
-and move conflicting files aside after reviewing their contents. Do not
-rename or delete the existing profile directory. Multiple registered
-profiles require adapting the native programs.firefox.profiles definition
-before opting in. Preferences are applied as changeable policy defaults
-even without profile management; with profile management they are also
-applied at startup via user.js. Restart Firefox after changes.
+profilePath null for safe discovery of an existing registered profile, or
+select an eligible relative profile explicitly. Home Manager links only the
+two CSS files and never generates profiles.ini or user.js. Back up affected
+CSS outside Git, close Firefox, and resolve foreign CSS conflicts manually.
+Preferences are changeable policy defaults. Restart Firefox after changes.
 
 ## Krohnkite gaps
 
@@ -81,10 +77,21 @@ verify these option names against the installed script's config schema.
 All hosts install Tridactyl from Mozilla Add-ons and expose the pinned
 tridactyl-native messenger to Firefox through Home Manager. No curl-based
 native installer is required. Edit home/applications/firefox/tridactylrc
-for custom mappings and settings; the initial file preserves defaults.
+for custom mappings and settings. The managed default is `set newtab about:blank`;
+this changes the destination, not the signed extension's manifest override.
+The owner reported Firefox 161.0 and Tridactyl 1.25.1 Carpenter; see the
+[versioned new-tab documentation](https://github.com/tridactyl/tridactyl/blob/1.25.1/src/static/newtab.md).
+The pinned native messenger is 0.4.1. The installed signed manifest and live
+behaviour still require verification. On restricted pages use Ctrl+Comma to
+reach Tridactyl. Firefox Color selection remains user-managed.
 After activation restart Firefox, open Tridactyl and run `:native` to check
 native messaging, then `:source` to load the managed configuration. Back
 up an existing ~/.config/tridactyl/tridactylrc before activation if present.
+After sourcing, test Ctrl+T, the new-tab button, :tabopen with and without a URL,
+and the default new-tab mapping. Verify restart and repeat activation. Sourcing
+may restore the managed default after a user changes it; rollback requires
+restoring the prior setting, not just removing the rc line. Home Manager does
+not itself source extension state.
 Native messaging enables local operations requested by the extension; only
 add trusted commands to the configuration. Live testing is still required.
 
