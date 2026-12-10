@@ -81,6 +81,7 @@
       - ('hostname ' ~ (vault_ssh_hosts[item.item].hostname | string | lower)) in (item.stdout_lines | map('lower') | list)
       - ('user ' ~ (vault_ssh_hosts[item.item].user | string)) in item.stdout_lines
       - vault_ssh_hosts[item.item].port is not defined or ('port ' ~ (vault_ssh_hosts[item.item].port | string)) in item.stdout_lines
+      - ('setenv TERM=xterm' in item.stdout_lines) == ('bmrc' in item.item)
     quiet: true
   loop: "{{ vault_ssh_resolved.results | default([]) }}"
   no_log: true
