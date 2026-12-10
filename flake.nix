@@ -3,6 +3,10 @@
 
   inputs = {
     nixpkgs.url = "git+https://github.com/NixOS/nixpkgs?ref=nixpkgs-unstable&shallow=1";
+    nixGL = {
+      url = "github:nix-community/nixGL/4306ae1d15adf3d386f1462b330d4f2648404711";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     home-manager = {
       url = "git+https://github.com/nix-community/home-manager?ref=master";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -42,6 +46,7 @@
     {
       self,
       nixpkgs,
+      nixGL,
       home-manager,
       plasma-manager,
       spicetify-nix,
