@@ -1,16 +1,1 @@
-/* Catppuccin page chrome for Firefox internal pages only. */
-@-moz-document url-prefix("about:") {
-  :root {
-    color-scheme: dark;
-    --in-content-page-background: #1e1e2e !important;
-    --in-content-box-background: #313244 !important;
-    --in-content-text-color: #cdd6f4 !important;
-    --in-content-primary-button-background: #fab387 !important;
-    --in-content-primary-button-text-color: #1e1e2e !important;
-  }
-
-  ::selection {
-    background-color: #585b70 !important;
-    color: #cdd6f4 !important;
-  }
-}
+/* Intentionally no page palette overrides: Firefox and the active theme own colours. */
