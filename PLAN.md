@@ -1,106 +1,66 @@
-# PLAN.md — KRunner and workspace navigation
+# PLAN.md — Firefox blank new tabs and colour ownership
 
 ## 1. Scope and execution gate
 
-Owner-approved planning specification, 9 December 2026. This commit is planning only. Do not implement, deploy, or open an implementation PR until separately instructed to execute this plan.
+Owner-approved planning specification, 10 December 2026. Planning only: do not implement, deploy, or open an implementation PR until separately authorised.
 
-- Repository: https://github.com/jonasmac16/ubuntu-nix-environment
-- Base: kubuntu, investigated at bf2af5efee08ef5567efeba9af5ed9bde75f8549
-- Feature branch: feat/krunner-workspace-navigation
-- Targets: workstation-orcrb, laptop-xps, laptop-xps-2in1; Kubuntu 26.04 LTS, Plasma 6 Wayland.
-- Read AGENTS.md before implementation. Preserve distro ownership of Plasma, KWin, Qt, KF6, Baloo and KRunner; Home Manager owns user configuration. No additional native Nix KDE runtime, no unrelated dependency upgrades, no remote installation scripts.
+- Base: kubuntu, investigated at bb317152b40559a951c903f951be144324b49c1e.
+- Feature branch: feat/firefox-newtab-color-cleanup.
+- Targets: workstation-orcrb, laptop-xps, laptop-xps-2in1.
+- This plan replaces the previous KRunner plan on the feature branch only.
+- Follow AGENTS.md. Preserve existing profiles, application-owned writable state, pinned dependencies and Kubuntu runtime ownership.
 
 ## 2. Approved behaviour
 
-| Shortcut | Required action |
-| --- | --- |
-| Meta+1–9, Meta+0 | Select numbered desktop; pressing its key again returns to last-used desktop |
-| Meta+Z | Toggle between the last two active desktops, independently of numbered keys |
-| Meta+Tab / Meta+Shift+Tab | Preserve next/previous positional desktop |
-| Meta+. / Meta+, | Preserve next/previous positional desktop |
-| Meta+Ctrl+number | Preserve move window without following |
-| Meta+Shift+number | Preserve move window and follow, including existing keyboard-layout aliases |
-| Meta+D | General KRunner |
-| Alt+F2 | General KRunner |
-| Meta+S | KRunner file-search runner only |
+- Ctrl+T and Tridactyl new-tab actions without an explicit URL open a visually blank page (about:blank destination); retain Tridactyl and native messaging. A native Firefox Home page is not requested.
+- Firefox Color is the sole repository-designated browser palette authority. Remove local Catppuccin palette substitution and hardcoded browser colour overrides, including Peach focus/active-tab accents and internal-page colour/selection overrides.
+- Preserve Cascade layout, spacing, toolbar placement, tab behaviour and security/permission indicators. Preserve Firefox homepage, shutdown privacy policies, extension installation, Zotero and independent FirefoxPWA configuration.
+- Firefox theme selection is intentionally independent of desktop Catppuccin flavour. Firefox Color remains a user-managed first-run theme selection; do not inject extension storage.
 
-KRunner opens centrally. Enable filename and content indexing. Preserve Wofi completely as an installed, manually launchable application: its settings, Catppuccin styling, window rule and Krohnkite floating class remain. Remove only its Meta+D binding; do not assign a replacement shortcut.
+## 3. Evidence and upstream gates
 
-## 3. Investigation and version-sensitive gates
+Read home/applications/firefox/{customization.nix,addons.nix,default.nix,tridactylrc,userChrome.css,userContent.css}, cascade/README.md and cascade/install.py, scripts/test-browser-theming.py, scripts/test-firefox-profile.py, docs/catppuccin-theming.md and docs/application-modules.md.
 
-Inspect the current branch and compare against the starting revision. Consult:
-- [Repository instructions](AGENTS.md), [architecture](docs/architecture.md), [migration](docs/kubuntu-migration.md), [validation](docs/validation.md).
-- [Upstream script](https://github.com/Sporif/desktop-auto-back-and-forth), including package/metadata.json, package/contents/code/main.js and license.
-- [Pinned plasma-manager KRunner module](https://github.com/nix-community/plasma-manager/blob/a19a2a029fa180911bd89c554dca1616e10f4c1d/modules/krunner.nix), its shortcuts, hotkeys and KConfig writer modules.
-- [KRunner developer documentation](https://develop.kde.org/docs/plasma/krunner/), [KDE KWin source](https://invent.kde.org/plasma/kwin), [Plasma Workspace](https://invent.kde.org/plasma/plasma-workspace), [KRunner framework](https://invent.kde.org/frameworks/krunner), [Baloo settings schema](https://github.com/KDE/baloo/blob/master/src/lib/baloosettings.kcfg).
+The managed tridactylrc contains comments only. addons.nix installs signed AMO Tridactyl and Firefox Color and exposes tridactyl-native. customization.nix sets NewTabPage=false and a locked about:blank homepage; these do not explicitly set Tridactyl's destination. The exact reason the live profile cannot change the destination is not yet established.
 
-Before editing, verify actual target Plasma/KWin/KF6 versions and distro runner metadata. Record exact upstream revisions and evidence for action names, plugin IDs, favourite ordering and single-runner invocation. Do not assume that current master matches installed Plasma 6.6. Where a live session is unavailable, mark runtime checks pending and use version-matched source; do not invent identifiers.
+The initial let block imports the desktop palette and defines flavor, palettes, palette, colorNames, themeCss and colorScheme. These are active consumers of both local CSS files, not dead code. userChrome.css already delegates its general palette to Firefox Color but adds Peach accents; userContent.css forces colours and color-scheme on about: pages. Firefox Color was added in commit 167656732b5bd959e6d1d6b72866c03b6b04443b.
 
-Important correction to initial investigation: upstream main.js registers ten actions named "Switch to Desktop N (AutoBackAndForth)" with default strings Meta+1 through Meta+10, not an explicit Meta+0 for desktop ten. Explicitly map ten to Meta+0. Upstream tracks the prior desktop via currentDesktopChanged and is data-only JavaScript; verify signal semantics and package loading on target KWin.
+Before editing, verify installed Firefox and Tridactyl versions, the signed AMO extension's manifest and new-tab setting semantics against matching upstream source (https://github.com/tridactyl/tridactyl and https://github.com/tridactyl/tridactyl/blob/master/src/static/newtab.md). Verify Mozilla policy semantics at https://mozilla.github.io/policy-templates/ and Firefox Color capabilities at https://github.com/mozilla/FirefoxColor and https://github.com/catppuccin/firefox. Record versions and source references. AMO extensions update independently of the flake. Do not assume Firefox Color can theme every internal page or that a blank destination is identical to removing the extension's manifest override.
 
-## 4. Implementation steps
+## 4. Implementation
 
-### A. Integrate pinned KWin script
+### A. Tridactyl
 
-1. Select and verify an immutable upstream commit; record license (GPL-2.0-or-later in source), metadata and package layout. Add a non-flake input to flake.nix, pass it via extraSpecialArgs, and update only the new lock entry and root input mapping. Do not refresh unrelated inputs.
-2. Add home/desktop/kwin/desktop-auto-back-and-forth.nix and import it from home/desktop/default.nix. Link the package directory to xdg.dataFile."kwin/scripts/desktop-auto-back-and-forth".source. Enable the exact metadata ID via programs.plasma.configFile."kwinrc".Plugins."desktop-auto-back-and-forthEnabled". No native library, new runtime path, or Ansible install unless a missing distro prerequisite is evidenced.
-3. In home/desktop/kwin/keybindings.nix, explicitly clear native "Switch to Desktop N" bindings for all ten desktops and assign upstream action names to the existing number keys for active desktops only. Clear script actions above the configured count (overrideConfig=false preserves stale entries). Preserve window movement and all other shortcuts. Verify KGlobalAccel registration order and migration from existing profiles; ensure no duplicate bindings or stale default Meta+10.
-4. For Meta+Z, prefer a verified native Plasma 6 last-used-desktop toggle action if available in the installed version. Do not confuse it with positional "Switch to Previous Desktop". If unavailable, implement the smallest data-only KWin script extension or reproducible patch to the pinned upstream script using its existing previous-desktop state; document the fallback and preserve upstream license. Register a distinct action, avoid duplicate registration, handle startup without history and removed desktops safely. Test that repeated Meta+Z alternates A/B and that switching via pager, numbered shortcuts or move-and-follow updates history correctly. No window movement on Meta+Z.
+1. Add a documented active line `set newtab about:blank` to home/applications/firefox/tridactylrc, subject to the version-sensitive gate above. Keep existing mappings and native messaging.
+2. Confirm the managed file is linked at ~/.config/tridactyl/tridactylrc. Verify :native and :source on a disposable or authorised existing profile. Determine whether explicit sourcing is needed after first install or updates; document it accurately rather than claiming Home Manager automatically loads extension state.
+3. Test Ctrl+T, browser new-tab button, Tridactyl :tabopen without arguments and default new-tab mapping. Explicit URL opens must still work. Check effective setting, actual destination and absence of visible Tridactyl landing page. Test after restart and repeat activation. Confirm the user can change the setting through supported Tridactyl commands; document whether sourcing the managed rc restores the declarative default.
+4. Preserve NewTabPage=false and locked homepage policies initially. Inspect about:policies and isolate policy/extension interactions in a disposable profile if behaviour fails. If the signed extension cannot reliably provide the approved blank behaviour, report the blocker and seek approval before changing policy, switching extension builds, patching manifests or introducing profile manipulation.
 
-### B. KRunner shortcuts and position
+### B. Colour ownership and Cascade
 
-1. Add a focused home/desktop/krunner.nix module and import it. Use programs.plasma.krunner.position = "center" (verified in pinned module).
-2. Prefer native KRunner launch shortcut with both Meta+D and Alt+F2. Inspect pinned module's services/org.kde.krunner.desktop group versus existing org.kde.krunner.desktop group and verify actual KGlobalAccel serialization. Remove/clear obsolete Wofi command binding and any duplicate launch entries without resetting unrelated user shortcuts. Keep Wofi package, style and window rules unchanged.
-3. Replace existing Meta+S general KRunner command with verified file-only single-runner action or distro KRunner invocation. Inspect installed runner metadata and KRunner CLI/DBus support (candidate baloosearch; verify before use). Prefer native runner-specific shortcut if supported; otherwise use a verified /usr/bin/krunner invocation or distro DBus interface via existing plasma-manager hotkeys mechanism. Do not emulate filtering with shell pipelines or globally disable other runners. Ensure normal KRunner works again immediately after file-only mode.
-4. Preserve all other commands and shortcuts. Existing tests refer to Konsole although current keybindings launch /usr/bin/alacritty; investigate baseline mismatch and do not silently change terminal behaviour. Document any unrelated failing baseline checks.
+1. Remove flavor, palettes, palette, colorNames, themeCss and colorScheme from customization.nix; retain cfg and all unrelated options/activation logic.
+2. Concatenate the same five pinned Cascade layout includes in the same order with a direct builtins.readFile of local userChrome.css. Read userContent.css directly. Keep the existing two-file managed linking contract, with a comment-only userContent.css if no non-colour rules remain.
+3. Remove hardcoded Peach variable and active-tab label and URL-bar focus colour/box-shadow overrides from local userChrome.css. Preserve native focus visibility; do not suppress Firefox's native focus indication. Retain theme-derived variables required by Cascade layout or native styling and zero toolbar darkening. Inspect included CSS for colour overrides; distinguish structural/native theme references and transparent layout treatments from independent palette assignments. Do not edit vendored upstream files or their checksums without separate justification.
+4. Remove forced color-scheme, internal page background/text/button and selection palette rules from userContent.css. Allow Firefox and the active theme to determine supported colours. Native fallback colours on unsupported surfaces are acceptable; do not introduce a second palette.
+5. Keep legacy stylesheet preference, cascade.enable, profilePath, existing safe installer behaviour and Firefox Color AMO installation. Do not generate profiles.ini or user.js, replace foreign CSS, change shared desktop palette, alter Stylus/Dark Reader website styles or touch FirefoxPWA.
 
-### C. Declarative runners and favourites
+## 5. Regression checks
 
-Use pinned native options where available, otherwise programs.plasma.configFile."krunnerrc" with exact KConfig groups and types. Keep overrideConfig=false and writable configuration. Inventory installed runners from target metadata, including D-Bus runners, and map display names to exact IDs. Explicitly enable the following favourites and serialize their ordered list using the version-matched KRunner implementation:
-1. Windows
-2. Applications
-3. Files (Baloo file search)
-4. Web Search (verify the intended installed runner, e.g. web shortcuts, rather than guessing).
+- Update scripts/test-browser-theming.py: assert the active Tridactyl setting, preservation of native messaging and AMO extensions, absence of legacy palette substitution and local forced colours, direct CSS reads, retained layout/security indicators and unchanged homepage/privacy policies. Replace obsolete Peach and Surface 2 assertions, not unrelated tests.
+- Inspect scripts/test-firefox-profile.py and cascade/install.py; retain coverage for safe discovery, conflicts, idempotence and removal of owned links. Check scripts/check-static, scripts/check, flake.nix and CI for other affected assertions. Prefer evaluated configuration checks where feasible rather than relying exclusively on source text.
+- Run applicable Python regression tests, repository formatting (nix fmt), ./scripts/check and nix flake check according to repository workflow. Evaluate all three hosts and existing four-flavour matrix; verify generated Firefox CSS is independent of desktop flavour, no lock changes and no unrelated diff. Record actual commands/results and unrelated baseline failures separately.
+- On authorised Kubuntu host or VM: save generation and relevant profile settings, close Firefox, apply using ./scripts/apply "$(hostname -s)" --home-only after prerequisites are provisioned, restart Firefox. Verify about:policies, :native, :source, blank tab paths, explicit URL opens, navigation/hints, extension access, Firefox Color theme selection/persistence, native focus visibility, internal-page readability, Cascade layout at narrow/wide widths and unchanged Zotero/PWA behaviour. Test restart and repeat apply. Use disposable data for shutdown privacy checks. Do not claim graphical acceptance from CI.
 
-Explicitly disable these nine runners:
-- Activities
-- Browser History
-- Color
-- Date and Time
-- Desktop Session
-- Global Shortcuts
-- Help Runner
-- Konsole Profiles
-- Software Centre
+## 6. Documentation and migration
 
-Keep unused runner entries documented in Nix comments, with actual false settings for disabled runners (commenting alone does not disable defaults). Declare other installed runners explicitly according to their existing distro defaults, preserving behaviour; do not enable optional runners merely because available. If a requested runner is absent, document it and avoid installing unrelated packages without justification. Verify exact favourite group/key, list encoding, order, and effective ranking in the UI; do not claim a guessed KConfig path is valid. If installed KRunner cannot persist the requested ordering, report limitation and seek owner guidance before substituting a different behaviour.
+Update docs/application-modules.md (including stale profile registration/user.js descriptions in the affected Firefox section), docs/catppuccin-theming.md and cascade/README.md. Explain Firefox Color first-run selection, independent desktop flavour, native fallback colours, Tridactyl sourcing and distinction between blank destination and removal of manifest override. Document version evidence, limitations and live checks. Preserve unrelated documentation.
 
-### D. Baloo
+Before activation back up existing rc and affected CSS/profile settings outside Git; never copy credentials or whole profile databases into the repository. Preserve existing Firefox Color selection and extension storage. Do not reset profiles to resolve stale state.
 
-Declare via plasma-manager configFile.baloofilerc:
-- [Basic Settings] Indexing-Enabled=true
-- [General] only basic indexing=false
+## 7. Rollback and delivery
 
-These keys are verified in upstream Baloo schema; confirm against installed KF6 version. Enable the corresponding file runner. Preserve existing included/excluded paths, hidden-folder settings and MIME exclusions. Do not expand indexing to network shares, vaults or all disks; do not purge existing index. Verify distro Baloo service and runner availability; use distro tooling only. Document initial indexing CPU/disk cost and asynchronous results. Verify filename and content search using a harmless temporary document with unique text inside an indexed directory.
+Restore previous Home Manager generation with Firefox closed; restart and verify CSS links and policy state. Restore the prior Tridactyl newtab value using the verified supported command or reset mechanism (removing a line from rc alone may not undo persisted extension state). Restore only affected user settings and backed-up CSS if necessary. If removing Cascade links, follow its documented disable/apply procedure. Do not delete profiles or extension databases.
 
-## 5. Tests and migration
+After separate implementation approval, make scoped commits on this branch, review the diff against kubuntu and this plan, run applicable checks and report unrun checks. Open an implementation PR targeting kubuntu only after implementation and initial validation; do not merge or deploy without approval.
 
-- Inspect scripts/check, scripts/check-static, scripts/check-assets.py, scripts/check-home-config.py, scripts/check-kubuntu, scripts/check-runtime-ownership and CI workflow before changes.
-- Update launcher assertions in check-assets.py and check-home-config.py: no Wofi Meta+D command, correct general and file-only KRunner actions, preserve Wofi assets and window rules. Keep unrelated launcher checks intact.
-- Assert script metadata, source pin, user-data location, enable flag, no native code/runtime additions, active numbered actions and cleared inactive/native actions for every host profile, Meta+Z uniqueness, preserved movement/navigation shortcuts, KRunner center, enabled/disabled runner values, ordered favourites, both Baloo settings.
-- Exercise generated KConfig writer twice and migration from old shortcut entries, preserving unrelated settings and Wofi configuration. Check for duplicate KGlobalAccel bindings, including desktop ten and host profile transitions.
-- Run repository formatter/lint and ./scripts/check; build/evaluate all three host configurations and existing four-flavour matrix; run applicable asset/configuration/runtime ownership checks according to repository scripts and CI. Record exact commands and outcomes. Do not claim tests ran if environment lacks Nix or a graphical session.
-- Verify dependency diff contains only intended new input; inspect full diff and check no unrelated packages or native runtime changes.
-- On authorised Kubuntu Plasma Wayland host/VM only: apply with repository workflow (home-only if prerequisites already provisioned), log out/in if needed, run ./scripts/check-kubuntu. Verify script loads, numbered keys and Meta+Z alternate nonadjacent desktops, startup/no-history and deleted desktop cases, move/follow and sequential navigation, no conflicts, KRunner center and both modes, favourites and disabled plugins in settings, filename and content matches after indexing, Wofi manual launch and styling. Repeat apply for convergence. Test all host workspace profiles where feasible. Report unavailable live tests as pending, never passed by CI.
-
-## 6. Documentation and rollback
-
-Update README shortcut table and relevant architecture, application-module, migration and validation documentation. Keep Wofi listed as installed; clarify KRunner is default shortcut launcher. Document upstream revision, plugin inventory, configuration ownership, file-indexing scope, runtime verification and any limitations. Correct only feature-related stale references.
-
-Retain previous Home Manager generation and record existing managed KConfig keys/shortcut values before activation. Roll back via home-manager generations and previous generation activate, then log out/in; explicitly restore old native numbered bindings and Wofi Meta+D, remove/disable new script and Meta+Z/file-only actions, restore prior KRunner and Baloo settings where needed (overrideConfig=false can preserve keys). Do not reset all Plasma settings, delete index data or remove Wofi. Home Manager rollback does not revert apt packages. Document precise rollback steps based on actual implementation.
-
-## 7. Review and delivery
-
-After separate implementation authorization, make scoped commits on this feature branch. Review complete diff against kubuntu and this approved plan; use independent read-only review if available, otherwise label structured self-review and leave independent review pending. Resolve critical/high findings and rerun affected checks. Open implementation PR targeting kubuntu only after implementation and initial validation; include actual CI status, runtime acceptance gaps, upstream references and rollback. Do not merge or deploy physical hosts without owner approval.
-
-Definition of done: all approved shortcuts work without conflicts, script pinned and data-only, KRunner centered with general/file-only modes, exact ordered favourites and nine disabled runners declaratively managed, both indexing settings enabled, Wofi fully preserved except old shortcut, all host checks pass or limitations explicitly reported, documentation and rollback complete. Planning-only delivery requires just this PLAN.md commit; no implementation changes.
+Definition of done: blank new tabs on all requested paths, retained Tridactyl functionality, Firefox Color as sole designated browser palette authority, no legacy local palette overrides, Cascade layout and privacy/profile ownership preserved, tests and documentation updated, live acceptance and rollback evidence recorded or explicitly pending. Planning delivery consists solely of this PLAN.md replacement.
