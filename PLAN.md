@@ -1,66 +1,119 @@
-# PLAN.md — Firefox blank new tabs and colour ownership
+# PLAN.md — Set the SSH terminal type for BMRC hosts
 
 ## 1. Scope and execution gate
 
-Owner-approved planning specification, 10 December 2026. Planning only: do not implement, deploy, or open an implementation PR until separately authorised.
+Feature plan for branch `feat/bmrc-ssh-term-xterm`, based on `kubuntu` at commit `1334233d333f7b231142b623369997dbd63251d8` (10 December 2026).
 
-- Base: kubuntu, investigated at bb317152b40559a951c903f951be144324b49c1e.
-- Feature branch: feat/firefox-newtab-color-cleanup.
-- Targets: workstation-orcrb, laptop-xps, laptop-xps-2in1.
-- This plan replaces the previous KRunner plan on the feature branch only.
-- Follow AGENTS.md. Preserve existing profiles, application-owned writable state, pinned dependencies and Kubuntu runtime ownership.
+Planning only. Do not implement, deploy, decrypt production Vault data, or open a pull request until separately authorised.
 
-## 2. Approved behaviour
+- Set the remote session terminal type to `xterm` for every SSH alias whose alias name contains the literal substring `bmrc`.
+- The four matching aliases remain defined by the existing encrypted Ansible Vault variable `vault_ssh_hosts`.
+- Keep generating `~/.ssh/config.d/10-vault-hosts` from `ansible/templates/ssh_config_hosts.j2`.
+- Do not hardcode real alias names, hostnames, users, ports, credentials or keys in repository files.
+- Do not change SSH behaviour for aliases that do not contain `bmrc`.
+- Do not launch a remote command, force a PTY, enable X11 forwarding, change SSH key handling, or change other connection properties as part of this feature.
+- This branch replaces the existing root `PLAN.md` contents with this feature plan only on the feature branch. The `kubuntu` branch and its existing `PLAN.md` remain untouched.
 
-- Ctrl+T and Tridactyl new-tab actions without an explicit URL open a visually blank page (about:blank destination); retain Tridactyl and native messaging. A native Firefox Home page is not requested.
-- Firefox Color is the sole repository-designated browser palette authority. Remove local Catppuccin palette substitution and hardcoded browser colour overrides, including Peach focus/active-tab accents and internal-page colour/selection overrides.
-- Preserve Cascade layout, spacing, toolbar placement, tab behaviour and security/permission indicators. Preserve Firefox homepage, shutdown privacy policies, extension installation, Zotero and independent FirefoxPWA configuration.
-- Firefox theme selection is intentionally independent of desktop Catppuccin flavour. Firefox Color remains a user-managed first-run theme selection; do not inject extension storage.
+## 2. Repository findings
 
-## 3. Evidence and upstream gates
+The current SSH provisioning path is:
 
-Read home/applications/firefox/{customization.nix,addons.nix,default.nix,tridactylrc,userChrome.css,userContent.css}, cascade/README.md and cascade/install.py, scripts/test-browser-theming.py, scripts/test-firefox-profile.py, docs/catppuccin-theming.md and docs/application-modules.md.
+1. `ansible/site.yml` loads either the production encrypted Vault or a disposable CI variables file.
+2. The `vault-ssh.yml` task asserts that `vault_ssh_hosts` is a populated mapping.
+3. `ansible/templates/ssh_config_hosts.j2` iterates over the mapping in sorted alias order and writes `Host`, `HostName`, `User`, and optional `Port` entries.
+4. Ansible installs that generated file at `/home/jonas/.ssh/config.d/10-vault-hosts`, mode `0600`, and maintains an `Include ~/.ssh/config.d/10-vault-hosts` block near the beginning of `/home/jonas/.ssh/config`.
+5. The task runs `/usr/bin/ssh -G <alias>` for each Vault alias and asserts the effective hostname, user and optional port.
 
-The managed tridactylrc contains comments only. addons.nix installs signed AMO Tridactyl and Firefox Color and exposes tridactyl-native. customization.nix sets NewTabPage=false and a locked about:blank homepage; these do not explicitly set Tridactyl's destination. The exact reason the live profile cannot change the destination is not yet established.
+Relevant files:
 
-The initial let block imports the desktop palette and defines flavor, palettes, palette, colorNames, themeCss and colorScheme. These are active consumers of both local CSS files, not dead code. userChrome.css already delegates its general palette to Firefox Color but adds Peach accents; userContent.css forces colours and color-scheme on about: pages. Firefox Color was added in commit 167656732b5bd959e6d1d6b72866c03b6b04443b.
+- `ansible/templates/ssh_config_hosts.j2` — rendered per-alias SSH client configuration.
+- `ansible/tasks/vault-ssh.yml` — Vault mapping validation, template deployment and `ssh -G` assertions.
+- `ansible/site.yml` — Vault loading and SSH task invocation.
+- `.github/workflows/update-flake.yml` — integration CI's disposable variables fixture and full Ansible apply for each host profile.
+- `scripts/check-static` — syntax, lint and static validation entry point.
+- `AGENTS.md` — repository ownership, secret-handling and verification requirements.
+- `docs/vault.md` and `docs/vault-migration.md` — documented SSH provisioning and validation behaviour.
 
-Before editing, verify installed Firefox and Tridactyl versions, the signed AMO extension's manifest and new-tab setting semantics against matching upstream source (https://github.com/tridactyl/tridactyl and https://github.com/tridactyl/tridactyl/blob/master/src/static/newtab.md). Verify Mozilla policy semantics at https://mozilla.github.io/policy-templates/ and Firefox Color capabilities at https://github.com/mozilla/FirefoxColor and https://github.com/catppuccin/firefox. Record versions and source references. AMO extensions update independently of the flake. Do not assume Firefox Color can theme every internal page or that a blank destination is identical to removing the extension's manifest override.
+The production Vault is encrypted. Its plaintext has not been inspected for this plan; the requested four-alias scope is expressed as a deterministic test of the alias name rather than a list of guessed names.
+
+## 3. Approved behaviour
+
+For each rendered Vault entry whose alias contains `bmrc`, add the OpenSSH client directive:
+
+```sshconfig
+SetEnv TERM=xterm
+```
+
+The condition is evaluated against the SSH alias key (`host` in the Jinja template), not the destination hostname. It therefore applies to all four BMRC aliases regardless of their individual destination, user or port.
+
+All other aliases retain the existing rendered configuration without this directive.
+
+Use OpenSSH `SetEnv`, rather than `SendEnv`, because the requirement is to explicitly set the value rather than forward the workstation's current value. OpenSSH documents that `TERM` is specially accepted for this purpose and does not require a matching `AcceptEnv` entry on the server. The directive sets an environment value; it is not `RemoteCommand` and does not itself request a pseudo-terminal. Normal SSH PTY allocation behaviour remains unchanged.
+
+References:
+- Ubuntu Resolute OpenSSH client manual, `ssh_config(5)`, including `SetEnv`, `SendEnv`, `RequestTTY` and `RemoteCommand`: https://manpages.ubuntu.com/manpages/resolute/man5/ssh_config.5.html
+- OpenSSH server manual, `sshd_config(5)`, `AcceptEnv` and the special handling of `TERM`: https://man.openbsd.org/sshd_config.5
 
 ## 4. Implementation
 
-### A. Tridactyl
+### A. Jinja template
 
-1. Add a documented active line `set newtab about:blank` to home/applications/firefox/tridactylrc, subject to the version-sensitive gate above. Keep existing mappings and native messaging.
-2. Confirm the managed file is linked at ~/.config/tridactyl/tridactylrc. Verify :native and :source on a disposable or authorised existing profile. Determine whether explicit sourcing is needed after first install or updates; document it accurately rather than claiming Home Manager automatically loads extension state.
-3. Test Ctrl+T, browser new-tab button, Tridactyl :tabopen without arguments and default new-tab mapping. Explicit URL opens must still work. Check effective setting, actual destination and absence of visible Tridactyl landing page. Test after restart and repeat activation. Confirm the user can change the setting through supported Tridactyl commands; document whether sourcing the managed rc restores the declarative default.
-4. Preserve NewTabPage=false and locked homepage policies initially. Inspect about:policies and isolate policy/extension interactions in a disposable profile if behaviour fails. If the signed extension cannot reliably provide the approved blank behaviour, report the blocker and seek approval before changing policy, switching extension builds, patching manifests or introducing profile manipulation.
+1. Preserve the existing sorted iteration and current `Host`, `HostName`, `User`, and optional `Port` output.
+2. Add a Jinja conditional scoped to the current alias key. When the alias contains the literal `bmrc` substring, emit exactly one indented `SetEnv TERM=xterm` line inside that alias's `Host` block.
+3. Do not use a global `Host *` block, because that would affect unrelated connections.
+4. Do not add terminal settings to the Vault schema: the requested rule is based on alias naming and applies uniformly to the four existing entries.
+5. Do not edit or regenerate `ansible/vault/secrets.vault`; no production secret or Vault plaintext is needed for this change.
 
-### B. Colour ownership and Cascade
+### B. Ansible effective-configuration verification
 
-1. Remove flavor, palettes, palette, colorNames, themeCss and colorScheme from customization.nix; retain cfg and all unrelated options/activation logic.
-2. Concatenate the same five pinned Cascade layout includes in the same order with a direct builtins.readFile of local userChrome.css. Read userContent.css directly. Keep the existing two-file managed linking contract, with a comment-only userContent.css if no non-colour rules remain.
-3. Remove hardcoded Peach variable and active-tab label and URL-bar focus colour/box-shadow overrides from local userChrome.css. Preserve native focus visibility; do not suppress Firefox's native focus indication. Retain theme-derived variables required by Cascade layout or native styling and zero toolbar darkening. Inspect included CSS for colour overrides; distinguish structural/native theme references and transparent layout treatments from independent palette assignments. Do not edit vendored upstream files or their checksums without separate justification.
-4. Remove forced color-scheme, internal page background/text/button and selection palette rules from userContent.css. Allow Firefox and the active theme to determine supported colours. Native fallback colours on unsupported surfaces are acceptable; do not introduce a second palette.
-5. Keep legacy stylesheet preference, cascade.enable, profilePath, existing safe installer behaviour and Firefox Color AMO installation. Do not generate profiles.ini or user.js, replace foreign CSS, change shared desktop palette, alter Stylus/Dark Reader website styles or touch FirefoxPWA.
+1. Extend the existing per-alias SSH assertion in `ansible/tasks/vault-ssh.yml`.
+2. For aliases containing `bmrc`, assert that `ssh -G <alias>` contains the effective `setenv TERM=xterm` setting.
+3. For aliases not containing `bmrc`, assert that this setting is absent. This negative assertion protects non-BMRC aliases from accidental scope expansion.
+4. Preserve all current hostname, user and optional port assertions, `no_log`, `diff: false`, check-mode gating, and the final summary that reports only the number of verified aliases.
+5. Keep the SSH task's current ordering and Vault-tag behaviour unchanged.
 
-## 5. Regression checks
+### C. CI fixture and regression coverage
 
-- Update scripts/test-browser-theming.py: assert the active Tridactyl setting, preservation of native messaging and AMO extensions, absence of legacy palette substitution and local forced colours, direct CSS reads, retained layout/security indicators and unchanged homepage/privacy policies. Replace obsolete Peach and Surface 2 assertions, not unrelated tests.
-- Inspect scripts/test-firefox-profile.py and cascade/install.py; retain coverage for safe discovery, conflicts, idempotence and removal of owned links. Check scripts/check-static, scripts/check, flake.nix and CI for other affected assertions. Prefer evaluated configuration checks where feasible rather than relying exclusively on source text.
-- Run applicable Python regression tests, repository formatting (nix fmt), ./scripts/check and nix flake check according to repository workflow. Evaluate all three hosts and existing four-flavour matrix; verify generated Firefox CSS is independent of desktop flavour, no lock changes and no unrelated diff. Record actual commands/results and unrelated baseline failures separately.
-- On authorised Kubuntu host or VM: save generation and relevant profile settings, close Firefox, apply using ./scripts/apply "$(hostname -s)" --home-only after prerequisites are provisioned, restart Firefox. Verify about:policies, :native, :source, blank tab paths, explicit URL opens, navigation/hints, extension access, Firefox Color theme selection/persistence, native focus visibility, internal-page readability, Cascade layout at narrow/wide widths and unchanged Zotero/PWA behaviour. Test restart and repeat apply. Use disposable data for shutdown privacy checks. Do not claim graphical acceptance from CI.
+1. Extend the disposable `vault_ssh_hosts` fixture in `.github/workflows/update-flake.yml` with four clearly synthetic aliases containing `bmrc` and at least one synthetic alias without that substring. Give each fixture valid dummy hostname and user data; use distinct dummy hostnames where useful to prove the rule is alias-based.
+2. Keep the existing `ci-dummy` coverage or replace it only if equivalent non-BMRC coverage remains.
+3. Let the full Ansible integration play exercise the template and the effective `ssh -G` assertions for all fixture aliases under each existing host limit.
+4. Add or update static regression coverage only where needed to assert the template's scoped rendering contract. Prefer executable rendering/effective-configuration tests over brittle checks of Jinja source text.
+5. Do not add a connection to any real BMRC endpoint in CI. Do not put production aliases, keys, credentials or Vault material in the fixture.
 
-## 6. Documentation and migration
+## 5. Validation and acceptance
 
-Update docs/application-modules.md (including stale profile registration/user.js descriptions in the affected Firefox section), docs/catppuccin-theming.md and cascade/README.md. Explain Firefox Color first-run selection, independent desktop flavour, native fallback colours, Tridactyl sourcing and distinction between blank destination and removal of manifest override. Document version evidence, limitations and live checks. Preserve unrelated documentation.
+### Repository checks
 
-Before activation back up existing rc and affected CSS/profile settings outside Git; never copy credentials or whole profile databases into the repository. Preserve existing Firefox Color selection and extension storage. Do not reset profiles to resolve stale state.
+- Run `yamllint -c .yamllint .github/workflows/update-flake.yml ansible`.
+- Run `ansible-playbook -i ansible/inventory/hosts.yml ansible/site.yml --syntax-check`.
+- Run `ansible-playbook -i .github/kubuntu-integration-inventory.yml ansible/site.yml --syntax-check`.
+- Run `ansible-lint --offline ansible/site.yml`.
+- Run the repository's `bash scripts/check` (including `scripts/check-static`, tree formatting, all-host Nix checks/builds and `nix flake check`) when the development environment is available.
+- Exercise the disposable CI fixture through the existing full Ansible integration workflow. Confirm the four BMRC-shaped aliases each resolve to `setenv TERM=xterm` in `ssh -G`, while the non-BMRC alias does not.
+- Confirm existing host, user, port and alias verification remains intact.
+- Confirm no changes to `flake.lock`, encrypted Vault ciphertext, SSH keys, unrelated files or the `kubuntu` branch.
 
-## 7. Rollback and delivery
+### Live acceptance on an authorised Kubuntu host
 
-Restore previous Home Manager generation with Firefox closed; restart and verify CSS links and policy state. Restore the prior Tridactyl newtab value using the verified supported command or reset mechanism (removing a line from rc alone may not undo persisted extension state). Restore only affected user settings and backed-up CSS if necessary. If removing Cascade links, follow its documented disable/apply procedure. Do not delete profiles or extension databases.
+After prerequisites are provisioned, run the normal Ansible check/apply workflow on an authorised host using the production Vault without printing or copying decrypted values.
 
-After separate implementation approval, make scoped commits on this branch, review the diff against kubuntu and this plan, run applicable checks and report unrun checks. Open an implementation PR targeting kubuntu only after implementation and initial validation; do not merge or deploy without approval.
+For each of the four real BMRC aliases:
 
-Definition of done: blank new tabs on all requested paths, retained Tridactyl functionality, Firefox Color as sole designated browser palette authority, no legacy local palette overrides, Cascade layout and privacy/profile ownership preserved, tests and documentation updated, live acceptance and rollback evidence recorded or explicitly pending. Planning delivery consists solely of this PLAN.md replacement.
+1. Inspect `ssh -G <alias>` and confirm the effective setting is `setenv TERM=xterm`.
+2. Open a normal interactive SSH session using the usual invocation and confirm the remote shell reports `TERM=xterm` (for example, inspect `printf '%s\\n' "$TERM"`).
+3. Confirm the remote host has a usable `xterm` terminfo entry (for example, `infocmp xterm`) so applications can interpret the declared terminal type.
+4. Confirm the session still behaves as an interactive shell and that no command is launched automatically.
+5. Repeat the check after a second apply to confirm idempotence.
+
+Also verify one non-BMRC alias retains its previous terminal behaviour. Record actual results and host coverage; do not claim runtime acceptance from CI or `ssh -G` alone. If a remote endpoint does not provide an `xterm` terminfo entry, report that as a host-side compatibility issue rather than changing terminal packages or remote system configuration within this feature.
+
+### Definition of done
+
+All four BMRC aliases receive the effective `TERM=xterm` setting through the existing Vault-backed template; non-BMRC aliases are unchanged; Ansible checks enforce both positive and negative scope; CI uses only disposable fixtures; existing SSH fields, secrets handling, file permissions and deployment ordering are preserved; and live verification is recorded or explicitly marked pending.
+
+## 6. Rollback and delivery
+
+- Rollback consists of reverting the scoped template and assertion/fixture changes, then re-running the normal Ansible apply to regenerate the managed SSH include. Do not manually edit the generated `10-vault-hosts` file as a durable fix.
+- Do not alter, decrypt, or replace production Vault data for rollback.
+- Keep the implementation on `feat/bmrc-ssh-term-xterm`; do not merge, deploy or open a PR without separate authorisation.
+- Review the final diff against `kubuntu`, run applicable checks, and report every check not run and all live checks still pending.
