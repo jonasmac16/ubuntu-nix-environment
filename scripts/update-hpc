@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
-die "Update disabled until activation is validated"
+accepted
+[[ -z $(git -C "$repo" status --porcelain) ]] || die "Clean checkout required"
+git -C "$repo" pull --ff-only
+exec bash "$repo/scripts/apply-hpc"

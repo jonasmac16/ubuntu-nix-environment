@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
-[[ -d $NP_LOCATION && -O $NP_LOCATION && ! -L $NP_LOCATION && $(stat -c %a "$NP_LOCATION") == 700 ]] || die "Run bootstrap first"
-bwrap --unshare-user --ro-bind / / -- /bin/true
+private_dir "$store_dir"
+private_dir "$state"
+/usr/bin/bwrap --unshare-user --ro-bind / / -- /bin/true
 printf '%s\n' "Prerequisite probe complete; not a build or activation test."

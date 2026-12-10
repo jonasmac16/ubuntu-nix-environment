@@ -14,8 +14,21 @@ die() { printf '%s\n' "$*" >&2; exit 1; }
 [[ $BMRC_NIX_PORTABLE == /* && -f $BMRC_NIX_PORTABLE && -x $BMRC_NIX_PORTABLE ]] || die "Invalid launcher"
 [[ $BMRC_NIX_SHA256 =~ ^[0-9a-f]{64}$ ]] || die "Invalid digest"
 [[ $(sha256sum "$BMRC_NIX_PORTABLE" | cut -d' ' -f1) == "$BMRC_NIX_SHA256" ]] || die "Launcher digest mismatch"
-command -v bwrap >/dev/null || die "Bubblewrap missing"
+[[ -x /usr/bin/bwrap ]] || die "Bubblewrap missing"
 export NP_RUNTIME=bwrap
-export NP_LOCATION="$BMRC_WELL/.nix-portable"
+export NP_LOCATION="$BMRC_WELL"
+store_dir="$NP_LOCATION/.nix-portable"
+unset NP_RUN NP_NIX NP_PROOT
+export NIX_REMOTE=local
 export NP_BWRAP=/usr/bin/bwrap
 nix_hpc() { "$BMRC_NIX_PORTABLE" nix "$@"; }
+private_dir() {
+  [[ -d $1 && -O $1 && ! -L $1 && $(stat -c %a "$1") == 700 ]] || die "Not a private directory: $1"
+}
+accepted() {
+  [[ ${BMRC_RUNTIME_ACCEPTED:-} == yes ]] || die "Confirm shared store locking, executable visibility and runtime acceptance first"
+  [[ -n ${SLURM_JOB_ID:-} ]] || die "Use an approved Slurm allocation for deployment builds"
+}
+state="$BMRC_WELL/.bmrc-hpc-state"
+export BMRC_REPO="$repo" BMRC_USERNAME="$(id -un)" BMRC_HOME="$HOME"
+

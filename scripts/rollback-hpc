@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
+accepted
+private_dir "$state"
+exec 9>"$state/deploy.lock"
+flock -n 9 || die "Another deployment is active"
+[[ -L $state/previous && -L $state/current ]] || die "No previous generation"
+previous=$(readlink "$state/previous")
+current=$(readlink "$state/current")
+root=$(readlink "$previous")
+[[ $root =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid generation"
+nix_hpc shell --max-jobs 0 "$root" -c "$root/activate"
+ln -sfn -- "$previous" "$state/current"
+ln -sfn -- "$current" "$state/previous"

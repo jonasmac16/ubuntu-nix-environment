@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
+private_dir "$store_dir"
+private_dir "$state"
+[[ ${BMRC_RUNTIME_ACCEPTED:-} == yes ]] || die "Runtime acceptance required"
+[[ -L $state/current ]] || die "No active generation"
+root=$(readlink "$(readlink "$state/current")")
+[[ $root =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid generation"
+# Native shell startup is preserved; source the HPC fragment explicitly.
+nix_hpc shell --max-jobs 0 "$root/home-path" -c /bin/bash "$@"

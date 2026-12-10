@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
+[[ -n ${SLURM_JOB_ID:-} ]] || die "Use an approved allocation for bootstrap"
 umask 077
-mkdir -p -- "$NP_LOCATION"
-[[ -O $NP_LOCATION && ! -L $NP_LOCATION && $(stat -c %a "$NP_LOCATION") == 700 ]] || die "Runtime directory must be private"
-bwrap --unshare-user --ro-bind / / -- /bin/true
+mkdir -p -- "$store_dir" "$state"
+private_dir "$store_dir"
+private_dir "$state"
+/usr/bin/bwrap --unshare-user --ro-bind / / -- /bin/true
 nix_hpc --version
 printf '%s\n' "Bootstrap probe complete; verify shared store and runtime before activation."

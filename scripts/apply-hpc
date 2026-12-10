@@ -1,5 +1,36 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
+accepted
 bash "$repo/scripts/check-hpc"
-die "Activation disabled until shared store, runtime entry and rollback have been validated"
+[[ -z $(git -C "$repo" status --porcelain) ]] || die "Clean checkout required"
+umask 077
+exec 9>"$state/deploy.lock"
+flock -n 9 || die "Another deployment is active"
+before=$(sha256sum "$repo/flake.lock")
+generation="$state/generation-$(date +%s)-$$"
+# Impurity is limited to explicit identity and repository inputs in this expression.
+nix_hpc build --impure --no-update-lock-file --max-jobs 0 --out-link "$generation" --expr '
+  let f = builtins.getFlake ("path:" + builtins.getEnv "BMRC_REPO");
+  in (f.lib.mkHpcHome {
+    username = builtins.getEnv "BMRC_USERNAME";
+    homeDirectory = builtins.getEnv "BMRC_HOME";
+  }).activationPackage
+'
+[[ $(sha256sum "$repo/flake.lock") == "$before" ]] || die "Lock changed"
+root=$(readlink "$generation")
+[[ $root =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid generation"
+backup="$state/backup-$(date +%s)-$$"
+mkdir -- "$backup"
+for name in .bashrc .bash_profile .profile .zshrc .zprofile; do
+  if [[ -e $HOME/$name || -L $HOME/$name ]]; then
+    cp -a -- "$HOME/$name" "$backup/"
+  fi
+done
+# Home Manager must reject collisions; never force or rename existing files.
+nix_hpc shell --no-update-lock-file --max-jobs 0 "$root" -c "$root/activate"
+if [[ -L $state/current ]]; then
+  ln -sfn -- "$(readlink "$state/current")" "$state/previous"
+fi
+ln -sfn -- "$generation" "$state/current"
+printf 'Activated %s; startup backup: %s\n' "$root" "$backup"
