@@ -103,38 +103,34 @@ The document language should not be globally forced to English or German. Existi
 
 ### C. Local grammar checker: WritingTool / LanguageTool
 
-WritingTool 26.10 remains the selected local/offline grammar-checking
-candidate. Upstream documentation reviewed on 14 December 2026 states
+WritingTool 26.10 is the selected local/offline grammar-checking
+extension. Upstream documentation reviewed on 14 December 2026 states
 Java 17+ and LibreOffice 24.2+ requirements. The pinned LibreOffice package
 satisfies the documented LibreOffice minimum and its Nixpkgs build enables
 Java support by default. Upstream describes local checking as the default,
 with no network connection or document-text exchange required.
 
-Implementation blocker: the official fixed-version 26.10 `.oxt` download is
-approximately 234 MB, but its SHA-256 has not been independently verified.
-Do not add a mutable URL, invent a hash, or install an artifact that has not
-been integrity-checked. Consequently, WritingTool is not included in the
-Home Manager profile by this implementation. No remote LanguageTool endpoint
-or cloud service is configured as a substitute.
+The fixed official release URL is
+`https://writingtool.org/writingtool/releases/WritingTool-26.10.oxt`.
+The SHA-256 supplied for this artifact is
+`22002f803654856f78e16e72b18905e32f92184d83db3a08f7557b496de29eae`.
+It is pinned in `pkgs.fetchurl`, which verifies the downloaded bytes during
+the Nix build and fails on a mismatch. The 234 MB extension is staged at
+`~/.local/share/writingtool/WritingTool-26.10.oxt` for a one-time, user-scoped
+installation through LibreOffice **Tools → Extension Manager → Add**.
+Choose user installation, not system-wide installation. Home Manager does
+not automatically register the extension, modify
+`registrymodifications.xcu`, or mutate the existing LibreOffice profile.
 
-Before packaging WritingTool, verify:
-1. The exact official 26.10 artifact URL and SHA-256 (or choose a newer fixed
-   release and verify its checksum).
-2. Compatibility with the pinned LibreOffice build and the Java runtime
-   provided to LibreOffice.
-3. Offline support for German (Germany, `de-DE`) and English (UK,
-   `en-GB`), including the exact rule/language modules contained in the
-   artifact.
-4. That the extension's local mode makes no external requests for document
-   text when network access is disabled.
-5. A supported, reversible, user-scoped installation/registration method.
-   Do not mutate the live profile from an activation script without an
-   idempotent, reversible design.
-
-This is a recorded blocker, not an approval to weaken the offline/privacy
-requirement. German and British English grammar checking remains outstanding.
-The feature must not be described as providing local grammar checking until
-the extension has been packaged and tested.
+No remote LanguageTool endpoint or cloud service is configured. Upstream
+LanguageTool currently lists English (GB) and German (Germany) as supported
+languages. Still outstanding on the actual host: confirm the effective Java
+17+ runtime, that both locale rule modules are bundled and available, that
+grammar checking continues to work with network access disabled, and that
+no document text is sent to a remote service. These are runtime acceptance
+tests; package presence alone is not proof of working offline grammar
+checking. Remove the user-installed extension through Extension Manager;
+removing its Nix package only removes the staged artifact.
 
 ### D. Java runtime and Zotero compatibility
 
@@ -294,10 +290,11 @@ Upstream version, compatibility and artifact-hash details can change. Re-check t
 ## 8. Implementation status
 
 Implementation authorised and partially completed on this feature branch.
-The shared LibreOffice Qt application module and German/`en_GB-ize`
-Hunspell dictionaries are configured and included in static regression
-checks. Documentation records the one-time Zotero integration procedure and
-the unverified WritingTool artifact-hash blocker. WritingTool is not installed;
-offline grammar checking is therefore not yet complete. No NixGL wrapper,
+The shared LibreOffice Qt application module, German/`en_GB-ize`
+Hunspell dictionaries and hash-pinned WritingTool 26.10 extension staging
+are configured and included in static regression checks. WritingTool is
+staged for one-time user installation through Extension Manager; it is not
+auto-registered. Offline grammar behaviour and locale coverage still require
+real-host testing. Documentation records Zotero's one-time Writer integration. No NixGL wrapper,
 host-specific graphics change, live profile mutation or deployment has been
 performed. Nix evaluation/build and all real-host GUI tests remain outstanding.

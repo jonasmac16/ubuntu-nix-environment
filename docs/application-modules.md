@@ -200,18 +200,32 @@ or later, and runs locally without a network connection by default. The
 pinned LibreOffice recipe meets the documented LibreOffice minimum and
 builds with Java support enabled by default.
 
-**WritingTool is not yet packaged or installed.** Its official 26.10
-extension is a large `.oxt` artifact (about 234 MB), but a verified SHA-256
-for the fixed release artifact has not been obtained. The plan prohibits
-mutable or unverified downloads, so this change deliberately does not fetch
-or register it. Do not substitute the public LanguageTool service or enable
-a remote endpoint. German and English (UK) offline grammar checking remains
-an outstanding acceptance item until the exact artifact hash, release
-compatibility and offline language coverage are verified.
-Once verified, package the fixed artifact and document a reversible,
-user-scoped registration method; do not install it by mutating a live
-LibreOffice profile during Home Manager activation without a separately
-reviewed idempotent design.
+**WritingTool 26.10 is pinned and staged, but is not automatically
+registered.** The fixed official `.oxt` URL is
+`https://writingtool.org/writingtool/releases/WritingTool-26.10.oxt`.
+The SHA-256 supplied for this artifact is
+`22002f803654856f78e16e72b18905e32f92184d83db3a08f7557b496de29eae`;
+Nix `fetchurl` enforces it when the artifact is fetched, and the build fails
+if the downloaded bytes do not match. The artifact is staged at
+`~/.local/share/writingtool/WritingTool-26.10.oxt`.
+
+Install it once for the current LibreOffice user through **Tools → Extension
+Manager → Add**, select the staged `.oxt` file, and choose the user
+installation (not a system-wide installation). Restart LibreOffice Writer.
+Home Manager only stages a read-only store-backed file; it does not register
+the extension, edit `registrymodifications.xcu`, or mutate the LibreOffice
+user profile. To remove the registered extension, use Extension Manager;
+removing the Nix package alone only removes the staged artifact.
+
+WritingTool's upstream default is local/offline and does not exchange
+document text over the network. The upstream LanguageTool language list
+includes English (GB) and German (Germany). The exact embedded rule modules,
+effective Java 17+ runtime, local operation with network access disabled,
+and grammar behaviour for both locales still require verification in the
+real Writer session. Do not substitute the public LanguageTool service or
+enable a remote endpoint. Grammar support is not considered accepted until
+those tests pass.
+
 
 ### Zotero Writer integration
 

@@ -1,4 +1,14 @@
 { pkgs, ... }:
+let
+  # Fixed upstream release. The supplied SHA-256 is enforced by Nix at fetch
+  # time; a mismatch makes the derivation fail rather than accepting changed
+  # content from the release server.
+  writingToolOxt = pkgs.fetchurl {
+    name = "WritingTool-26.10.oxt";
+    url = "https://writingtool.org/writingtool/releases/WritingTool-26.10.oxt";
+    sha256 = "22002f803654856f78e16e72b18905e32f92184d83db3a08f7557b496de29eae";
+  };
+in
 {
   programs.libreoffice = {
     enable = true;
@@ -14,4 +24,9 @@
     hunspellDicts.de_DE
     hunspellDicts.en_GB-ize
   ];
+
+  # Stage the pinned extension for a deliberate, user-scoped installation
+  # through LibreOffice Extension Manager. Do not auto-register it or take
+  # ownership of registrymodifications.xcu during Home Manager activation.
+  home.file.".local/share/writingtool/WritingTool-26.10.oxt".source = writingToolOxt;
 }

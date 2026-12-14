@@ -21,9 +21,17 @@ assert "hunspellDicts.de_DE" in module
 assert "hunspellDicts.en_GB-ize" in module
 assert "hunspellDicts.en_GB-ise" not in module
 
+# Pin the fixed WritingTool release and stage it for user-scoped extension
+# installation. Nix fetchurl enforces this digest when the file is fetched.
+assert 'name = "WritingTool-26.10.oxt";' in module
+assert "https://writingtool.org/writingtool/releases/WritingTool-26.10.oxt" in module
+assert "22002f803654856f78e16e72b18905e32f92184d83db3a08f7557b496de29eae" in module
+assert 'home.file.".local/share/writingtool/WritingTool-26.10.oxt".source = writingToolOxt;' in module
+assert "registrymodifications.xcu" not in module
+assert "activation" in module.lower()
+
 # Do not force registrymodifications.xcu or take over existing preferences.
 assert "settings =" not in module
-assert "registrymodifications.xcu" not in module
 
 # Kubuntu remains the owner of the graphics/desktop runtime. The feature
 # must not enable generic GPU integration or add an unproven NixGL wrapper.
@@ -32,11 +40,11 @@ assert "nixGL" not in module
 assert "nixgl" not in module.lower()
 assert "programs.libreoffice.settings" not in module
 
-# The grammar extension is gated until its fixed artifact checksum is
-# verified; the docs must not claim that grammar support is already installed.
+# User installs the extension through the supported GUI; grammar operation
+# remains a live, offline acceptance test rather than a claim from packaging.
 assert "WritingTool 26.10" in plan
-assert "SHA-256 has not been independently verified" in plan
-assert "not yet packaged" in docs
+assert "22002f803654856f78e16e72b18905e32f92184d83db3a08f7557b496de29eae" in plan
+assert "Extension Manager" in docs
 assert "offline" in docs.lower()
 
 # Existing workspace rules already cover Writer/Calc/Impress and are not
@@ -49,4 +57,4 @@ for app_id in [
 ]:
     assert app_id in workspace
 
-print("LibreOffice shared module, Qt package, German/en_GB-ize dictionaries, user-profile safety and graphics safeguards passed.")
+print("LibreOffice, German/en_GB-ize dictionaries, pinned WritingTool staging, profile safety and graphics safeguards passed.")
