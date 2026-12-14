@@ -172,3 +172,77 @@ matching depends on FirefoxPWA and Plasma and must be checked live.
 ## Appearance and theming
 
 The shared Catppuccin palette, application coverage, browser extension setup and outstanding KDE/SDDM safety gates are documented in catppuccin-theming.md.
+
+
+## LibreOffice, Zotero and language support
+
+LibreOffice is installed as a shared Home Manager application on
+`workstation-orcrb`, `laptop-xps` and `laptop-xps-2in1` through
+`home/applications/libreoffice.nix`. It uses `pkgs.libreoffice-qt` for
+the standalone Qt application build. Kubuntu continues to own Plasma, Qt,
+Mesa/OpenGL and the system graphics stack. The existing Writing/Work
+workspace profiles and LibreOffice window-class aliases already cover the
+suite, so they are not duplicated here.
+
+Hunspell spell dictionaries are provided by
+`pkgs.hunspellDicts.de_DE` (German, Germany) and
+`pkgs.hunspellDicts.en_GB-ize` (British English, `-ize` spelling).
+Do not add `en_GB-ise`: both British variants install the same `en_GB`
+dictionary filename. LibreOffice's pinned default language resources
+already include German and British English. Select the required language
+for text or paragraphs in Writer; no global document language is forced.
+
+### Local grammar-checker status
+
+WritingTool 26.10 is the selected candidate for local/offline grammar
+checking. Upstream says it requires Java 17 or later and LibreOffice 24.2
+or later, and runs locally without a network connection by default. The
+pinned LibreOffice recipe meets the documented LibreOffice minimum and
+builds with Java support enabled by default.
+
+**WritingTool is not yet packaged or installed.** Its official 26.10
+extension is a large `.oxt` artifact (about 234 MB), but a verified SHA-256
+for the fixed release artifact has not been obtained. The plan prohibits
+mutable or unverified downloads, so this change deliberately does not fetch
+or register it. Do not substitute the public LanguageTool service or enable
+a remote endpoint. German and English (UK) offline grammar checking remains
+an outstanding acceptance item until the exact artifact hash, release
+compatibility and offline language coverage are verified.
+Once verified, package the fixed artifact and document a reversible,
+user-scoped registration method; do not install it by mutating a live
+LibreOffice profile during Home Manager activation without a separately
+reviewed idempotent design.
+
+### Zotero Writer integration
+
+Zotero remains the existing `pkgs.zotero` installation with its profile,
+database, attachments and credentials user-managed. After LibreOffice is
+available, perform the one-time integration from Zotero:
+
+1. Open **Settings → Cite → Word Processors**.
+2. Select **Install LibreOffice Add-in** (or reinstall it if an existing
+   integration is broken).
+3. Restart LibreOffice Writer.
+4. Confirm the Zotero toolbar/menu appears, then insert a test citation
+   and bibliography and refresh them after reopening the document.
+
+LibreOffice's pinned Nixpkgs build has Java support enabled by default.
+The effective Java runtime must still be confirmed in a real session;
+do not add another JDK or modify `JAVA_HOME` pre-emptively. See Zotero's
+[manual installation instructions](https://www.zotero.org/support/word_processor_plugin_manual_installation).
+
+### Graphics and validation boundary
+
+No NixGL wrapper is included. `targets.genericLinux.gpu.enable` remains
+disabled, and Kubuntu continues to provide the graphics driver interface.
+A NixGL decision requires a reproducible graphics-driver interoperability
+failure on a real host; a missing library, Java runtime, font or Qt plugin
+is not sufficient evidence.
+
+Build-time validation should run `scripts/check-static`, formatting and
+`nix flake check` for all three Home Manager configurations. Live validation
+is separate: launch Writer, Calc and Impress in each Kubuntu Plasma Wayland
+session; test file dialogs, rendering, document round-trips, spelling,
+grammar with network access disabled, Java and Zotero citation insertion,
+and record the unwrapped graphics result per host. No graphical host tests
+are claimed by this repository change.

@@ -6,7 +6,7 @@ Implementation plan for branch `feat/libreoffice-zotero-language-support`, based
 
 Planning approved. This file replaces the existing root `PLAN.md` only on this feature branch. The existing `kubuntu` branch and its BMRC SSH plan remain unchanged.
 
-This is a plan, not authorisation to implement or deploy. Do not install applications on a live host, alter user application profiles, create or migrate user data, or merge the feature until separately authorised.
+Implementation on this feature branch has been authorised. This does not authorise deployment to a live host, mutation of user application profiles, creation or migration of user data, or merging the feature. Those actions remain outside this implementation.
 
 ### Approved requirements
 
@@ -103,22 +103,38 @@ The document language should not be globally forced to English or German. Existi
 
 ### C. Local grammar checker: WritingTool / LanguageTool
 
-Investigate WritingTool with its local LanguageTool engine as the selected grammar-checking approach.
+WritingTool 26.10 remains the selected local/offline grammar-checking
+candidate. Upstream documentation reviewed on 14 December 2026 states
+Java 17+ and LibreOffice 24.2+ requirements. The pinned LibreOffice package
+satisfies the documented LibreOffice minimum and its Nixpkgs build enables
+Java support by default. Upstream describes local checking as the default,
+with no network connection or document-text exchange required.
 
-The WritingTool project describes an offline-capable LibreOffice extension and local LanguageTool-based spelling, grammar and style checking. Its project documentation reports Java 17+ and LibreOffice 24.2+ requirements. The project version identified during investigation was WritingTool 26.10; the exact compatible release and downloadable artifact must be re-verified before implementation.
+Implementation blocker: the official fixed-version 26.10 `.oxt` download is
+approximately 234 MB, but its SHA-256 has not been independently verified.
+Do not add a mutable URL, invent a hash, or install an artifact that has not
+been integrity-checked. Consequently, WritingTool is not included in the
+Home Manager profile by this implementation. No remote LanguageTool endpoint
+or cloud service is configured as a substitute.
 
-Implementation requirements:
+Before packaging WritingTool, verify:
+1. The exact official 26.10 artifact URL and SHA-256 (or choose a newer fixed
+   release and verify its checksum).
+2. Compatibility with the pinned LibreOffice build and the Java runtime
+   provided to LibreOffice.
+3. Offline support for German (Germany, `de-DE`) and English (UK,
+   `en-GB`), including the exact rule/language modules contained in the
+   artifact.
+4. That the extension's local mode makes no external requests for document
+   text when network access is disabled.
+5. A supported, reversible, user-scoped installation/registration method.
+   Do not mutate the live profile from an activation script without an
+   idempotent, reversible design.
 
-1. Verify the WritingTool release's compatibility with the pinned LibreOffice package and Java runtime.
-2. Verify support for German (Germany) and English (UK), including the exact LanguageTool language identifiers and rules available offline.
-3. Prefer an extension artifact with a fixed release URL and verified SHA-256. Do not fetch a mutable `latest` artifact during Home Manager activation.
-4. Keep the grammar engine local and document the extension's offline configuration. Do not configure a remote LanguageTool endpoint or cloud account.
-5. Preserve the user's choice of whether grammar/style rules are enabled in each document or session; do not force intrusive document-level settings without evidence.
-6. If the extension cannot be reliably packaged, stop and record the blocker rather than silently substituting a remote service or an unpinned download.
-
-The normal Nix profile should provide the pinned extension artifact and any required runtime dependencies. Its user-level extension registration/installation method must be selected only after verifying the supported LibreOffice extension mechanism. Do not manipulate a live user profile from an activation script without an idempotent, reversible design.
-
-The user explicitly approved manual one-time installation for Zotero integration. That approval does not automatically authorise a remote grammar service or an uncontrolled extension installer.
+This is a recorded blocker, not an approval to weaken the offline/privacy
+requirement. German and British English grammar checking remains outstanding.
+The feature must not be described as providing local grammar checking until
+the extension has been packaged and tested.
 
 ### D. Java runtime and Zotero compatibility
 
@@ -184,7 +200,7 @@ Expected implementation scope:
 
 | File | Intended change |
 |---|---|
-| `home/applications/libreoffice.nix` | New shared LibreOffice, dictionary and grammar-checker configuration |
+| `home/applications/libreoffice.nix` | New shared LibreOffice Qt package and Hunspell dictionary configuration; WritingTool deferred pending verified artifact hash |
 | `home/applications/default.nix` | Import the new shared module |
 | `scripts/test-libreoffice.py` | New static regression checks for package and language configuration, and safeguards against unapproved graphics integration |
 | `scripts/check-static` | Run the new regression test |
@@ -277,4 +293,11 @@ Upstream version, compatibility and artifact-hash details can change. Re-check t
 
 ## 8. Implementation status
 
-Planning approved and written to this feature branch. No application module, package, dictionary, grammar extension, graphics wrapper or host configuration has been implemented or deployed by this plan.
+Implementation authorised and partially completed on this feature branch.
+The shared LibreOffice Qt application module and German/`en_GB-ize`
+Hunspell dictionaries are configured and included in static regression
+checks. Documentation records the one-time Zotero integration procedure and
+the unverified WritingTool artifact-hash blocker. WritingTool is not installed;
+offline grammar checking is therefore not yet complete. No NixGL wrapper,
+host-specific graphics change, live profile mutation or deployment has been
+performed. Nix evaluation/build and all real-host GUI tests remain outstanding.
