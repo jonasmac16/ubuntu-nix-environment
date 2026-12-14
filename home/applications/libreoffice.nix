@@ -1,8 +1,14 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 let
-  # Fixed upstream release. The supplied SHA-256 is enforced by Nix at fetch
-  # time; a mismatch makes the derivation fail rather than accepting changed
-  # content from the release server.
+  flavor = config.desktop.theme.catppuccin.flavor;
+  themeName = "catppuccin-${flavor}-peach";
+  themeAssets = {
+    latte = { soc = ./libreoffice-theme/latte/catppuccin-latte-peach.soc; xcu = ./libreoffice-theme/latte/catppuccin-latte-peach.xcu; };
+    frappe = { soc = ./libreoffice-theme/frappe/catppuccin-frappe-peach.soc; xcu = ./libreoffice-theme/frappe/catppuccin-frappe-peach.xcu; };
+    macchiato = { soc = ./libreoffice-theme/macchiato/catppuccin-macchiato-peach.soc; xcu = ./libreoffice-theme/macchiato/catppuccin-macchiato-peach.xcu; };
+    mocha = { soc = ./libreoffice-theme/mocha/catppuccin-mocha-peach.soc; xcu = ./libreoffice-theme/mocha/catppuccin-mocha-peach.xcu; };
+  };
+  selectedTheme = themeAssets.${flavor};
   writingToolOxt = pkgs.fetchurl {
     name = "WritingTool-26.10.oxt";
     url = "https://writingtool.org/writingtool/releases/WritingTool-26.10.oxt";
@@ -12,21 +18,16 @@ in
 {
   programs.libreoffice = {
     enable = true;
-    # Use the Qt build for the user's Kubuntu Plasma desktop. The desktop
-    # runtime itself remains distro-owned; this is an independent application.
+    # Use the Qt build for Kubuntu Plasma; its desktop runtime remains distro-owned.
     package = pkgs.libreoffice-qt;
   };
-
-  # en_GB-ize installs the locale's standard en_GB dictionary filename.
-  # Do not install en_GB-ise alongside it: both packages target the same
-  # locale filename and would provide conflicting spelling conventions.
-  home.packages = with pkgs; [
-    hunspellDicts.de_DE
-    hunspellDicts.en_GB-ize
-  ];
-
-  # Stage the pinned extension for a deliberate, user-scoped installation
-  # through LibreOffice Extension Manager. Do not auto-register it or take
-  # ownership of registrymodifications.xcu during Home Manager activation.
-  home.file.".local/share/writingtool/WritingTool-26.10.oxt".source = writingToolOxt;
+  home.packages = with pkgs; [ hunspellDicts.de_DE hunspellDicts.en_GB-ize ];
+  # Stage WritingTool and the selected Catppuccin assets. Profile changes are
+  # explicit, user-invoked actions; Home Manager never edits registrymodifications.xcu.
+  home.file = {
+    ".local/share/writingtool/WritingTool-26.10.oxt".source = writingToolOxt;
+    ".local/share/catppuccin-libreoffice/${themeName}.soc".source = selectedTheme.soc;
+    ".local/share/catppuccin-libreoffice/${themeName}.xcu".source = selectedTheme.xcu;
+    ".local/share/catppuccin-libreoffice/apply-theme.py".source = ../../scripts/apply-libreoffice-theme.py;
+  };
 }
