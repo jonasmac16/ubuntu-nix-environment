@@ -30,7 +30,7 @@ assert 'home.file.".local/share/writingtool/WritingTool-26.10.oxt".source = writ
 
 # Ignore comments when checking for profile-mutating configuration: the
 # module intentionally documents that it does not touch this user-owned file.
-module_code = "\\n".join(
+module_code = "\n".join(
     line.split("#", 1)[0] for line in module.splitlines()
 )
 assert "registrymodifications.xcu" not in module_code
