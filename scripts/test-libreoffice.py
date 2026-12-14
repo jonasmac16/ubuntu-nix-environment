@@ -27,11 +27,17 @@ assert 'name = "WritingTool-26.10.oxt";' in module
 assert "https://writingtool.org/writingtool/releases/WritingTool-26.10.oxt" in module
 assert "22002f803654856f78e16e72b18905e32f92184d83db3a08f7557b496de29eae" in module
 assert 'home.file.".local/share/writingtool/WritingTool-26.10.oxt".source = writingToolOxt;' in module
-assert "registrymodifications.xcu" not in module
-assert "activation" in module.lower()
+
+# Ignore comments when checking for profile-mutating configuration: the
+# module intentionally documents that it does not touch this user-owned file.
+module_code = "\\n".join(
+    line.split("#", 1)[0] for line in module.splitlines()
+)
+assert "registrymodifications.xcu" not in module_code
+assert "home.activation" not in module_code
 
 # Do not force registrymodifications.xcu or take over existing preferences.
-assert "settings =" not in module
+assert "settings =" not in module_code
 
 # Kubuntu remains the owner of the graphics/desktop runtime. The feature
 # must not enable generic GPU integration or add an unproven NixGL wrapper.
