@@ -1,119 +1,280 @@
-# PLAN.md — Set the SSH terminal type for BMRC hosts
+# PLAN.md — LibreOffice, Zotero and German/British English language support
 
 ## 1. Scope and execution gate
 
-Feature plan for branch `feat/bmrc-ssh-term-xterm`, based on `kubuntu` at commit `1334233d333f7b231142b623369997dbd63251d8` (10 December 2026).
+Implementation plan for branch `feat/libreoffice-zotero-language-support`, based on `kubuntu` at commit `dff39965298017f6abff363e1f81754307974568` (10 December 2026).
 
-Planning only. Do not implement, deploy, decrypt production Vault data, or open a pull request until separately authorised.
+Planning approved. This file replaces the existing root `PLAN.md` only on this feature branch. The existing `kubuntu` branch and its BMRC SSH plan remain unchanged.
 
-- Set the remote session terminal type to `xterm` for every SSH alias whose alias name contains the literal substring `bmrc`.
-- The four matching aliases remain defined by the existing encrypted Ansible Vault variable `vault_ssh_hosts`.
-- Keep generating `~/.ssh/config.d/10-vault-hosts` from `ansible/templates/ssh_config_hosts.j2`.
-- Do not hardcode real alias names, hostnames, users, ports, credentials or keys in repository files.
-- Do not change SSH behaviour for aliases that do not contain `bmrc`.
-- Do not launch a remote command, force a PTY, enable X11 forwarding, change SSH key handling, or change other connection properties as part of this feature.
-- This branch replaces the existing root `PLAN.md` contents with this feature plan only on the feature branch. The `kubuntu` branch and its existing `PLAN.md` remain untouched.
+This is a plan, not authorisation to implement or deploy. Do not install applications on a live host, alter user application profiles, create or migrate user data, or merge the feature until separately authorised.
+
+### Approved requirements
+
+- Install the LibreOffice suite on all three configured hosts: `workstation-orcrb`, `laptop-xps` and `laptop-xps-2in1`.
+- Provide German (Germany, `de_DE`) and British English (`en_GB`) spelling and grammar support.
+- Use the British English `-ize` dictionary variant (Oxford-style spelling: `organize`, `realize`, `specialize`).
+- Use a local/offline grammar checker; do not require document text to be sent to a remote service.
+- Integrate the existing Zotero desktop installation with LibreOffice Writer. The user accepts a one-time manual installation of Zotero's word-processor integration.
+- Investigate NixGL, but add a graphical wrapper only if tests on the real Kubuntu hosts demonstrate that LibreOffice needs it.
+- Keep Kubuntu's Plasma, Qt, Mesa/OpenGL and system graphics stack distro-owned.
+
+### Explicit non-goals
+
+- Do not replace Zotero, migrate its database, relocate its profile, attachments or storage, or change sync credentials.
+- Do not install LibreOffice through APT or introduce a duplicate installation.
+- Do not enable Home Manager's generic Linux GPU integration or inject Nix-built Qt/KDE/Plasma libraries into the Kubuntu session.
+- Do not force-replace LibreOffice's `registrymodifications.xcu` or otherwise take ownership of all user preferences.
+- Do not install a remote grammar service, configure telemetry, or upload document content.
+- Do not modify the existing workspace layouts unless live testing identifies an actual window-class mismatch.
 
 ## 2. Repository findings
 
-The current SSH provisioning path is:
+The feature is consistent with the existing architecture and largely fills an application gap already reflected in desktop configuration.
 
-1. `ansible/site.yml` loads either the production encrypted Vault or a disposable CI variables file.
-2. The `vault-ssh.yml` task asserts that `vault_ssh_hosts` is a populated mapping.
-3. `ansible/templates/ssh_config_hosts.j2` iterates over the mapping in sorted alias order and writes `Host`, `HostName`, `User`, and optional `Port` entries.
-4. Ansible installs that generated file at `/home/jonas/.ssh/config.d/10-vault-hosts`, mode `0600`, and maintains an `Include ~/.ssh/config.d/10-vault-hosts` block near the beginning of `/home/jonas/.ssh/config`.
-5. The task runs `/usr/bin/ssh -G <alias>` for each Vault alias and asserts the effective hostname, user and optional port.
+### Existing ownership and module structure
 
-Relevant files:
+- `AGENTS.md` assigns independent user applications to Nix/Home Manager and the OS, Plasma, Qt and graphics stack to Kubuntu.
+- `home/common.nix` imports `home/applications/` for every host.
+- `home/applications/default.nix` explicitly imports the shared application modules.
+- `home/applications/productivity.nix` currently installs Bitwarden, GIMP, Inkscape, PDFpc and yEd, and enables Obsidian and OneDrive.
+- `home/applications/firefox/default.nix` already installs `pkgs.zotero`. It also explicitly preserves the Zotero profile and writable state.
+- `home/profiles/research.nix` is imported by `workstation-orcrb` and `laptop-xps`. The 2-in-1 imports the laptop profile but not the research profile.
+- `home/desktop/kwin/workspace-profiles.nix` already puts LibreOffice in the Writing/Work desktop for all three profile variants.
+- `home/desktop/kwin/workspace-applications.nix` already recognises LibreOffice Writer, Calc, Impress, Draw, Base and Math window classes.
 
-- `ansible/templates/ssh_config_hosts.j2` — rendered per-alias SSH client configuration.
-- `ansible/tasks/vault-ssh.yml` — Vault mapping validation, template deployment and `ssh -G` assertions.
-- `ansible/site.yml` — Vault loading and SSH task invocation.
-- `.github/workflows/update-flake.yml` — integration CI's disposable variables fixture and full Ansible apply for each host profile.
-- `scripts/check-static` — syntax, lint and static validation entry point.
-- `AGENTS.md` — repository ownership, secret-handling and verification requirements.
-- `docs/vault.md` and `docs/vault-migration.md` — documented SSH provisioning and validation behaviour.
+Therefore, implement LibreOffice as a shared application. The current workspace configuration need not be changed simply to make the application appear there.
 
-The production Vault is encrypted. Its plaintext has not been inspected for this plan; the requested four-alias scope is expressed as a deterministic test of the alias name rather than a list of guessed names.
+### Pinned dependencies inspected
 
-## 3. Approved behaviour
+The repository's locked Nixpkgs revision is:
 
-For each rendered Vault entry whose alias contains `bmrc`, add the OpenSSH client directive:
+`0239e8531fa85b5e6c75eb4bac462c20a9aae230`
 
-```sshconfig
-SetEnv TERM=xterm
+The locked Home Manager revision is:
+
+`b477e688fdb29844e805cc87dd2417875fbdb853`
+
+The pinned Home Manager source contains a native `programs.libreoffice` module with `enable`, `package` and `settings` options. The pinned Nixpkgs LibreOffice recipe supports a Qt build, has Java support enabled by default, and includes German and British English language-pack locales in its default language list.
+
+The pinned Nixpkgs Hunspell dictionary set contains:
+
+- `hunspellDicts.de_DE`
+- `hunspellDicts.en_GB-ize`
+
+The `en_GB-ize` dictionary installs the standard `en_GB` dictionary filename and is the intended British English default. Do not also install `en_GB-ise`; that would introduce competing spelling conventions for the same locale.
+
+These are pinned-source findings, not a claim that the resulting application has been tested on a host.
+
+## 3. Proposed implementation
+
+### A. Shared LibreOffice application module
+
+Create `home/applications/libreoffice.nix` and import it from `home/applications/default.nix`.
+
+Prefer the native Home Manager module:
+
+- Enable `programs.libreoffice`.
+- Explicitly select `pkgs.libreoffice-qt` for Kubuntu Plasma integration.
+- Keep the package's standard German and British English language resources. Override the package's `langs` only if evaluation or closure inspection demonstrates that the required resources are otherwise missing.
+- Add `pkgs.hunspellDicts.de_DE` and `pkgs.hunspellDicts.en_GB-ize` to the user profile.
+- Include hyphenation resources for German and British English only if the pinned package set has suitable dictionaries and the application test demonstrates that they are needed for the requested language experience. Hyphenation is supplementary; it does not replace Hunspell spelling dictionaries.
+- Do not add `programs.libreoffice.settings` for this feature. That option generates a forced replacement of `registrymodifications.xcu`; preserving user-owned LibreOffice preferences is safer than taking over the whole file.
+
+Use the same shared module on all three hosts. Do not place LibreOffice only in `research.nix`, because the user approved installation on the 2-in-1 as well.
+
+### B. Spell checking
+
+Install the pinned Hunspell dictionaries:
+
+| Language | Package | Locale / spelling |
+|---|---|---|
+| German (Germany) | `pkgs.hunspellDicts.de_DE` | `de_DE` |
+| English (United Kingdom) | `pkgs.hunspellDicts.en_GB-ize` | `en_GB`, `-ize` convention |
+
+Acceptance requires more than the packages appearing in the profile:
+
+1. LibreOffice must discover both dictionaries.
+2. Writer must allow German and English (UK) to be selected for text and paragraph language.
+3. A known German misspelling and a known British-English misspelling must be flagged.
+4. Representative `-ize` spellings must be accepted, and the conflicting `-ise` variant must not silently become the selected default.
+5. The selected language must survive closing and reopening a document.
+
+The document language should not be globally forced to English or German. Existing document metadata and per-paragraph language choices must remain usable.
+
+### C. Local grammar checker: WritingTool / LanguageTool
+
+Investigate WritingTool with its local LanguageTool engine as the selected grammar-checking approach.
+
+The WritingTool project describes an offline-capable LibreOffice extension and local LanguageTool-based spelling, grammar and style checking. Its project documentation reports Java 17+ and LibreOffice 24.2+ requirements. The project version identified during investigation was WritingTool 26.10; the exact compatible release and downloadable artifact must be re-verified before implementation.
+
+Implementation requirements:
+
+1. Verify the WritingTool release's compatibility with the pinned LibreOffice package and Java runtime.
+2. Verify support for German (Germany) and English (UK), including the exact LanguageTool language identifiers and rules available offline.
+3. Prefer an extension artifact with a fixed release URL and verified SHA-256. Do not fetch a mutable `latest` artifact during Home Manager activation.
+4. Keep the grammar engine local and document the extension's offline configuration. Do not configure a remote LanguageTool endpoint or cloud account.
+5. Preserve the user's choice of whether grammar/style rules are enabled in each document or session; do not force intrusive document-level settings without evidence.
+6. If the extension cannot be reliably packaged, stop and record the blocker rather than silently substituting a remote service or an unpinned download.
+
+The normal Nix profile should provide the pinned extension artifact and any required runtime dependencies. Its user-level extension registration/installation method must be selected only after verifying the supported LibreOffice extension mechanism. Do not manipulate a live user profile from an activation script without an idempotent, reversible design.
+
+The user explicitly approved manual one-time installation for Zotero integration. That approval does not automatically authorise a remote grammar service or an uncontrolled extension installer.
+
+### D. Java runtime and Zotero compatibility
+
+The pinned Nixpkgs LibreOffice recipe defaults to Java support being enabled. Preserve that unless testing proves a justified alternative.
+
+Zotero's LibreOffice integration requires a working Java runtime for its word-processor connection. Verify the effective Java runtime visible to LibreOffice and Zotero on the target systems. Do not add a second JDK or broadly alter `JAVA_HOME` until the existing package runtimes have been inspected.
+
+After LibreOffice is installed, the user performs the one-time Zotero setup:
+
+1. Open Zotero.
+2. Navigate to **Settings → Cite → Word Processors**.
+3. Select **Install LibreOffice Add-in** (or reinstall if the add-in is already present but broken).
+4. Restart LibreOffice Writer.
+5. Verify that the Zotero toolbar/menu appears and can insert a citation and bibliography.
+
+If Zotero reports that LibreOffice cannot be found, inspect the actual executable and package layout before proposing a compatibility symlink or wrapper. Do not modify Zotero's database or application profile to work around a path problem without a separate review.
+
+The manual procedure is documented by Zotero: https://www.zotero.org/support/word_processor_plugin_manual_installation
+
+### E. Graphical runtime and NixGL decision
+
+The current repository deliberately disables:
+
+```nix
+targets.genericLinux.gpu.enable = false;
 ```
 
-The condition is evaluated against the SSH alias key (`host` in the Jinja template), not the destination hostname. It therefore applies to all four BMRC aliases regardless of their individual destination, user or port.
+Kubuntu owns Mesa and the display stack. `docs/validation.md` already records that Nix applications requiring direct GL must be exercised on the real Kubuntu environment; a separately reviewed NixGL decision is a contingency, not the default.
 
-All other aliases retain the existing rendered configuration without this directive.
+Do not enable generic GPU integration, introduce a global wrapper, or add a NixGL flake input pre-emptively.
 
-Use OpenSSH `SetEnv`, rather than `SendEnv`, because the requirement is to explicitly set the value rather than forward the workstation's current value. OpenSSH documents that `TERM` is specially accepted for this purpose and does not require a matching `AcceptEnv` entry on the server. The directive sets an environment value; it is not `RemoteCommand` and does not itself request a pseudo-terminal. Normal SSH PTY allocation behaviour remains unchanged.
+Use this decision sequence:
 
-References:
-- Ubuntu Resolute OpenSSH client manual, `ssh_config(5)`, including `SetEnv`, `SendEnv`, `RequestTTY` and `RemoteCommand`: https://manpages.ubuntu.com/manpages/resolute/man5/ssh_config.5.html
-- OpenSSH server manual, `sshd_config(5)`, `AcceptEnv` and the special handling of `TERM`: https://man.openbsd.org/sshd_config.5
+1. Build and launch the unwrapped `pkgs.libreoffice-qt` package on each host.
+2. Exercise Writer, Calc and Impress, including document rendering, scrolling, zoom, font rendering, image display, menus and PDF export/preview.
+3. Inspect application logs and terminal output for OpenGL, GLX, EGL, Vulkan, driver, missing-library and Qt platform-plugin errors.
+4. Test the actual session type (Kubuntu Plasma Wayland) and note any XWayland behaviour used by the package.
+5. Record results independently for `workstation-orcrb`, `laptop-xps` and `laptop-xps-2in1`; do not infer one machine's GPU compatibility from another.
+6. If the unwrapped package works, explicitly record that NixGL is not required for this application on that host.
+7. If it fails for a graphics-driver interoperability reason, reproduce the issue and test a narrowly scoped per-application NixGL wrapper. Verify that it uses the host's supported driver interface and does not inject Nix Qt/KDE libraries into Plasma.
+8. Add a wrapper only for hosts where a repeatable failure is fixed by it. Keep an unwrapped path available for comparison and rollback.
 
-## 4. Implementation
+A missing library, font, Java runtime, Qt plugin or wrong package configuration is not by itself evidence that NixGL is needed. Diagnose the failure category before changing graphics integration.
 
-### A. Jinja template
+NixGL project: https://github.com/nix-community/nixGL
 
-1. Preserve the existing sorted iteration and current `Host`, `HostName`, `User`, and optional `Port` output.
-2. Add a Jinja conditional scoped to the current alias key. When the alias contains the literal `bmrc` substring, emit exactly one indented `SetEnv TERM=xterm` line inside that alias's `Host` block.
-3. Do not use a global `Host *` block, because that would affect unrelated connections.
-4. Do not add terminal settings to the Vault schema: the requested rule is based on alias naming and applies uniformly to the four existing entries.
-5. Do not edit or regenerate `ansible/vault/secrets.vault`; no production secret or Vault plaintext is needed for this change.
+### F. Documentation
 
-### B. Ansible effective-configuration verification
+Update `docs/application-modules.md` to describe:
 
-1. Extend the existing per-alias SSH assertion in `ansible/tasks/vault-ssh.yml`.
-2. For aliases containing `bmrc`, assert that `ssh -G <alias>` contains the effective `setenv TERM=xterm` setting.
-3. For aliases not containing `bmrc`, assert that this setting is absent. This negative assertion protects non-BMRC aliases from accidental scope expansion.
-4. Preserve all current hostname, user and optional port assertions, `no_log`, `diff: false`, check-mode gating, and the final summary that reports only the number of verified aliases.
-5. Keep the SSH task's current ordering and Vault-tag behaviour unchanged.
+- Shared LibreOffice installation and the three-host scope.
+- German `de_DE` and British English `en_GB` `-ize` spelling support.
+- Local WritingTool/LanguageTool grammar checking and its offline/privacy boundary.
+- The manual Zotero Writer add-in installation and its Java dependency.
+- The fact that no NixGL wrapper is included unless host tests justify one.
+- Which checks are build-time and which require a real graphical session.
 
-### C. CI fixture and regression coverage
+Only document runtime outcomes after the tests have actually been performed.
 
-1. Extend the disposable `vault_ssh_hosts` fixture in `.github/workflows/update-flake.yml` with four clearly synthetic aliases containing `bmrc` and at least one synthetic alias without that substring. Give each fixture valid dummy hostname and user data; use distinct dummy hostnames where useful to prove the rule is alias-based.
-2. Keep the existing `ci-dummy` coverage or replace it only if equivalent non-BMRC coverage remains.
-3. Let the full Ansible integration play exercise the template and the effective `ssh -G` assertions for all fixture aliases under each existing host limit.
-4. Add or update static regression coverage only where needed to assert the template's scoped rendering contract. Prefer executable rendering/effective-configuration tests over brittle checks of Jinja source text.
-5. Do not add a connection to any real BMRC endpoint in CI. Do not put production aliases, keys, credentials or Vault material in the fixture.
+## 4. Files expected to change
+
+Expected implementation scope:
+
+| File | Intended change |
+|---|---|
+| `home/applications/libreoffice.nix` | New shared LibreOffice, dictionary and grammar-checker configuration |
+| `home/applications/default.nix` | Import the new shared module |
+| `scripts/test-libreoffice.py` | New static regression checks for package and language configuration, and safeguards against unapproved graphics integration |
+| `scripts/check-static` | Run the new regression test |
+| `docs/application-modules.md` | Document setup, language support, Zotero and validation |
+
+Conditional changes, only if required by evidence:
+
+| File | Condition |
+|---|---|
+| `flake.nix`, `flake.lock` | Only if a reviewed, pinned source or package input is required for the grammar extension or a proven NixGL solution |
+| `home/hosts/*.nix` | Only if a real host demonstrates a host-specific graphics workaround is necessary |
+| `home/desktop/kwin/workspace-applications.nix` | Only if the live LibreOffice window class differs from the already configured aliases |
+
+Do not change `home/applications/firefox/default.nix`, Zotero profile data, the workspace profiles, the system APT manifests or the generic GPU setting unless a specific verified requirement makes a change necessary.
 
 ## 5. Validation and acceptance
 
-### Repository checks
+### Static and build-time checks
 
-- Run `yamllint -c .yamllint .github/workflows/update-flake.yml ansible`.
-- Run `ansible-playbook -i ansible/inventory/hosts.yml ansible/site.yml --syntax-check`.
-- Run `ansible-playbook -i .github/kubuntu-integration-inventory.yml ansible/site.yml --syntax-check`.
-- Run `ansible-lint --offline ansible/site.yml`.
-- Run the repository's `bash scripts/check` (including `scripts/check-static`, tree formatting, all-host Nix checks/builds and `nix flake check`) when the development environment is available.
-- Exercise the disposable CI fixture through the existing full Ansible integration workflow. Confirm the four BMRC-shaped aliases each resolve to `setenv TERM=xterm` in `ssh -G`, while the non-BMRC alias does not.
-- Confirm existing host, user, port and alias verification remains intact.
-- Confirm no changes to `flake.lock`, encrypted Vault ciphertext, SSH keys, unrelated files or the `kubuntu` branch.
+Run the repository's normal validation path:
 
-### Live acceptance on an authorised Kubuntu host
+1. Run the new `scripts/test-libreoffice.py` through `scripts/check-static`.
+2. Run `scripts/check-static` and `nix fmt -- --ci`.
+3. Run `nix flake check` (or the repository's `scripts/check`, which invokes the appropriate checks).
+4. Evaluate and build all three Home Manager host configurations.
+5. Inspect the resulting profile/closure for the LibreOffice Qt package, Java support, both Hunspell dictionaries and the pinned grammar extension/runtime.
+6. Confirm the application is present on all three host configurations.
+7. Confirm that no unexpected NixGL package, generic GPU setup, Nix Plasma session, Qt/KDE injection or unrelated package source has been introduced.
+8. Inspect the complete diff and confirm the lock file changes only if a new, justified pinned dependency is actually needed.
 
-After prerequisites are provisioned, run the normal Ansible check/apply workflow on an authorised host using the production Vault without printing or copying decrypted values.
+Static tests should assert the intended configuration and package selections, not parse arbitrary source formatting. Nix evaluation/build is authoritative for option and package validity.
 
-For each of the four real BMRC aliases:
+### Live host checks
 
-1. Inspect `ssh -G <alias>` and confirm the effective setting is `setenv TERM=xterm`.
-2. Open a normal interactive SSH session using the usual invocation and confirm the remote shell reports `TERM=xterm` (for example, inspect `printf '%s\\n' "$TERM"`).
-3. Confirm the remote host has a usable `xterm` terminfo entry (for example, `infocmp xterm`) so applications can interpret the declared terminal type.
-4. Confirm the session still behaves as an interactive shell and that no command is launched automatically.
-5. Repeat the check after a second apply to confirm idempotence.
+These checks must be performed in real Kubuntu Plasma Wayland sessions. Generic GitHub CI must not be described as having validated GUI runtime behaviour.
 
-Also verify one non-BMRC alias retains its previous terminal behaviour. Record actual results and host coverage; do not claim runtime acceptance from CI or `ssh -G` alone. If a remote endpoint does not provide an `xterm` terminfo entry, report that as a host-side compatibility issue rather than changing terminal packages or remote system configuration within this feature.
+On **each of the three hosts**:
 
-### Definition of done
+- Launch LibreOffice from the application launcher and by opening a document.
+- Verify Writer, Calc and Impress start without terminal errors or missing-library warnings.
+- Open and save ODT, DOCX and XLSX test documents; reopen them and check for data/layout corruption.
+- Verify fonts, images, tables, formulas, charts, print preview and PDF export.
+- Verify German and British English spell dictionaries and language selection.
+- Verify local grammar checking for German and English (UK), with network access disabled during the test. Confirm no document text is sent to a remote service.
+- Verify Java is detected and the WritingTool/LanguageTool extension loads.
+- Verify Zotero can insert a citation and bibliography in Writer, and that citation refresh works after reopening the document.
+- Verify window placement and existing Writing/Work virtual desktop behaviour.
+- Record the unwrapped graphics result. If any failure occurs, classify it before testing a per-app NixGL wrapper.
 
-All four BMRC aliases receive the effective `TERM=xterm` setting through the existing Vault-backed template; non-BMRC aliases are unchanged; Ansible checks enforce both positive and negative scope; CI uses only disposable fixtures; existing SSH fields, secrets handling, file permissions and deployment ordering are preserved; and live verification is recorded or explicitly marked pending.
+### Acceptance criteria
 
-## 6. Rollback and delivery
+The feature is complete only when:
 
-- Rollback consists of reverting the scoped template and assertion/fixture changes, then re-running the normal Ansible apply to regenerate the managed SSH include. Do not manually edit the generated `10-vault-hosts` file as a durable fix.
-- Do not alter, decrypt, or replace production Vault data for rollback.
-- Keep the implementation on `feat/bmrc-ssh-term-xterm`; do not merge, deploy or open a PR without separate authorisation.
-- Review the final diff against `kubuntu`, run applicable checks, and report every check not run and all live checks still pending.
+- All three Home Manager configurations build successfully and contain LibreOffice.
+- German `de_DE` and British English `en_GB` `-ize` spell checking work in Writer.
+- German and British English grammar checking works locally/offline.
+- The Zotero Writer add-in works after the user's one-time installation.
+- LibreOffice's user profile and preferences remain writable and are not wholesale overwritten by Home Manager.
+- Normal GUI use, file dialogs, rendering and document workflows work in real Kubuntu sessions.
+- A written per-host NixGL result exists. If no host needs a wrapper, none is added. If a host needs one, only the evidence-backed scoped wrapper is included.
+- Documentation distinguishes completed build checks from unperformed or failed live tests.
+
+## 6. Rollback and user-data safety
+
+- Roll back declarative application configuration by reverting the feature commit or switching to the previous Home Manager generation.
+- Do not delete `~/.config/libreoffice`, LibreOffice user extensions, document files or Zotero profile data as part of rollback.
+- Removing the Nix package does not necessarily remove extensions already registered in the user's LibreOffice profile. Document any manual cleanup separately and leave user data untouched by default.
+- A Zotero extension installed through Zotero's UI remains user-managed; its removal/reinstallation is performed through Zotero's supported interface.
+- If a grammar extension or Java change causes instability, disable/remove that extension through LibreOffice's Extension Manager and restore the previous runtime configuration.
+- If a NixGL wrapper is tested and rejected, retain the unwrapped package configuration and revert only the wrapper-related change.
+
+## 7. External references
+
+Repository-pinned sources:
+
+- Nixpkgs LibreOffice recipe (locked revision): https://github.com/NixOS/nixpkgs/blob/0239e8531fa85b5e6c75eb4bac462c20a9aae230/pkgs/applications/office/libreoffice/default.nix
+- Nixpkgs Hunspell dictionary definitions (locked revision): https://github.com/NixOS/nixpkgs/blob/0239e8531fa85b5e6c75eb4bac462c20a9aae230/pkgs/by-name/hu/hunspell/dictionaries.nix
+- Home Manager LibreOffice module (locked revision): https://github.com/nix-community/home-manager/blob/b477e688fdb29844e805cc87dd2417875fbdb853/modules/programs/libreoffice.nix
+
+Upstream application documentation to re-check at implementation time:
+
+- Zotero LibreOffice manual installation: https://www.zotero.org/support/word_processor_plugin_manual_installation
+- Zotero word processor plugin troubleshooting: https://www.zotero.org/support/kb/word_processor_plugin_installation_error
+- WritingTool: https://writingtool.org/
+- WritingTool source and releases: https://github.com/writingtool-org/writingtool
+- LanguageTool supported languages: https://help.languagetool.org/hc/en-us/articles/39254526141463-What-languages-does-LanguageTool-support
+- NixGL: https://github.com/nix-community/nixGL
+
+Upstream version, compatibility and artifact-hash details can change. Re-check the WritingTool release and its compatibility with the locked LibreOffice and Java packages before choosing a final version or hash.
+
+## 8. Implementation status
+
+Planning approved and written to this feature branch. No application module, package, dictionary, grammar extension, graphics wrapper or host configuration has been implemented or deployed by this plan.
