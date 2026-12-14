@@ -260,3 +260,51 @@ session; test file dialogs, rendering, document round-trips, spelling,
 grammar with network access disabled, Java and Zotero citation insertion,
 and record the unwrapped graphics result per host. No graphical host tests
 are claimed by this repository change.
+
+
+## Catppuccin LibreOffice application colours
+
+The LibreOffice appearance assets are vendored from
+[catppuccin/libreoffice](https://github.com/catppuccin/libreoffice) at
+upstream commit \`ffcbb74525eb2837b214cd5a3f2570eb7b1f3dc0\` (MIT licensed).
+The Peach-accent \`.soc\` palette and \`.xcu\` application-colour scheme are
+staged for the selected desktop flavour: Latte, Frappé, Macchiato or Mocha.
+The accent follows the existing Catppuccin Peach desktop accent.
+
+Home Manager stages the selected assets and
+\`~/.local/share/catppuccin-libreoffice/apply-theme.py\`; it does not modify
+the LibreOffice profile during activation. To apply the theme for the first
+time:
+
+1. Open LibreOffice and go to **Tools → Options → LibreOffice → Appearance**.
+2. Enable **Enable application theming**, if it is not already enabled.
+   This allows LibreOffice to create its user-owned
+   \`registrymodifications.xcu\` file.
+3. Close every LibreOffice window.
+4. Run:
+
+   \`\`\`sh
+   python3 ~/.local/share/catppuccin-libreoffice/apply-theme.py
+   \`\`\`
+
+The helper copies the selected \`.soc\` palette into the active LibreOffice
+profile \`user/config\` directory and appends only the selected Catppuccin
+application-colour \`.xcu\` item to \`registrymodifications.xcu\`. It validates
+both XML inputs, creates a timestamped backup, preserves all existing
+registry entries and original bytes, and is idempotent. It refuses to guess
+when multiple LibreOffice profiles exist; pass \`--profile-dir\` to select
+one. It does not replace the registry file or change the application-theming
+toggle. Do not run it while LibreOffice is open.
+
+Restart LibreOffice and select **Catppuccin <flavour> - peach** under
+**Tools → Options → LibreOffice → Appearance** / application colours.
+The \`.soc\` file supplies the named palette for drawing and chart colours.
+A later desktop flavour change stages a different asset pair; rerun the
+helper with LibreOffice closed to register that flavour. Previously
+registered Catppuccin schemes remain available for selection.
+
+The upstream installer script is deliberately not used because it rewrites
+\`registrymodifications.xcu\`. This repository uses the upstream assets but a
+narrow, user-invoked merge to protect unrelated LibreOffice preferences.
+The vendored upstream MIT licence is at
+\`home/applications/libreoffice-theme/LICENSE\`.

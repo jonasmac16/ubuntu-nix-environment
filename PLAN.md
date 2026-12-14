@@ -15,6 +15,7 @@ Implementation on this feature branch has been authorised. This does not authori
 - Use the British English `-ize` dictionary variant (Oxford-style spelling: `organize`, `realize`, `specialize`).
 - Use a local/offline grammar checker; do not require document text to be sent to a remote service.
 - Integrate the existing Zotero desktop installation with LibreOffice Writer. The user accepts a one-time manual installation of Zotero's word-processor integration.
+- Apply the upstream Catppuccin LibreOffice application-colour scheme and palette using the selected desktop flavour and Peach accent, preserving existing user preferences.
 - Investigate NixGL, but add a graphical wrapper only if tests on the real Kubuntu hosts demonstrate that LibreOffice needs it.
 - Keep Kubuntu's Plasma, Qt, Mesa/OpenGL and system graphics stack distro-owned.
 
@@ -81,6 +82,15 @@ Prefer the native Home Manager module:
 - Do not add `programs.libreoffice.settings` for this feature. That option generates a forced replacement of `registrymodifications.xcu`; preserving user-owned LibreOffice preferences is safer than taking over the whole file.
 
 Use the same shared module on all three hosts. Do not place LibreOffice only in `research.nix`, because the user approved installation on the 2-in-1 as well.
+
+For Catppuccin integration, vendor the upstream Peach-accent \`.soc\`
+palette and \`.xcu\` application-colour fragment for all four flavours at a
+fixed upstream commit. Stage only the currently selected desktop flavour.
+Do not use the upstream installer script because it rewrites
+\`registrymodifications.xcu\`. Instead stage an explicit user-invoked helper
+that validates the existing registry, backs it up, and appends only the
+selected theme item. Require LibreOffice to be closed during this operation;
+do not mutate the profile from Home Manager activation.
 
 ### B. Spell checking
 
@@ -201,6 +211,8 @@ Expected implementation scope:
 | `scripts/test-libreoffice.py` | New static regression checks for package and language configuration, and safeguards against unapproved graphics integration |
 | `scripts/check-static` | Run the new regression test |
 | `docs/application-modules.md` | Document setup, language support, Zotero and validation |
+| `home/applications/libreoffice-theme/` | Upstream Catppuccin Peach palette and application-colour assets for four flavours, plus MIT licence |
+| `scripts/apply-libreoffice-theme.py` | Explicit user-invoked, backup-first and idempotent registry-fragment merger |
 
 Conditional changes, only if required by evidence:
 
@@ -219,6 +231,7 @@ Do not change `home/applications/firefox/default.nix`, Zotero profile data, the 
 Run the repository's normal validation path:
 
 1. Run the new `scripts/test-libreoffice.py` through `scripts/check-static`.
+2. Exercise the Catppuccin merger against a temporary LibreOffice profile, verifying existing settings, backup creation and idempotence.
 2. Run `scripts/check-static` and `nix fmt -- --ci`.
 3. Run `nix flake check` (or the repository's `scripts/check`, which invokes the appropriate checks).
 4. Evaluate and build all three Home Manager host configurations.
@@ -284,6 +297,7 @@ Upstream application documentation to re-check at implementation time:
 - WritingTool source and releases: https://github.com/writingtool-org/writingtool
 - LanguageTool supported languages: https://help.languagetool.org/hc/en-us/articles/39254526141463-What-languages-does-LanguageTool-support
 - NixGL: https://github.com/nix-community/nixGL
+- Catppuccin LibreOffice assets (pinned commit): https://github.com/catppuccin/libreoffice/tree/ffcbb74525eb2837b214cd5a3f2570eb7b1f3dc0
 
 Upstream version, compatibility and artifact-hash details can change. Re-check the WritingTool release and its compatibility with the locked LibreOffice and Java packages before choosing a final version or hash.
 
@@ -291,8 +305,9 @@ Upstream version, compatibility and artifact-hash details can change. Re-check t
 
 Implementation authorised and partially completed on this feature branch.
 The shared LibreOffice Qt application module, German/`en_GB-ize`
-Hunspell dictionaries and hash-pinned WritingTool 26.10 extension staging
-are configured and included in static regression checks. WritingTool is
+Hunspell dictionaries, hash-pinned WritingTool 26.10 extension staging,
+and upstream Catppuccin LibreOffice theme assets/helper are configured and
+included in static regression checks. WritingTool is
 staged for one-time user installation through Extension Manager; it is not
 auto-registered. Offline grammar behaviour and locale coverage still require
 real-host testing. Documentation records Zotero's one-time Writer integration. No NixGL wrapper,
