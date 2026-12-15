@@ -489,3 +489,13 @@ the declarative policy and checked-in asset only; it does not verify that Stylus
 has loaded or that the 136 styles have been imported into a live FirefoxPWA
 profile. That acceptance requires a disposable Kubuntu environment and is
 recorded separately from CI.
+
+
+The FirefoxPWA distribution policy also locks
+`firefoxpwa.openOutOfScopeInDefaultBrowser=true` and the
+`firefoxpwa.allowedDomains` value to
+`accounts.google.com,login.microsoftonline.com`. FirefoxPWA's runtime treats
+the latter as a comma-separated host allow-list: these identity-provider
+redirects remain in the PWA browser, while other out-of-scope HTTP(S)
+navigation opens in the system default browser. Static regression coverage
+asserts both values and their managed/locked status.

@@ -29,6 +29,8 @@ Planning and implementation on this feature branch are authorised. Applying the 
 - Preserve the existing six FirefoxPWA applications and their stable ULIDs and URLs.
 - Preserve existing Dark Reader, uBlock Origin, Bitwarden and Tridactyl configuration.
 - Keep FirefoxPWA's runtime separate from regular Firefox.
+- Set `firefoxpwa.openOutOfScopeInDefaultBrowser` to `true` in the managed FirefoxPWA runtime.
+- Keep `accounts.google.com` and `login.microsoftonline.com` on FirefoxPWA's comma-separated allowed-domains list so identity-provider redirects remain inside the PWA browser.
 - Keep the change minimal and consistent with the Nix/Home Manager ownership model.
 
 ## 3. Repository findings
@@ -91,6 +93,7 @@ Static tests can prove configuration shape and asset integrity. They cannot prov
 1. `home/applications/web-apps.nix`
    - Add the Mozilla-signed Stylus extension to the existing FirefoxPWA `ExtensionSettings` map.
    - Use its verified AMO add-on ID and official `styl-us/latest.xpi` URL.
+   - Set the FirefoxPWA out-of-scope navigation preference and allowed identity-provider domains through the runtime `Preferences` policy.
    - Preserve the existing policy merge, wrapper, runtime patch, profile and sites.
 
 2. `home/applications/firefox/stylus/README.md`

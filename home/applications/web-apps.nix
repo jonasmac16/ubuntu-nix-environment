@@ -9,6 +9,17 @@ let
           Value = true;
           Status = "locked";
         };
+        # Open other out-of-scope links in the system default browser.
+        "firefoxpwa.openOutOfScopeInDefaultBrowser" = {
+          Value = true;
+          Status = "locked";
+        };
+        # Keep the common Google and Microsoft identity providers inside PWAs.
+        # FirefoxPWA expects a comma-separated host list.
+        "firefoxpwa.allowedDomains" = {
+          Value = "accounts.google.com,login.microsoftonline.com";
+          Status = "locked";
+        };
       };
       ExtensionSettings = {
         # The PWA runtime is separate from the regular Firefox.
