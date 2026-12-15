@@ -2,7 +2,7 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
 accepted
-quota_guard
+quota_guard 1610612736
 bash "$repo/scripts/check-hpc"
 [[ -z $(git -C "$repo" status --porcelain) ]] || die "Clean checkout required"
 umask 077
@@ -11,13 +11,18 @@ flock -n 9 || die "Another deployment is active"
 before=$(sha256sum "$repo/flake.lock")
 generation="$state/generation-$(date +%s)-$$"
 # Impurity is limited to explicit identity and repository inputs in this expression.
-nix_hpc build --impure --no-update-lock-file --max-jobs 0 --out-link "$generation" --expr '
+expr='
   let f = builtins.getFlake ("path:" + builtins.getEnv "BMRC_REPO");
   in (f.lib.mkHpcHome {
     username = builtins.getEnv "BMRC_USERNAME";
     homeDirectory = builtins.getEnv "BMRC_HOME";
   }).activationPackage
 '
+plan=$(nix_hpc build --impure --no-update-lock-file --no-link --dry-run --max-jobs 1 --expr "$expr" 2>&1) || die "$plan"
+printf '%s\n' "$plan"
+printf '%s\n' "$plan" | python3 "$repo/scripts/hpc-build-plan.py" || die "Build plan rejected"
+# One job and one core; recheck the plan before allowing local generation.
+nix_hpc build --impure --no-update-lock-file --max-jobs 1 --cores 1 --out-link "$generation" --expr "$expr"
 [[ $(sha256sum "$repo/flake.lock") == "$before" ]] || die "Lock changed"
 root=$(readlink "$generation")
 [[ $root =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid generation"

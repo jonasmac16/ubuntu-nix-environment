@@ -1,4 +1,7 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
+let
+  palette = (import ../desktop/catppuccin-palette.nix).${config.desktop.theme.catppuccin.flavor};
+in
 {
   imports = [
     ../terminal/atuin.nix
@@ -17,6 +20,18 @@
   ];
   # Native startup files remain user-owned. Enter the approved runtime
   # explicitly and source the generated integration fragment there.
+  programs.yazi.package = pkgs.yazi.override {
+    optionalDeps = with pkgs; [
+      fd
+      ripgrep
+      fzf
+      zoxide
+    ];
+  };
+  manual.manpages.enable = false;
+  manual.html.enable = false;
+  manual.json.enable = false;
+  systemd.user.enable = false;
   programs.atuin.settings.auto_sync = false;
   programs.micro.settings.truecolor = pkgs.lib.mkForce false;
   xdg.desktopEntries = pkgs.lib.mkForce { };
@@ -36,7 +51,9 @@
   xdg.configFile."bmrc-hpc/tmux.conf".text = ''
     set -g mouse on
     set -g history-limit 10000
-    set -g status-style "bg=default,fg=cyan"
-    set -g pane-active-border-style "fg=yellow"
+    set -g status-style "bg=${palette.base},fg=${palette.text}"
+    set -g pane-active-border-style "fg=${palette.peach}"
+    set -g pane-border-style "fg=${palette.surface1}"
+    set -g window-status-current-style "fg=${palette.peach},bold"
   '';
 }

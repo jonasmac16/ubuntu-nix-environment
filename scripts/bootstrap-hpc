@@ -3,7 +3,11 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
 [[ -n ${SLURM_JOB_ID:-} ]] || die "Use an approved allocation for bootstrap"
 umask 077
-quota_guard
+if [[ ! -d $store_dir/nix/store ]]; then
+  quota_guard 2147483648
+else
+  quota_guard 1073741824
+fi
 create_private_dir "$store_dir"
 create_private_dir "$state"
 /usr/bin/bwrap --unshare-user --ro-bind / / -- /bin/true

@@ -23,3 +23,15 @@ runtime = (repo / "scripts/hpc-runtime").read_text()
 assert "BMRC_NIX_STORAGE:-$HOME" in runtime
 assert "lustre.lov" in runtime
 assert "2700) chmod g-s" in runtime
+
+import runpy
+quota = runpy.run_path(str(repo / "scripts/hpc-quota.py"))["free_bytes"]
+assert quota("WTGPFS3 users USR 7882976 10485760 10485760 110352 none") == 2552250368
+validate = runpy.run_path(str(repo / "scripts/hpc-build-plan.py"))["validate"]
+validate("these 1 derivations will be built:\n  /nix/store/" + "a"*32 + "-home-manager-generation.drv")
+try:
+    validate("these 1 derivations will be built:\n  /nix/store/" + "a"*32 + "-gcc.drv")
+except ValueError:
+    pass
+else:
+    raise AssertionError("Unexpected build accepted")

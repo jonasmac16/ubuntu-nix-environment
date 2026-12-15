@@ -15,9 +15,7 @@ absolute executable path, BMRC_NIX_SHA256 to the verified digest,
 BMRC_WELL to approved personal research storage and BMRC_POLICY_APPROVED=yes.
 Set BMRC_NIX_STORAGE to an approved writable GPFS parent (defaults to HOME).
 Lustre is rejected because nix-portable v012 failed removing lustre.lov.
-The failed Lustre store is left untouched. Set BMRC_FREE_BYTES from a current
-quota check before bootstrap or apply; the guard requires 3 GiB free.
-This is an operator-supplied estimate, not an automated quota measurement.
+The failed Lustre store is left untouched. Home-backed storage uses mmlsquota and subtracts in-doubt blocks. Other approved GPFS locations require an operator-supplied BMRC_FREE_BYTES estimate. Bootstrap and apply use stage-specific minimum free space.
 CI enforces a 2 GiB NAR closure target; launcher overhead, caches and
 retained generations are additional.
 The account and home are derived from the current account. NP_LOCATION
@@ -30,9 +28,8 @@ shared store locking, launcher compatibility and executable visibility
 on login and compute nodes before setting BMRC_RUNTIME_ACCEPTED=yes.
 This flag records operator acceptance; it does not perform those tests.
 Use apply-hpc in an approved allocation. It requires a clean checkout,
-builds with explicit identity inputs and no lock update or local builds
-(max-jobs 0), retains generation links and backs up startup files.
-Cache misses must be resolved on approved build infrastructure.
+builds with explicit identity inputs and no lock update, one local job and core after a conservative dry-run name check, retains generation links and backs up startup files.
+Unexpected build names must be resolved on approved build infrastructure. The name check is not a security boundary; cache availability can change between planning and building.
 Existing conflicting files must be resolved manually, never forced.
 
 Use enter-hpc to enter the runtime and explicitly source
@@ -51,3 +48,5 @@ account identity or secrets belong in Git.
 ## Minimal CLI scope
 
 Native Git and tmux are retained. Use `tmux -f ~/.config/bmrc-hpc/tmux.conf` for the optional declarative configuration (new server only). No jq, duf, dua, btop, scientific runtimes or transfer utilities are explicitly installed. Shared Conda environments are untouched. The GPFS bootstrap still requires real runtime validation.
+
+Yazi retains navigation and text helpers but omits multimedia preview tools. Home Manager manuals and systemd user integration are disabled. Native Git is explicitly selected. Tmux colours follow the shared palette. The quota threshold is a minimum, not a guarantee of peak usage.
