@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 let
   # Official Mozilla-signed XPI, linked from zotero.org/download. Keep its
   # version and hash together; do not use a mutable "latest.xpi" URL.
@@ -16,6 +16,8 @@ in
 
   programs.firefox = {
     enable = true;
+    # The pinned nixGL helper forwards Home Manager's subsequent policy override.
+    package = config.lib.nixGL.wrap pkgs.firefox;
     # Explicitly preserve the stateVersion 25.11 location. Changing this to
     # .config/mozilla/firefox requires migrating existing profiles first.
     configPath = ".mozilla/firefox";
@@ -36,7 +38,13 @@ in
 
   # There is no programs.zotero module in the pinned Home Manager. Keep
   # Zotero's profile, database, attachments and sync credentials writable.
-  home.packages = [ pkgs.zotero ];
+  # The pinned nixGL Mesa wrapper restores the bundled Gecko runtime's
+  # hardware rendering on this non-NixOS host (verified on laptop-xps:
+  # the unwrapped runtime had no GL maps or render node; the wrapped one
+  # loads Mesa/GLVND and opens renderD128). The exact insecure-ESR
+  # exception in flake.nix is untouched and the wrapper preserves the
+  # package name/version it applies to.
+  home.packages = [ (config.lib.nixGL.wrap pkgs.zotero) ];
 
   xdg.mimeApps = {
     enable = true;

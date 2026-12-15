@@ -40,7 +40,7 @@ for profile in "$@"; do
     fi
   fi
   session_vars=$profile/etc/profile.d/hm-session-vars.sh
-  if [[ -f $session_vars ]] && grep -Eq 'QT_PLUGIN_PATH|QML_IMPORT_PATH|QML2_IMPORT_PATH|XDG_CURRENT_DESKTOP|XKB_CONFIG_ROOT|NIX_XDG_DESKTOP_PORTAL_DIR|NIXOS_XDG_DESKTOP_PORTAL_CONFIG_DIR' "$session_vars"; then
+  if [[ -f $session_vars ]] && grep -Eq 'QT_PLUGIN_PATH|QML_IMPORT_PATH|QML2_IMPORT_PATH|XDG_CURRENT_DESKTOP|XKB_CONFIG_ROOT|NIX_XDG_DESKTOP_PORTAL_DIR|NIXOS_XDG_DESKTOP_PORTAL_CONFIG_DIR|LD_LIBRARY_PATH|LIBGL_|LIBVA_|GBM_BACKENDS_PATH|__EGL_|VK_ICD_FILENAMES|VK_DRIVER_FILES|VK_LAYER_PATH|DRI_PRIME|MESA_|__NV_PRIME_RENDER_OFFLOAD|__GLX_VENDOR_LIBRARY_NAME' "$session_vars"; then
     echo "Unexpected desktop runtime environment in $session_vars" >&2
     exit 1
   fi

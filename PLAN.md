@@ -1,3 +1,4 @@
+
 # PLAN.md — FirefoxPWA Stylus and Catppuccin Userstyles
 
 ## 1. Goal and implementation boundary
@@ -32,6 +33,7 @@ Planning and implementation on this feature branch are authorised. Applying the 
 - Set `firefoxpwa.openOutOfScopeInDefaultBrowser` to `true` in the managed FirefoxPWA runtime.
 - Keep `accounts.google.com` and `login.microsoftonline.com` on FirefoxPWA's comma-separated allowed-domains list so identity-provider redirects remain inside the PWA browser.
 - Keep the change minimal and consistent with the Nix/Home Manager ownership model.
+
 
 ## 3. Repository findings
 
@@ -217,4 +219,5 @@ The feature is complete when declarative Stylus installation, documented manual 
 - Mozilla Firefox ExtensionSettings policy: https://firefox-admin-docs.mozilla.org/reference/policies/extensionsettings/
 - Mozilla distribution add-on deployment: https://support.mozilla.org/en-US/kb/deploying-firefox-with-extensions
 - Stylus AMO listing: https://addons.mozilla.org/firefox/addon/styl-us/
+
 
