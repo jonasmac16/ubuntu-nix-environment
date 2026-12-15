@@ -100,6 +100,39 @@ for a native tmux workspace, and scripts/update-hpc for maintenance in
 a Slurm allocation. Add the checkout's scripts directory to native PATH
 if bare command names are desired. Explicit entry is recommended.
 
+### One-time native PATH setup
+
+From the native Bash shell, back up ~/.bashrc and add the following line
+once, replacing /absolute/path/to/checkout with your actual checkout path
+(for example, your personal /well directory followed by
+ubuntu-nix-environment):
+
+```bash
+cp -a ~/.bashrc ~/.bashrc.pre-hpc-path
+cat >> ~/.bashrc <<'EOF'
+
+# BMRC HPC deployment commands
+export PATH="/absolute/path/to/checkout/scripts:$PATH"
+EOF
+```
+
+Use a new native Bash session, or source ~/.bashrc if automatic entry is
+disabled. Verify the commands:
+
+```bash
+command -v enter-hpc
+command -v tmux-hpc
+command -v update-hpc
+```
+
+This local PATH change does not enable automatic runtime entry and does
+not require a Home Manager rebuild. Start tmux-hpc from the native shell
+to use the dedicated bmrc-hpc socket; ordinary tmux retains its native
+configuration. Run update-hpc only in an approved Slurm allocation after
+closing all managed shells. To undo the PATH change, remove the added
+export line from ~/.bashrc. Keep personal checkout paths out of Git.
+
+
 After successful activation, apply-hpc --enable-auto-enter installs or
 replaces a uniquely marked block in native ~/.bashrc. apply-hpc
 --disable-auto-enter removes it. Plain apply and update leave it unchanged.
