@@ -12,15 +12,18 @@ activate_generation() {
   verify_launcher
   "$BMRC_NIX_PORTABLE" debug /bin/bash -c '
     set -e
-    export PATH="$1/bin:$PATH"
+    nix_exe=$(readlink -f "$1/bin/nix")
+    nix_bin=$(dirname "$nix_exe")
+    export PATH="$nix_bin:$1/bin:$PATH"
     export LC_ALL=C
     export NIX_CONFIG="${NIX_CONFIG:-}
 use-sqlite-wal = false
 fsync-metadata = true
 sandbox = true"
     for cmd in nix nix-build nix-env nix-store; do
-      command -v "$cmd" >/dev/null || exit 1
+      command -v "$cmd" >/dev/null || { printf "Missing activation executable: %s (Nix bin: %s)\n" "$cmd" "$nix_bin" >&2; exit 1; }
     done
+    printf "Activating generation %s using %s\n" "$2" "$nix_bin"
     exec "$2/activate"
   ' bash "$store_dir" "$1"
 }
