@@ -174,6 +174,82 @@ matching depends on FirefoxPWA and Plasma and must be checked live.
 The shared Catppuccin palette, application coverage, browser extension setup and outstanding KDE/SDDM safety gates are documented in catppuccin-theming.md.
 
 
+## Application-local GPU acceleration
+
+Kubuntu owns the display stack. Independent Nix Firefox and FirefoxPWA use
+Home Manager's pinned nixGL Mesa wrapper; Vulkan and global GPU integration
+remain disabled. The PWA CLI passes its environment to the selected browser
+runtime, including an existing user runtime. No profile migration is needed.
+The nixGL input follows the root nixpkgs pin; flake-utils and its systems input
+are transitive dependencies.
+
+For future applications, prefer distro packages for KDE-integrated software;
+never wrap Plasma or KWin. Measure the actual renderer and representative
+workload before wrapping independent OpenGL/EGL, WebGL, Electron or JavaFX/JOGL
+applications. Blender, Krita, CAD viewers and Chromium are examples to assess,
+not installation requests. Use `config.lib.nixGL.wrap` only where justified,
+preserving final package customization, desktop entries and writable state.
+Enable Vulkan only for a demonstrated need and verify device selection.
+VA-API requires separate codec and video-engine testing; CUDA, OpenCL and
+container compute are outside this mechanism. Never use NVIDIA offload here.
+Recheck after pin updates and roll back to the previous Home Manager generation
+if needed, without deleting profiles or application data.
+
+### Application-local GPU acceleration audit (laptop-xps, 2026-12)
+
+Evidence-based dispositions from the completed Phase 8 trials on the physical
+laptop-xps host (Intel Arc 130V/140V, xe, renderD128, Mesa 26.3.1 via the
+pinned nixGL Mesa wrapper). Cycle deltas are DRM fdinfo render (RCS) counters
+on a matched drm client id and process identity, before/after ~15 s of
+identical owner-performed UI activity; they prove client GPU execution, not
+exact feature acceleration or speedup. CI cannot prove any of this.
+
+| Application | Baseline (unwrapped) | Wrapped/integrated trial | Disposition |
+| --- | --- | --- | --- |
+| Firefox + FirefoxPWA | software/WebRender fallback | nixGL Mesa; accepted on XPS | wrapped (Phase 6) |
+| Zotero 10.0.9 | no GL maps or render FDs; EGL failures | Mesa/GLVND loaded, renderD128, RCS +15.5M; owner passed all seven checks | wrapped via `config.lib.nixGL.wrap pkgs.zotero` |
+| Obsidian 1.15.1 | EGL init fails (`Failed to get system egl display`), GPU process exits, software fallback | Mesa 26.3.1 EGL, client 330, RCS +19.5M; faster heading rendering reported | wrapped via `programs.obsidian.package` |
+| VS Code 1.148.0 | `code --status`: every GPU feature software, GPU0 vendor/device 0x0000, no DRI FD | ANGLE (Intel, Mesa Intel(R) Graphics (LNL), OpenGL ES 3.2 Mesa 26.3.1) ACTIVE; client 357, RCS +55M over scroll/split/terminal flood | wrapped via `programs.vscode.package` |
+| Fiji 20250514-1117 | 3D Viewer fails: JogAmp `libnativewindow_x11.so` cannot load `libXxf86vm.so.1`; nixGL-only also fails (no GL profiles) | libxxf86vm 1.1.7 launcher prefix composed with the nixGL Mesa wrapper: viewer + zoom restored, RCS +69.9M (carried-forward trial) | dependency + Mesa wrapper in `imaging.nix` |
+| QuPath 0.7.0 | JavaFX ES2 pipeline fails to load `libprism_es2.so` (missing `libXxf86vm.so.1` inside FHS), silent software fallback | inside-FHS fix (libxxf86vm + mesa in targetPkgs, Mesa driver paths in the FHS profile): GLX context, client 379, RCS +50.6M over pan/zoom/annotation | FHS env fixed inside its boundary; pinned binary/launcher/desktop entry unchanged |
+| Spotify 1.2.95.453 (Spicetify Catppuccin) | app itself passes `--use-gl=disabled`; render node open but 0 cycles during the workload; slow view transitions reported by owner | not run: nixGL cannot re-enable a client-side switch, and the pinned spicetify module's `createdPackages`/`spicedSpotify` are read-only with no final-output wrap hook | retained unwrapped (upstream-intended software rendering); re-evaluate only if upstream enables GPU rendering |
+| Bitwarden Desktop 2026.11.0 | upstream `app.disableHardwareAcceleration()`: GPU process has `--use-gl=disabled`, no DRI FDs; locked UI renders fine | not run: upstream design; wrapping would not change the app's choice and risks its patched internal references/native messaging | retained unwrapped; core-dump restriction and CLI preserved |
+
+Regression checks live in the flake's `wrapped-apps-${host}` checks:
+wrapped bins route through `nixGLCombinedWrapper-Intel`, Zotero's
+insecure-ESR exception stays the exact single-entry list (Firefox policy
+preservation itself is guarded by the pre-existing `graphics-${host}`
+checks), Fiji's launcher chain carries the libxxf86vm prefix after the nixGL
+setup, QuPath's FHS rootfs contains libXxf86vm and the Mesa DRI drivers with
+the profile exports, Obsidian/VS Code stay research/all-host scoped as
+before, Spotify and Bitwarden stay unwrapped, and Bitwarden keeps
+`ulimit -c 0`. Zotero's MIME/scheme handlers are declared unchanged in
+`home/applications/firefox/default.nix` but are not separately asserted by
+these checks. The existing `graphics-${host}` and runtime-ownership checks
+still guard the global boundaries: no session-wide graphics variables, no
+desktop runtime changes, the single sanctioned Panel Colorizer exception
+unchanged.
+
+Limitations and outstanding live acceptance (run on the real hosts, never
+claimed from CI): workstation-orcrb and laptop-xps-2in1 application trials
+not yet performed; Zotero exact WebRender backend and external-handler
+environment isolation; Obsidian obsidian-cli through the wrapped package and
+writable-state regressions; VS Code Settings Sync/CLI; Fiji clean shutdown,
+plugin/updater behavior and exact JOGL context renderer; QuPath JVM identity
+and diagnostic flags; browser/PWA codec and video-engine acceptance from the
+root plan. VA-API is a separate video path and was not part of these trials.
+CUDA/OpenCL/compute GPU use is out of scope for this mechanism.
+
+Rollback: the changes are confined to `home/applications/{imaging.nix,
+firefox/default.nix, productivity.nix, development.nix}` plus the focused
+flake checks and this documentation. `git revert` those edits, rebuild and
+activate the previous Home Manager generation (`./scripts/apply <host>
+--home-only`), then restart the affected applications; profiles, vaults,
+Zotero databases, PWA data and other writable application state are never
+touched. No system/driver changes are involved, so no system rollback is
+required. Recheck launcher/MIME routing after any rollback or pin update.
+
+
 ## LibreOffice, Zotero and language support
 
 LibreOffice is installed as a shared Home Manager application on

@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 let
   # The pinned Nixpkgs FirefoxPWA package embeds a separate immutable
   # Firefox runtime. Regular Firefox enterprise policies do not reach it.
@@ -52,7 +52,9 @@ in
 {
   programs.firefoxpwa = {
     enable = true;
-    package = pkgs.wrapFirefox pwaRuntime { };
+    # The selected embedded Firefox inherits the CLI's graphics environment.
+    # Preserve the existing runtime selection and package customizations.
+    package = config.lib.nixGL.wrap (pkgs.wrapFirefox pwaRuntime { });
     profiles."01J00000000000000000000000" = {
       name = "Web applications";
       sites = {

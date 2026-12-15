@@ -53,6 +53,15 @@ with tempfile.TemporaryDirectory() as temp:
     session.parent.mkdir(parents=True)
     session.write_text("export QML_IMPORT_PATH=/unexpected\n")
     assert check(profile) == 1
+    for variable in (
+        "LD_LIBRARY_PATH", "LIBGL_DRIVERS_PATH", "LIBVA_DRIVERS_PATH",
+        "LIBVA_DRIVER_NAME", "GBM_BACKENDS_PATH", "__EGL_VENDOR_LIBRARY_FILENAMES",
+        "VK_ICD_FILENAMES", "VK_DRIVER_FILES", "VK_LAYER_PATH", "DRI_PRIME",
+        "MESA_LOADER_DRIVER_OVERRIDE", "__NV_PRIME_RENDER_OFFLOAD",
+        "__GLX_VENDOR_LIBRARY_NAME",
+    ):
+        session.write_text(f"export {variable}=/unexpected\n")
+        assert check(profile) == 1, variable
     session.write_text("export EDITOR=kate\n")
     assert check(profile) == 0
 
