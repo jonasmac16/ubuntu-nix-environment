@@ -93,40 +93,26 @@ The launcher defaults to BMRC_WELL/.local/bin/nix-portable-v012 and storage
 defaults to HOME. Existing environment.sh files are not executed automatically;
 migrate their values to settings.conf. No personal paths belong in Git.
 
-## Optional automatic Bash entry
+## Entry points and optional automatic Bash entry
 
-After apply-hpc and manual enter-hpc have succeeded, back up ~/.bashrc
-and append the following block, replacing the checkout path with the actual
-absolute path. Keep the native startup configuration above the block.
+From the checkout use scripts/enter-hpc for a CLI shell, scripts/tmux-hpc
+for a native tmux workspace, and scripts/update-hpc for maintenance in
+a Slurm allocation. Add the checkout's scripts directory to native PATH
+if bare command names are desired. Explicit entry is recommended.
 
-```bash
-cp -a ~/.bashrc ~/.bashrc.pre-bmrc-hpc
-# Append once, not on every deployment:
-# BEGIN BMRC HPC
-if [[ $- == *i* && ${BMRC_HPC_SESSION:-0} != 1 && ${BMRC_HPC_SKIP:-0} != 1 ]]; then
-    _bmrc_enter="/absolute/path/to/checkout/scripts/enter-hpc"
-    if [[ -x $_bmrc_enter ]]; then
-        "$_bmrc_enter"
-    fi
-    unset _bmrc_enter
-fi
-# END BMRC HPC
-```
+After successful activation, apply-hpc --enable-auto-enter installs or
+replaces a uniquely marked block in native ~/.bashrc. apply-hpc
+--disable-auto-enter removes it. Plain apply and update leave it unchanged.
+The helper backs up the file, checks Bash syntax and refuses symlinks or
+ambiguous markers. Hook failure after activation is reported separately.
+BMRC_HPC_SKIP=1 bash bypasses automatic entry; exit returns to native Bash.
 
-The copy command is a one-time backup command, not part of the startup block.
-Remove the marked block to disable automatic entry. Use BMRC_HPC_SKIP=1
-bash for a native interactive shell without automatic entry. Exit a managed
-shell to return to the native parent. Do not source ~/.bashrc repeatedly
-from a native shell unless you intend to enter the runtime.
-
-Start native tmux from the native parent, not from enter-hpc. A detached
-server launched inside Bubblewrap can retain the mount namespace after the
-supervising shell exits, invalidating the shared-lock lifetime assumption.
-New panes in a native tmux server can use the automatic Bash entry hook.
-Close managed shells in all panes (including detached sessions) before
-maintenance. Do not kill the supervisor to bypass lock contention.
-
-Automatic installation by apply-hpc is a proposed opt-in enhancement, not
-currently implemented. It should back up the existing file, insert or replace
-only a uniquely marked block after successful activation, and provide an
-explicit disable operation. Never replace the entire native startup file.
+tmux-hpc uses native /usr/bin/tmux with a separate bmrc-hpc socket and
+the hpc session. It reads the declarative config through a short supervised
+runtime command, then starts or attaches outside Bubblewrap. Each new pane
+runs enter-hpc explicitly, even with automatic Bash entry disabled.
+Existing servers retain their startup configuration until restarted.
+Do not start tmux-hpc from inside enter-hpc. Detaching retains pane locks;
+exit all managed panes before maintenance. Do not start a detached tmux
+server inside Bubblewrap or kill supervisors to bypass locks.
+Live tmux 2.7 and hook acceptance remain required.

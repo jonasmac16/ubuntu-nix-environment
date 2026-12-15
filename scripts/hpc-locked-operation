@@ -8,6 +8,16 @@ if [[ $operation != bootstrap ]]; then
   verify_launcher
 fi
 apply() {
+local hook=keep
+case "$#" in
+  0) ;;
+  1) case "$1" in
+    --enable-auto-enter) hook=enable ;;
+    --disable-auto-enter) hook=disable ;;
+    *) die "Unknown apply option: $1" ;;
+  esac ;;
+  *) die "Expected at most one auto-entry option" ;;
+esac
 accepted
 quota_guard 1610612736
 bash "$repo/scripts/check-hpc"
@@ -45,6 +55,9 @@ if [[ -L $state/current ]]; then
 fi
 ln -sfn -- "$generation" "$state/current"
 printf 'Activated %s; startup backup: %s\n' "$root" "$backup"
+if [[ $hook != keep ]]; then
+  python3 "$repo/scripts/hpc-hook.py" "$hook" "$HOME" "$repo" "$backup" || die "Activation succeeded but Bash hook change failed"
+fi
 
 }
 case "$operation" in
@@ -64,10 +77,11 @@ nix_hpc --version
 printf '%s\n' "Bootstrap probe complete; verify shared store and runtime before activation."
 
     ;;
-  apply) apply ;;
+  apply) apply "$@" ;;
   update)
 accepted
 [[ -z $(git -C "$repo" status --porcelain) ]] || die "Clean checkout required"
+[[ $# == 0 ]] || die "update-hpc takes no arguments"
 git -C "$repo" pull --ff-only
 apply
 
