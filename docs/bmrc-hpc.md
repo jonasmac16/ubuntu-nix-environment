@@ -7,12 +7,12 @@ unverified. Do not treat this interface as production-ready.
 
 ## Launcher and identity
 
-The candidate is nix-portable v012 (upstream README and default.nix at
-that tag inspected). The release API provides no SHA-256 digest; obtain
-and independently verify the binary before executing it. No automatic
-download or PRoot fallback is provided. Set BMRC_NIX_PORTABLE to its
-absolute executable path, BMRC_NIX_SHA256 to the verified digest,
-BMRC_WELL to approved personal research storage and BMRC_POLICY_APPROVED=yes.
+The repository pins nix-portable v012 and its x86_64 SHA-256 in
+home/hpc/nix-portable.lock. The digest was supplied by the operator after
+runtime testing; it is not independently authenticated upstream. Bootstrap
+can download the pinned asset over HTTPS and verifies the digest before
+execution. Existing mismatched binaries are rejected, never replaced.
+Set BMRC_WELL to approved personal research storage and BMRC_POLICY_APPROVED=yes.
 Set BMRC_NIX_STORAGE to an approved writable GPFS parent (defaults to HOME).
 Lustre is rejected because nix-portable v012 failed removing lustre.lov.
 The failed Lustre store is left untouched. Home-backed storage uses mmlsquota and subtracts in-doubt blocks. Other approved GPFS locations require an operator-supplied BMRC_FREE_BYTES estimate. Bootstrap and apply use stage-specific minimum free space.
@@ -75,3 +75,20 @@ outside the runtime and enter separately in each pane. Forced supervisor
 termination can release the lock before descendants stop. Verify no such
 processes remain before maintenance. Direct Bubblewrap entry, cross-node
 shared sessions and native tool interoperability require live acceptance.
+
+## Persistent local settings
+
+Create ~/.config/bmrc-hpc-local/settings.conf with mode 0600. It is a data
+file (literal KEY=value, no quotes or shell expansions), not a shell script.
+For example, replacing the path with your actual approved directory:
+
+```ini
+BMRC_WELL=/well/GROUP/users/USER
+BMRC_POLICY_APPROVED=yes
+```
+
+After runtime acceptance add BMRC_RUNTIME_ACCEPTED=yes. Explicit environment
+variables override local settings; the repository checksum cannot be overridden.
+The launcher defaults to BMRC_WELL/.local/bin/nix-portable-v012 and storage
+defaults to HOME. Existing environment.sh files are not executed automatically;
+migrate their values to settings.conf. No personal paths belong in Git.

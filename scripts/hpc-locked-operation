@@ -4,6 +4,9 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
 operation=$1
 shift
+if [[ $operation != bootstrap ]]; then
+  verify_launcher
+fi
 apply() {
 accepted
 quota_guard 1610612736
@@ -55,6 +58,7 @@ else
 fi
 create_private_dir "$store_dir"
 create_private_dir "$state"
+provision_launcher
 /usr/bin/bwrap --unshare-user --ro-bind / / -- /bin/true
 nix_hpc --version
 printf '%s\n' "Bootstrap probe complete; verify shared store and runtime before activation."

@@ -1,0 +1,66 @@
+# Source after defining repo and die. Local settings are data, never shell code.
+load_hpc_settings() {
+  local key value line
+  local config="$HOME/.config/bmrc-hpc-local/settings.conf"
+  if [[ -e $config || -L $config ]]; then
+    [[ -f $config && -O $config && ! -L $config && $(stat -c %a "$config") == 600 ]] || die "Unsafe HPC settings file"
+    while IFS= read -r line || [[ -n $line ]]; do
+      [[ -z $line || $line == \#* ]] && continue
+      [[ $line == *=* ]] || die "Invalid HPC setting"
+      key=${line%%=*}
+      value=${line#*=}
+      case $key in
+        BMRC_WELL|BMRC_NIX_STORAGE|BMRC_NIX_PORTABLE|BMRC_POLICY_APPROVED|BMRC_RUNTIME_ACCEPTED|BMRC_FREE_BYTES) ;;
+        *) die "Unknown HPC setting: $key" ;;
+      esac
+      if [[ ! -v $key ]]; then
+        printf -v "$key" '%s' "$value"
+        export "$key"
+      fi
+    done < "$config"
+  fi
+  local version architecture digest
+  version=$(sed -n 's/^version=//p' "$repo/home/hpc/nix-portable.lock")
+  architecture=$(sed -n 's/^architecture=//p' "$repo/home/hpc/nix-portable.lock")
+  digest=$(sed -n 's/^sha256=//p' "$repo/home/hpc/nix-portable.lock")
+  [[ $version =~ ^v[0-9]+$ && $architecture == x86_64 && $digest =~ ^[0-9a-f]{64}$ ]] || die "Invalid runtime pin"
+  [[ ${BMRC_NIX_SHA256:-$digest} == "$digest" ]] || die "Checksum override differs from repository pin"
+  export BMRC_NIX_SHA256="$digest"
+  export BMRC_NIX_VERSION="$version"
+  : "${BMRC_WELL:?Set BMRC_WELL in settings.conf or environment}"
+  export BMRC_NIX_PORTABLE="${BMRC_NIX_PORTABLE:-$BMRC_WELL/.local/bin/nix-portable-$version}"
+}
+verify_launcher() {
+  [[ $BMRC_NIX_PORTABLE == /* && -f $BMRC_NIX_PORTABLE && ! -L $BMRC_NIX_PORTABLE && -x $BMRC_NIX_PORTABLE && -O $BMRC_NIX_PORTABLE ]] || die "Missing or unsafe launcher; run bootstrap-hpc"
+  [[ $(sha256sum "$BMRC_NIX_PORTABLE" | cut -d' ' -f1) == "$BMRC_NIX_SHA256" ]] || die "Launcher digest mismatch"
+}
+provision_launcher() {
+  if [[ -e $BMRC_NIX_PORTABLE || -L $BMRC_NIX_PORTABLE ]]; then
+    verify_launcher
+    return
+  fi
+  local parent tmp
+  parent=$(dirname "$BMRC_NIX_PORTABLE")
+  [[ $BMRC_NIX_PORTABLE == "$BMRC_WELL/.local/bin/nix-portable-$BMRC_NIX_VERSION" ]] || die "Install custom launcher manually"
+  umask 077
+  mkdir -p -- "$parent"
+  [[ -d $parent && -O $parent && ! -L $parent ]] || die "Unsafe launcher directory"
+  [[ $(stat -c %a "$parent") =~ ^(2)?700$ ]] || die "Launcher directory must be private"
+  tmp=$(mktemp "$parent/.nix-portable.XXXXXXXX")
+  if ! curl --fail --location --proto '=https' --proto-redir '=https' \
+    "https://github.com/DavHau/nix-portable/releases/download/$BMRC_NIX_VERSION/nix-portable-x86_64" -o "$tmp"; then
+    rm -f -- "$tmp"
+    die "Launcher download failed"
+  fi
+  if [[ $(sha256sum "$tmp" | cut -d' ' -f1) != "$BMRC_NIX_SHA256" ]]; then
+    rm -f -- "$tmp"
+    die "Downloaded launcher digest mismatch"
+  fi
+  chmod 700 "$tmp"
+  if ! ln -- "$tmp" "$BMRC_NIX_PORTABLE"; then
+    rm -f -- "$tmp"
+    die "Launcher destination already exists"
+  fi
+  rm -f -- "$tmp"
+  verify_launcher
+}

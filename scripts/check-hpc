@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
+verify_launcher
 private_dir "$store_dir"
 private_dir "$state"
 /usr/bin/bwrap --unshare-user --ro-bind / / -- /bin/true
