@@ -178,3 +178,21 @@ Interactive entry constructs a temporary synthetic root, preserving host top-lev
 The HPC profile declares the pinned glibc locale archive and en_GB.UTF-8. Runtime entry loads the archive from the active generation and clears LC_ALL for both interactive and command sessions. Native login shells remain unchanged; mixed native/Nix locale compatibility requires live testing.
 
 Interactive Bash entry reapplies LANG=en_GB.UTF-8, clears LC_ALL and restores the selected Nix locale archive after native ~/.bashrc runs, before loading the HPC integration fragment. Native startup files are not modified.
+
+## Bash completion
+
+After adding the checkout scripts directory to PATH, add this to native
+~/.bashrc (once):
+
+```bash
+if command -v tmux-hpc >/dev/null 2>&1; then
+    source "$(dirname "$(command -v tmux-hpc)")/completions/tmux-hpc.bash"
+fi
+```
+
+Source the file directly to enable completion in the current shell. The
+completion discovers native tmux commands, aliases and short options and
+queries only the bmrc-hpc socket for session, window and pane targets.
+It also completes apply-hpc hook options. No Nix build is needed.
+Completion does not change the native-only tmux-hpc execution restriction.
+Managed Bash entry also loads the completion file automatically.

@@ -25,6 +25,9 @@ _bmrc_init() {
     return 1
   fi
   source "$fragment"
+  if [[ -n ${BMRC_REPO:-} && -r $BMRC_REPO/scripts/completions/tmux-hpc.bash ]]; then
+    source "$BMRC_REPO/scripts/completions/tmux-hpc.bash"
+  fi
 }
 _bmrc_init
 unset -f _bmrc_init
