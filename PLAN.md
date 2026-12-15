@@ -1,21 +1,19 @@
 # PLAN.md — FirefoxPWA Stylus and Catppuccin Userstyles
 
-## 1. Goal and implementation gate
+## 1. Goal and implementation boundary
 
-Implement FirefoxPWA support for the repository's existing Stylus extension and the existing Catppuccin UserCSS export.
+Implement FirefoxPWA support for the repository's existing Stylus extension and Catppuccin UserCSS export.
 
 The intended result is:
 
 - Stylus is installed declaratively into the separate FirefoxPWA Firefox runtime.
 - The existing `home/applications/firefox/stylus/import.json` remains the single source of truth for the 136 Catppuccin UserCSS styles.
-- Those styles are provisioned automatically into the FirefoxPWA-managed Stylus profile, without requiring the user to open Stylus Manager or import the file manually.
-- Regular Firefox continues to use its existing Stylus installation and its existing import workflow.
-- The Firefox and FirefoxPWA profiles remain independent. No extension-owned data is shared between the two browser environments.
+- The styles are imported manually into the FirefoxPWA-managed Stylus profile using the existing JSON export.
+- Regular Firefox retains its existing Stylus installation and import workflow.
+- Firefox and FirefoxPWA profiles and extension-owned data remain independent.
 - Existing FirefoxPWA sites, profile identities, policies and runtime patches remain intact.
 
-**Mandatory feasibility gate:** upstream Stylus documentation describes importing JSON through the extension manager (file selection or drag-and-drop). The investigation did not find a documented CLI, supported import API, or supported unattended profile-provisioning interface. Stylus stores installed styles in extension-owned browser storage (Firefox IndexedDB). Therefore automatic import is a requirement to investigate and prove, not a capability that may be assumed.
-
-Before implementing any profile mutation, establish a supported, reproducible, idempotent mechanism to import the existing JSON into the FirefoxPWA profile. Do not reverse-engineer or write Stylus's IndexedDB directly, copy extension storage from regular Firefox, or overwrite FirefoxPWA profile data. If no supported automatic mechanism can be demonstrated, stop at the feasibility gate and report the blocker for a decision. Do not silently downgrade the agreed requirement to manual import.
+**Approved scope change:** the owner has explicitly dropped automatic import. A documented manual import through Stylus Manager is accepted for FirefoxPWA. Do not implement profile mutation, IndexedDB access, storage copying, or an automatic provisioning helper.
 
 Planning and implementation on this feature branch are authorised. Applying the configuration to a live workstation, modifying a live browser profile, creating or migrating browser data, and merging the feature are not authorised by this plan.
 
@@ -24,11 +22,11 @@ Planning and implementation on this feature branch are authorised. Applying the 
 - Base branch: `kubuntu`.
 - Feature branch: `feat/firefoxpwa-stylus`.
 - Declarative installation of Stylus in FirefoxPWA is required.
-- Automatic import/provisioning of styles from the existing JSON export is required.
+- Automatic import is explicitly not required; a documented manual import is accepted.
 - Update the existing Stylus README to document regular Firefox and FirefoxPWA.
 - Reuse the existing import asset without creating a second copy.
 - Retain independent storage for regular Firefox and FirefoxPWA.
-- Preserve the existing six FirefoxPWA applications and their stable ULIDs.
+- Preserve the existing six FirefoxPWA applications and their stable ULIDs and URLs.
 - Preserve existing Dark Reader, uBlock Origin, Bitwarden and Tridactyl configuration.
 - Keep FirefoxPWA's runtime separate from regular Firefox.
 - Keep the change minimal and consistent with the Nix/Home Manager ownership model.
@@ -91,36 +89,25 @@ Static tests can prove configuration shape and asset integrity. They cannot prov
 ### Expected changes
 
 1. `home/applications/web-apps.nix`
-   - Add the verified Stylus extension to the existing FirefoxPWA `ExtensionSettings` map.
-   - Use the correct Mozilla Add-ons listing/install URL and verified add-on ID.
+   - Add the Mozilla-signed Stylus extension to the existing FirefoxPWA `ExtensionSettings` map.
+   - Use its verified AMO add-on ID and official `styl-us/latest.xpi` URL.
    - Preserve the existing policy merge, wrapper, runtime patch, profile and sites.
-   - Do not introduce a second Firefox runtime or a regular-Firefox profile dependency.
 
 2. `home/applications/firefox/stylus/README.md`
-   - Retain the regular Firefox instructions.
-   - Add FirefoxPWA-specific behaviour, profile independence, automatic provisioning outcome, and recovery/backup guidance.
-   - Document any unavoidable first-run boundary honestly; do not describe a manual import as automatic.
+   - Retain the regular Firefox import instructions.
+   - Document the separate manual import into FirefoxPWA and the independence of the two browser profiles.
+   - Include backup and recovery guidance.
 
 3. `scripts/test-browser-theming.py`
-   - Assert the FirefoxPWA Stylus policy entry and the correct extension identifier/install source.
-   - Continue checking the existing export, regular Firefox add-on and all six PWA site identities.
-   - If a supported provisioning mechanism is established, validate its source asset, profile targeting, idempotence safeguards and non-destructive behaviour.
-   - Do not make static tests assert that a live extension has loaded.
+   - Assert the FirefoxPWA Stylus policy entry, extension identifier and install source.
+   - Assert all existing FirefoxPWA extension IDs, installation modes and URLs.
+   - Assert all six PWA site names, URLs and ULIDs.
+   - Verify the existing Stylus export's Git blob hash and its 136 styles.
+   - Continue checking the regular Firefox installation and existing browser-theming invariants.
 
 4. `docs/validation.md`
-   - Document the new static coverage and the separate FirefoxPWA runtime/profile acceptance tests.
-   - Distinguish CI results from tests that require a real FirefoxPWA runtime and disposable profile.
-
-### Conditional files
-
-5. A narrowly scoped provisioning helper under `scripts/` or `home/applications/` may be added only if the feasibility gate identifies a supported Stylus import/provisioning interface.
-   - Its interface, profile discovery, activation point, locking and rollback behaviour must be documented before use.
-   - It must not write to a live Firefox profile while Firefox is running.
-   - It must not overwrite existing styles, customisations or unrelated extension data.
-   - It must be one-time or otherwise demonstrably idempotent, with a durable success marker written only after successful import.
-   - It must preserve a recoverable backup before any mutation.
-   - It must target only the intended FirefoxPWA profile(s), never the regular Firefox profile.
-   - It must fail visibly and safely when the profile is absent, ambiguous, locked or incompatible.
+   - Document the additional static checks and the separate FirefoxPWA runtime acceptance test.
+   - Distinguish CI results from tests requiring a disposable FirefoxPWA profile.
 
 ### Files that must remain unchanged
 
@@ -128,66 +115,59 @@ Static tests can prove configuration shape and asset integrity. They cannot prov
 - `home/applications/firefox/addons.nix`: regular Firefox Stylus installation remains unchanged.
 - `flake.lock`: do not update dependency pins.
 - Existing FirefoxPWA site/profile ULIDs and site definitions.
-- Existing toolbar patch implementation unless a verified compatibility issue requires a separately approved change.
+- Existing toolbar patch implementation.
 
 ## 5. Step-by-step implementation
 
 ### Step 1 — Verify pinned runtime and extension identity
 
 - Read the exact FirefoxPWA package source at the Nixpkgs revision in `flake.lock` (currently `0239e8531fa85b5e6c75eb4bac462c20a9aae230`).
-- Confirm the output path of the wrapped runtime and the location/merging semantics of `distribution/policies.json`.
-- Confirm that the policy file is read by the actual FirefoxPWA runtime and applies to the profiles it creates.
-- Verify the Stylus AMO add-on ID from the signed XPI metadata, not from a guessed identifier.
-- Keep the official AMO download/update source. Do not introduce an unsigned build or a mutable third-party mirror.
+- Confirm the embedded runtime path and the location/merging semantics of `distribution/policies.json`.
+- Verify the Mozilla-signed Stylus AMO add-on ID: `{7a7a4a92-a2a0-41d1-9fd7-1e92480d612d}`.
+- Keep the official AMO download/update source; do not introduce an unsigned build or mutable third-party mirror.
 
 ### Step 2 — Add declarative Stylus installation
 
-- Add Stylus to `pwaPolicies.policies.ExtensionSettings` using the same structure as existing PWA extensions.
-- Prefer `force_installed` only if it matches the intended management behaviour and is verified in the runtime; otherwise document the selected installation mode and rationale.
-- Retain the existing policy merge with any policy already supplied by Nixpkgs.
-- Ensure the policy does not change the installation or update policy of other extensions.
-- Build/evaluate the FirefoxPWA package and inspect the generated `distribution/policies.json`.
+- Add Stylus to `pwaPolicies.policies.ExtensionSettings` using `force_installed`, consistent with the existing managed FirefoxPWA extensions.
+- Use the official AMO `styl-us/latest.xpi` install URL.
+- Retain the existing policy merge and ensure no existing extension policy changes.
+- Evaluate/build the FirefoxPWA package and inspect the generated distribution policy.
 
-### Step 3 — Prove or reject automatic Stylus data provisioning
+### Step 3 — Document manual import
 
-This is the critical step and must be completed before implementing a helper or claiming the requested feature is complete.
+- Keep `import.json` as the sole checked-in source of styles.
+- Document how to import the file through Stylus Manager in regular Firefox and FirefoxPWA.
+- Make clear that the import must be performed separately in each browser because their extension storage is independent.
+- Include backup, recovery and update guidance.
+- Do not add a profile-provisioning helper or write to Stylus-owned storage.
 
-- Inspect upstream Stylus source and documentation for an officially supported programmatic import interface, startup import mechanism, or declarative profile-seeding contract.
-- Inspect the pinned FirefoxPWA runtime's actual profile creation behaviour in a disposable environment. Record how the profile is created, how its storage is keyed, and when extensions first initialise their storage.
-- Evaluate whether a supported mechanism can consume the existing JSON export in the FirefoxPWA profile without UI interaction.
-- If a candidate mechanism exists, prototype it only in a disposable FirefoxPWA profile. Verify import completion, all 136 entries, enabled state, flavour/accent selections, update metadata and recovery after interruption.
-- Test repeated Home Manager activation and repeated runtime start. A second run must not duplicate entries, overwrite user edits, or reset unrelated Stylus settings.
-- Verify behaviour when the profile does not exist yet, when Stylus has not finished its first startup, and when FirefoxPWA is running.
-- If the only candidate requires direct writes to Stylus IndexedDB, copying another Firefox profile's extension storage, undocumented extension internals, or simulating privileged browser UI, reject it.
-- If no supported automatic method remains, stop and report that the automatic-import requirement is blocked by the upstream interface. Do not add a manual fallback without the owner's approval.
+### Step 4 — Extend documentation and regression tests
 
-### Step 4 — Implement the supported automatic mechanism, if Step 3 passes
+- Update the Stylus README for both browser environments.
+- Extend `scripts/test-browser-theming.py` to validate the Stylus policy and every existing FirefoxPWA extension policy.
+- Assert all six PWA names, URLs and ULIDs.
+- Verify the existing export remains byte-for-byte unchanged.
+- Update `docs/validation.md` with static and disposable-runtime acceptance requirements.
 
-- Keep `import.json` as the sole checked-in source of the styles.
-- Implement the smallest supported provisioning mechanism and document its exact lifecycle.
-- Make it narrowly target the FirefoxPWA-managed profile and independent of regular Firefox.
-- Preserve user data and existing styles. Back up before mutation where the supported interface performs a write.
-- Ensure provisioning is safe on first creation and repeated activation.
-- Surface failures clearly; do not use `|| true`, silent skips, or false success markers.
-- If the mechanism is a Home Manager activation action, account for the fact that the FirefoxPWA profile may not exist at activation time. Do not create or initialise user browser profiles merely as a side effect of building a Nix generation.
-
-### Step 5 — Extend documentation and regression tests
-
-- Update the Stylus README with both browser workflows and their separate storage locations.
-- Explain whether FirefoxPWA import is performed at profile creation, activation, or another supported event.
-- Document backup, recovery and the effect of future style updates.
-- Extend `scripts/test-browser-theming.py` for the new policy and any helper invariants.
-- Add checks that the JSON export has not been duplicated or modified.
-- Update `docs/validation.md` with static and runtime acceptance requirements.
-
-### Step 6 — Format, evaluate and inspect
+### Step 5 — Format, evaluate and inspect
 
 - Run the existing `scripts/check-static` suite in the repository's supported development environment.
-- Run `treefmt --ci` (or the repository's equivalent formatter check).
+- Run `treefmt --ci`.
 - Evaluate/build all three Home Manager host configurations through the existing flake checks.
 - Inspect the generated FirefoxPWA policy file and package output.
 - Review the complete diff for unrelated changes, accidental lock updates, duplicated style assets, profile mutations or weakened tests.
-- If Step 3 fails, do not proceed beyond the safe declarative-installation proof without owner approval; report the blocker and exact evidence.
+
+### Step 6 — Runtime acceptance
+
+- Use a disposable Kubuntu test environment, not a user's working profile.
+- Verify Stylus is installed automatically in FirefoxPWA.
+- Verify the AMO add-on ID and version from the browser's add-ons manager or runtime diagnostics.
+- Manually import `~/.config/stylus/import.json` through Stylus Manager in the FirefoxPWA profile.
+- Verify all 136 styles exist and are enabled, with Latte/Mocha/Peach selections and original update URLs.
+- Verify styles apply on representative supported websites.
+- Confirm regular Firefox's profile and installed styles remain independent and untouched.
+- Confirm all six PWA applications still launch and existing extensions remain functional.
+- Record graphical checks separately from CI results.
 
 ## 6. Verification and acceptance
 
@@ -195,34 +175,30 @@ This is the critical step and must be completed before implementing a helper or 
 
 - Stylus is declared in FirefoxPWA's own runtime policy.
 - The AMO add-on ID and installation source are validated.
-- Existing extension policy entries remain present and unchanged.
-- Existing PWA profile and all six site ULIDs/names/URLs remain unchanged.
+- All existing FirefoxPWA extension IDs, installation modes and URLs remain present and unchanged.
+- Existing PWA profile and all six site ULIDs, names and URLs remain unchanged.
 - The FirefoxPWA toolbar patch remains present and is applied after the policy setup.
-- The existing Stylus JSON export still contains exactly 136 Catppuccin styles and is byte-for-byte unchanged.
+- The existing Stylus JSON export retains its original Git blob hash and contains exactly 136 Catppuccin styles.
 - The regular Firefox Stylus installation and asset deployment remain unchanged.
-- Any automatic provisioning code has tests for safe target selection, one-time/idempotent behaviour, error propagation and backup/rollback.
 - All existing static checks, formatters and Home Manager evaluations/builds pass.
 
 ### Disposable FirefoxPWA runtime acceptance
 
-On a disposable Kubuntu test environment, not a user's working profile:
+On a disposable Kubuntu test environment:
 
-1. Start from a fresh FirefoxPWA runtime/profile and verify Stylus is installed automatically.
-2. Verify the add-on ID and extension version from Firefox's add-on manager or runtime diagnostics.
-3. Verify the automatic import mechanism runs without opening Stylus Manager or selecting a file.
+1. Start FirefoxPWA and verify Stylus is installed automatically.
+2. Verify the add-on ID and extension version from Firefox's add-ons manager or runtime diagnostics.
+3. Manually import the existing JSON through Stylus Manager.
 4. Verify all 136 expected styles exist and are enabled, with Latte/Mocha/Peach selections and original update URLs.
 5. Verify imported styles apply on representative supported websites.
-6. Restart the PWA runtime and repeat Home Manager activation. Confirm no duplicate styles, unwanted resets or data loss.
-7. Confirm regular Firefox's profile and installed styles are untouched.
+6. Restart the PWA runtime and confirm the imported styles persist.
+7. Confirm regular Firefox's profile and installed styles remain independent and untouched.
 8. Confirm the six configured PWA applications still launch and the existing extensions remain functional.
-9. Test missing, locked and partially initialised profiles; provisioning must fail safely and permit recovery.
-10. Record all manual graphical checks separately from CI results.
+9. Record all manual graphical checks separately from CI results.
 
 ### Final review gate
 
-The feature is complete only when both declarative extension installation and automatic import have passed their respective acceptance tests. A policy entry alone is not completion.
-
-If upstream does not expose a supported method for automatic import, report the exact limitation and stop. The user must explicitly approve a different requirement (for example, a documented one-time manual import) before the plan or implementation is changed to use it.
+The feature is complete when declarative Stylus installation, documented manual import, static validation and disposable FirefoxPWA runtime acceptance have passed. Manual import is an intentional part of the approved feature scope; automatic provisioning is not claimed or implemented.
 
 ## 7. Upstream references
 

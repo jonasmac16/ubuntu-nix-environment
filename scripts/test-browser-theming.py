@@ -7,7 +7,12 @@ from pathlib import Path
 repo = Path(__file__).resolve().parent.parent
 
 stylus_path = repo / "home/applications/firefox/stylus/import.json"
-payload = json.loads(stylus_path.read_text(encoding="utf-8"))
+stylus_bytes = stylus_path.read_bytes()
+stylus_blob = hashlib.sha1(
+    f"blob {len(stylus_bytes)}".encode() + bytes([0]) + stylus_bytes
+).hexdigest()
+assert stylus_blob == "833811c52c25cf5c1b72b96820f7b2d455812afc"
+payload = json.loads(stylus_bytes)
 assert isinstance(payload, list) and len(payload) == 137
 settings = payload[0]["settings"]
 assert settings["updateInterval"] == 24
@@ -48,17 +53,34 @@ for existing in [
     assert existing in firefox_addons, existing
 
 pwa = (repo / "home/applications/web-apps.nix").read_text()
-assert '"addon@darkreader.org"' in pwa
-assert '"https://addons.mozilla.org/firefox/downloads/latest/darkreader/latest.xpi"' in pwa
-for name in [
-    "Microsoft Teams",
-    "Oxford Outlook",
-    "ACMT SharePoint",
-    "ChatGPT",
-    "Oxford OneDrive",
-    "BioRender",
-]:
-    assert name in pwa, name
+pwa_extensions = {
+    "{7a7a4a92-a2a0-41d1-9fd7-1e92480d612d}": "styl-us",
+    "addon@darkreader.org": "darkreader",
+    "uBlock0@raymondhill.net": "ublock-origin",
+    "{446900e4-71c2-419f-a6a7-df9c091e268b}": "bitwarden-password-manager",
+    "tridactyl.vim@cmcaine.co.uk": "tridactyl-vim",
+}
+for extension_id, amo_slug in pwa_extensions.items():
+    entry_start = pwa.index(f'"{extension_id}" = {{')
+    entry_end = pwa.index("\n        };", entry_start)
+    entry = pwa[entry_start:entry_end]
+    assert 'installation_mode = "force_installed";' in entry, extension_id
+    assert (
+        f'install_url = "https://addons.mozilla.org/firefox/downloads/latest/{amo_slug}/latest.xpi";'
+        in entry
+    ), extension_id
+
+pwa_sites = {
+    "Microsoft Teams": "https://teams.microsoft.com/",
+    "Oxford Outlook": "https://outlook.office.com/mail/",
+    "ACMT SharePoint": "https://unioxfordnexus.sharepoint.com/sites/Oncology-Gordon-WeeksFisherTeam",
+    "ChatGPT": "https://chatgpt.com/",
+    "Oxford OneDrive": "https://unioxfordnexus-my.sharepoint.com/",
+    "BioRender": "https://app.biorender.com/user/signin",
+}
+for name, url in pwa_sites.items():
+    assert f'name = "{name}";' in pwa, name
+    assert f'url = "{url}";' in pwa, name
 for site_id in [
     "01J00000000000000000000001",
     "01J00000000000000000000002",
@@ -140,4 +162,4 @@ for rule in [
 ]:
     assert rule in teams_fix, rule
 
-print("Stylus import, AMO policy, FirefoxPWA separation and existing web-app checks passed.")
+print("Stylus export integrity, Firefox and FirefoxPWA AMO policies, profile separation and all PWA sites passed.")

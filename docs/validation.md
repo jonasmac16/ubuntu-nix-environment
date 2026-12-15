@@ -469,3 +469,23 @@ runner favourites and Baloo settings). Remove newly introduced keys that had
 no prior value. Preserve unrelated settings and the index; do not reset Plasma.
 
 Live feedback (2026-12-09): numbered navigation, Meta+Z, edge cases, movement, file-only search, Baloo and Wofi passed owner testing. General launch shortcuts were absent and KWin was incorrectly favourited. Corrected Windows ID from KWin 6.6 kwin-runner-windows.desktop and restored the pre-feature shortcut component group; retest both shortcuts and favourites after activation.
+
+
+## FirefoxPWA Stylus extension coverage
+
+The browser-theming regression test verifies that the Mozilla-signed Stylus add-on
+(`{7a7a4a92-a2a0-41d1-9fd7-1e92480d612d}`) is force-installed by the FirefoxPWA
+runtime policy from the official AMO `styl-us/latest.xpi` endpoint. It also checks
+the identifiers, force-install modes and AMO URLs for Dark Reader, uBlock Origin,
+Bitwarden and Tridactyl, and checks all six configured PWA names, URLs and ULIDs.
+
+The test pins the existing `home/applications/firefox/stylus/import.json` Git blob
+hash and validates its 136 Catppuccin styles. This guards against accidental
+rewrites or a second copy of the export.
+
+Stylus styles are imported manually through Stylus Manager in each browser
+environment. Firefox and FirefoxPWA do not share extension storage. CI verifies
+the declarative policy and checked-in asset only; it does not verify that Stylus
+has loaded or that the 136 styles have been imported into a live FirefoxPWA
+profile. That acceptance requires a disposable Kubuntu environment and is
+recorded separately from CI.
