@@ -1,0 +1,23 @@
+# Loaded only by managed interactive Bash sessions.
+[[ $- == *i* ]] || return 0
+[[ ${BMRC_HPC_INITIALIZED:-} != yes ]] || return 0
+# Keep the profile path in a local variable across native initialization.
+_bmrc_init() {
+  local profile_bin=$BMRC_HPC_PROFILE_BIN
+  if [[ -r $HOME/.bashrc ]]; then
+    source "$HOME/.bashrc"
+  fi
+  case $PATH in
+    "$profile_bin":*) ;;
+    *) PATH="$profile_bin:$PATH" ;;
+  esac
+  export PATH
+  local fragment="${XDG_CONFIG_HOME:-$HOME/.config}/bmrc-hpc/bash-init"
+  if [[ ! -r $fragment ]]; then
+    printf 'BMRC: missing initialization fragment: %s\n' "$fragment" >&2
+    return 1
+  fi
+  source "$fragment"
+}
+_bmrc_init
+unset -f _bmrc_init

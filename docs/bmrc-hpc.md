@@ -32,8 +32,9 @@ builds with explicit identity inputs and no lock update, one local job and core 
 Unexpected build names must be resolved on approved build infrastructure. The name check is not a security boundary; cache availability can change between planning and building.
 Existing conflicting files must be resolved manually, never forced.
 
-Use enter-hpc to enter the runtime and explicitly source
-~/.config/bmrc-hpc/bash-init in an interactive Bash shell; Zsh users
+Use enter-hpc to enter the runtime. Default interactive Bash entry sources
+native ~/.bashrc, restores the CLI profile PATH and automatically loads
+~/.config/bmrc-hpc/bash-init; Zsh users
 can source zsh-init inside the runtime. Do not replace native startup
 files or change the account shell. Use rollback-hpc in an allocation
 to reactivate the previous retained generation. Startup backups are
@@ -62,8 +63,8 @@ Bootstrap, apply, update and rollback hold an exclusive POSIX record lock.
 enter-hpc holds a shared lock and launches native Bash directly with Bubblewrap,
 without invoking Nix or opening its database. The physical runtime tree and
 virtual /nix/store are mounted read-only. Multiple managed shells may coexist
-across nodes. Exit all managed shells before maintenance. Source the Bash
-integration fragment explicitly after entry. Native shell startup is retained.
+across nodes. Exit all managed shells before maintenance. Default interactive Bash entry loads the integration automatically. Native
+shell startup is retained. `enter-hpc -c 'command'` skips interactive startup.
 
 This is an operational boundary, not a security sandbox: other host path
 aliases may expose the same physical files. Do not invoke Nix, nix-portable,

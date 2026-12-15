@@ -19,7 +19,7 @@ in
     delta
   ];
   # Native startup files remain user-owned. Enter the approved runtime
-  # explicitly and source the generated integration fragment there.
+  # explicitly; interactive Bash entry loads the generated fragment.
   programs.yazi.package = pkgs.yazi.override {
     optionalDeps = with pkgs; [
       fd
@@ -37,7 +37,10 @@ in
   xdg.desktopEntries = pkgs.lib.mkForce { };
   xdg.configFile."bmrc-hpc/bash-init".text = ''
     [[ $- == *i* ]] || return 0
+    [[ ''${BMRC_HPC_INITIALIZED:-} != yes ]] || return 0
+    BMRC_HPC_INITIALIZED=yes
     eval "$(starship init bash)"
+    eval "$(fzf --bash)"
     eval "$(zoxide init bash)"
     eval "$(atuin init bash --disable-up-arrow)"
   '';

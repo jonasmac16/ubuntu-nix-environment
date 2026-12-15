@@ -96,12 +96,19 @@ physical="$store_dir/nix/store"
 profile=$(readlink "$physical/${root##*/}/home-path")
 [[ $profile =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid home-path"
 [[ -d $physical/${profile##*/}/bin ]] || die "Missing CLI profile"
+if [[ $# == 0 ]]; then
+  set -- --rcfile "$repo/scripts/hpc-bashrc" -i
+elif [[ $# == 1 && $1 == -i ]]; then
+  set -- --rcfile "$repo/scripts/hpc-bashrc" -i
+fi
 # Preserve host mounts, native PATH and working directory. Hide the physical
 # runtime tree behind a read-only bind as well as the virtual store.
 exec /usr/bin/bwrap --bind / / \
   --ro-bind "$store_dir" "$store_dir" \
   --dir /nix --ro-bind "$physical" /nix/store \
   --setenv PATH "$profile/bin:$PATH" \
+  --setenv BMRC_HPC_PROFILE_BIN "$profile/bin" \
+  --unsetenv BMRC_HPC_INITIALIZED \
   --setenv BMRC_HPC_SESSION 1 \
   -- /bin/bash "$@"
 
