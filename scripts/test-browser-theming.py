@@ -53,18 +53,26 @@ for existing in [
     assert existing in firefox_addons, existing
 
 pwa = (repo / "home/applications/web-apps.nix").read_text()
-pwa_preferences = pwa.split("Preferences = {", 1)[1].split("};", 1)[0]
-assert '"firefoxpwa.openOutOfScopeInDefaultBrowser"' in pwa_preferences
-assert '"firefoxpwa.allowedDomains"' in pwa_preferences
-assert 'Value = "accounts.google.com,login.microsoftonline.com";' in pwa_preferences
-for preference in [
-    '"firefoxpwa.openOutOfScopeInDefaultBrowser"',
-    '"firefoxpwa.allowedDomains"',
-]:
-    start = pwa_preferences.index(f"{preference} = {{")
-    end = pwa_preferences.index("\n        };", start)
-    assert "Status = \"locked\";" in pwa_preferences[start:end], preference
-assert pwa_preferences.count('Status = "locked";') >= 3
+# Match each nested preference block independently. Splitting the entire
+# Preferences attribute at the first "};" truncates it at the first child.
+import re
+
+pwa_preference_expectations = {
+    "firefoxpwa.openOutOfScopeInDefaultBrowser": "Value = true;",
+    "firefoxpwa.allowedDomains": (
+        'Value = "accounts.google.com,login.microsoftonline.com";'
+    ),
+}
+for preference, expected_value in pwa_preference_expectations.items():
+    match = re.search(
+        rf'"{re.escape(preference)}"\\s*=\\s*\\{{(.*?)^\\s*\\}};',
+        pwa,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    assert match is not None, preference
+    block = match.group(1)
+    assert expected_value in block, preference
+    assert 'Status = "locked";' in block, preference
 
 pwa_extensions = {
     "{7a7a4a92-a2a0-41d1-9fd7-1e92480d612d}": "styl-us",
