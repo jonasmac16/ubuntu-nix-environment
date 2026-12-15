@@ -429,3 +429,73 @@ live KWin/Rounded Corners compatibility and Plasma session acceptance remain
 manual Kubuntu VM/host checks; see the migration runbook. A missing reboot
 marker is not evidence that the running graphical session has reloaded
 upgraded Qt/KWin libraries.
+
+## KRunner and workspace navigation acceptance
+
+The pinned Sporif script (57a32e26c0389f5f1331a5f5435b7bc143d5b8dc,
+GPL-2.0-or-later) is installed as user data under
+`~/.local/share/kwin/scripts/desktop-auto-back-and-forth`. A reproducible
+patch adds Meta+Z and corrects desktop ten to Meta+0. Plasma 6.6 sources
+confirm the previous-desktop signal and KRunner's `--runner` option.
+The Plasma Search KCM stores ordered favourites in [Plugins][Favorites],
+key plugins. The configured IDs are windows, krunner_services,
+baloosearch and krunner_webshortcuts. The owner supplied the Activities ID (org.kde.activities2), now explicitly disabled.
+Actual installed plugin inventory and ranking remain live acceptance gates.
+
+Before activation, record package versions with `dpkg-query -W plasma-workspace
+kwin-wayland libkf6runner6 libkf6baloo6` (adjust package names if necessary),
+inspect runner metadata in /usr/share/krunner/dbusplugins and the distro
+kf6/krunner plugin directory, and save the current Home Manager generation
+and copies of kwinrc, kglobalshortcutsrc, krunnerrc and baloofilerc.
+Use an authorised host only. Apply with `./scripts/apply "$(hostname -s)" --home-only`
+after prerequisites are provisioned, log out/in, then run
+`./scripts/check-kubuntu`. Test numbered repeat, Meta+Z on nonadjacent
+desktops, pager and move-follow history, startup and deleted desktop cases,
+positional navigation, all movement aliases, and absence of duplicate keys.
+Test Meta+D and Alt+F2, Meta+S followed by general search, centered position,
+favourite order and disabled runners. Launch Wofi manually and check styling.
+Create a harmless temporary text file with unique filename and content in an
+already indexed directory; wait for Baloo to index it and search for both.
+Delete the temporary file afterward. Initial indexing can increase CPU and
+disk use. Do not change exclusions or purge the index. Repeat apply to check
+convergence. CI is not evidence of these live results.
+
+Rollback: activate the saved previous Home Manager generation, disable the
+new KWin script, remove its user-data link if still present, and log out/in.
+Because overrideConfig=false preserves unmanaged entries, restore the saved
+values of the affected keys in the four configuration files (including native
+numbered shortcuts, Wofi Meta+D, KRunner launch and file-only actions, Meta+Z,
+runner favourites and Baloo settings). Remove newly introduced keys that had
+no prior value. Preserve unrelated settings and the index; do not reset Plasma.
+
+Live feedback (2026-12-09): numbered navigation, Meta+Z, edge cases, movement, file-only search, Baloo and Wofi passed owner testing. General launch shortcuts were absent and KWin was incorrectly favourited. Corrected Windows ID from KWin 6.6 kwin-runner-windows.desktop and restored the pre-feature shortcut component group; retest both shortcuts and favourites after activation.
+
+
+## FirefoxPWA Stylus extension coverage
+
+The browser-theming regression test verifies that the Mozilla-signed Stylus add-on
+(`{7a7a4a92-a2a0-41d1-9fd7-1e92480d612d}`) is force-installed by the FirefoxPWA
+runtime policy from the official AMO `styl-us/latest.xpi` endpoint. It also checks
+the identifiers, force-install modes and AMO URLs for Dark Reader, uBlock Origin,
+Bitwarden and Tridactyl, and checks all six configured PWA names, URLs and ULIDs.
+
+The test pins the existing `home/applications/firefox/stylus/import.json` Git blob
+hash and validates its 136 Catppuccin styles. This guards against accidental
+rewrites or a second copy of the export.
+
+Stylus styles are imported manually through Stylus Manager in each browser
+environment. Firefox and FirefoxPWA do not share extension storage. CI verifies
+the declarative policy and checked-in asset only; it does not verify that Stylus
+has loaded or that the 136 styles have been imported into a live FirefoxPWA
+profile. That acceptance requires a disposable Kubuntu environment and is
+recorded separately from CI.
+
+
+The FirefoxPWA distribution policy also locks
+`firefoxpwa.openOutOfScopeInDefaultBrowser=true` and the
+`firefoxpwa.allowedDomains` value to
+`accounts.google.com,login.microsoftonline.com`. FirefoxPWA's runtime treats
+the latter as a comma-separated host allow-list: these identity-provider
+redirects remain in the PWA browser, while other out-of-scope HTTP(S)
+navigation opens in the system default browser. Static regression coverage
+asserts both values and their managed/locked status.

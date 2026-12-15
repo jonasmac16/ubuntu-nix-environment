@@ -5,4 +5,7 @@ Host {{ host }}
 {% if attrs.port is defined %}
     Port {{ attrs.port }}
 {% endif %}
+{% if 'bmrc' in host %}
+    SetEnv TERM=xterm
+{% endif %}
 {% endfor %}

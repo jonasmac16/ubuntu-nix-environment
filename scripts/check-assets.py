@@ -143,8 +143,9 @@ for executable in [files / ".local/bin/qdbus", data / "plasma-manager/run_all.sh
 entry = profile / "share/applications/plasma-manager-commands.desktop"
 subprocess.run(["desktop-file-validate", str(entry)], check=True)
 text = entry.read_text()
-assert "Exec=/usr/bin/konsole" in text
-assert "wofi --show drun" in text and "Exec=/nix/store/" in text
+assert "Exec=/usr/bin/alacritty" in text
+assert "wofi --show drun" not in text
+assert "Exec=/usr/bin/krunner --runner baloosearch" in text
 assert "systemd-cat" not in text
 
 with Image.open(sys.argv[2]) as image:

@@ -14,7 +14,14 @@ in
   # Keep settings and extensions writable for Microsoft's Settings Sync.
   programs.vscode = {
     enable = true;
-    package = pkgs.vscode;
+    # The pinned nixGL Mesa wrapper restores the GPU pipeline the unwrapped
+    # Nix Electron build cannot initialize on this non-NixOS host (verified
+    # on laptop-xps: unwrapped `code --status` reports every GPU feature
+    # software and no GPU device; wrapped, ANGLE selects the Intel Lunar
+    # Lake GPU via Mesa 26.3.1 as ACTIVE). The pinned module's factory uses
+    # the package directly for the profile bins and the activation-time
+    # extensions.json regeneration, both preserved by the wrapper.
+    package = config.lib.nixGL.wrap pkgs.vscode;
     mutableExtensionsDir = true;
     profiles.default = {
       mutableUserSettings = true;

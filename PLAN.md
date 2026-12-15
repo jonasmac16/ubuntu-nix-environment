@@ -1,158 +1,223 @@
-# PLAN.md — Rootless BMRC HPC Home Manager Host
 
-## 1. Goal and execution authority
+# PLAN.md — FirefoxPWA Stylus and Catppuccin Userstyles
 
-Add a fourth logical Home Manager host, `bmrc-hpc`, for an unprivileged SSH user on the University of Oxford BMRC HPC cluster. Provide a reproducible, Nix-first scientific CLI environment, Bash and Zsh integration, and a Catppuccin-themed HPC-aware Starship prompt. Preserve the three existing Kubuntu hosts.
+## 1. Goal and implementation boundary
 
-**Execution instruction for the future implementation agent:** Read `AGENTS.md`, inspect the current repository and pinned upstream sources, then execute this plan on a dedicated feature branch using authorised GitHub and execution tools. Create commits and a pull request, but do not merge or deploy to BMRC without separate owner approval. Report checks not executed. This document is a plan, not evidence of implementation or successful validation.
+Implement FirefoxPWA support for the repository's existing Stylus extension and Catppuccin UserCSS export.
 
-- Repository: https://github.com/jonasmac16/ubuntu-nix-environment
-- Base branch: `kubuntu`
-- Investigated baseline: `bf2af5efee08ef5567efeba9af5ed9bde75f8549`
-- Proposed implementation branch: `feat/bmrc-hpc-host`
-- Existing hosts: `workstation-orcrb`, `laptop-xps`, `laptop-xps-2in1`
-- New logical host: `bmrc-hpc` (not a physical hostname)
-- Owner-approved decisions: rootless Nix; deployment-derived identity with explicit overrides; Bash default, Zsh optional; Nix-first user tools; minimum 100-second automated Nextflow scheduler polling; replace the previous root-level plan.
+The intended result is:
 
-## 2. Mandatory constraints
+- Stylus is installed declaratively into the separate FirefoxPWA Firefox runtime.
+- The existing `home/applications/firefox/stylus/import.json` remains the single source of truth for the 136 Catppuccin UserCSS styles.
+- The styles are imported manually into the FirefoxPWA-managed Stylus profile using the existing JSON export.
+- Regular Firefox retains its existing Stylus installation and import workflow.
+- Firefox and FirefoxPWA profiles and extension-owned data remain independent.
+- Existing FirefoxPWA sites, profile identities, policies and runtime patches remain intact.
 
-1. No sudo, APT, Ansible, system services, system configuration changes, login-shell changes, or graphical environment on BMRC. Do not add BMRC to either Ansible inventory.
-2. Do not bypass cluster security restrictions or assume user namespaces, PRoot, FUSE, network access, or writable `/nix` are permitted. Obtain policy confirmation before using a rootless backend. Fail closed if none is viable.
-3. Preserve cluster-native Slurm, Apptainer/Singularity, Environment Modules, GPU drivers, and site MPI where required. Do not shadow their binaries or inject incompatible global library paths.
-4. Keep the committed lock file unchanged during normal deployment. Any dependency changes require explicit justification and separate review. Preserve existing `home.stateVersion = "26.11"`; verify suitability for the new profile against pinned Home Manager.
-5. Never force-replace existing BMRC startup files. Preserve site initialization and user data, make backups before activation, and document restoration. Never commit credentials, tokens, research data or private local identity files; never put secrets in the Nix store.
-6. No automatic scheduler queries in prompts or shell startup. Automated scheduler queries by Nextflow must respect a minimum 100-second interval, including concurrent polling mechanisms where applicable; verify actual behavior against site policy.
-7. Do not run intensive builds, workflows, recursive scans or stress tests on login nodes. Use approved build/cache infrastructure or allocations as appropriate.
-8. Keep the existing workstation apply, bootstrap, update, desktop and Ansible behavior unchanged. Prefer small coherent modules and native Home Manager options.
-9. No live cluster tests, job submissions, data transfers or physical deployment without separate permission. CI must not claim real cluster acceptance.
+**Approved scope change:** the owner has explicitly dropped automatic import. A documented manual import through Stylus Manager is accepted for FirefoxPWA. Do not implement profile mutation, IndexedDB access, storage copying, or an automatic provisioning helper.
 
-## 3. Repository findings and architecture
+Planning and implementation on this feature branch are authorised. Applying the configuration to a live workstation, modifying a live browser profile, creating or migrating browser data, and merging the feature are not authorised by this plan.
 
-`flake.nix` currently uses one `homeFor` constructor for three x86_64-linux hosts, importing Plasma Manager, Spicetify and `home/common.nix`. Its checks build each host and evaluate four theme flavours. `home/common.nix` hard-codes `jonas` and `/home/jonas`, imports desktop and applications, enables fontconfig and generic Linux integration, forces Bash startup files and removes Kubuntu onboarding links. `home/shell/zsh.nix` uses system Zsh (`package = null`) and a daemon-specific Nix startup path. `home/shell/starship.nix` already supports Bash/Zsh and shared Catppuccin colours. `home/desktop/theme.nix` defines a pure flavour option; the palette is in `home/desktop/catppuccin-palette.nix`. `home/terminal/` contains reusable CLI modules but also workstation-oriented packages. `home/applications/workflows.nix` installs Nextflow; the workstation Apptainer runtime is installed by Ansible. `scripts/apply`, `bootstrap` and `update` are Kubuntu-specific. The existing deployment tests enforce those boundaries.
+## 2. Approved requirements
 
-Create a portable base and a separate headless composition. Keep desktop imports, font packages, forced Bash files and onboarding cleanup in the Kubuntu composition. Reuse the existing palette and flavour option without importing graphical modules. Keep existing theme option compatibility. Do not import the research profile wholesale. Disable unnecessary generic Linux GPU integration and avoid desktop/session services in HPC. Use a deterministic CI identity and an explicit deployment-local identity input, rather than unrestricted impure evaluation. Verify the actual mechanism against pinned Nix and Home Manager; do not assume a flake output can accept arbitrary runtime arguments.
+- Base branch: `kubuntu`.
+- Feature branch: `feat/firefoxpwa-stylus`.
+- Declarative installation of Stylus in FirefoxPWA is required.
+- Automatic import is explicitly not required; a documented manual import is accepted.
+- Update the existing Stylus README to document regular Firefox and FirefoxPWA.
+- Reuse the existing import asset without creating a second copy.
+- Retain independent storage for regular Firefox and FirefoxPWA.
+- Preserve the existing six FirefoxPWA applications and their stable ULIDs and URLs.
+- Preserve existing Dark Reader, uBlock Origin, Bitwarden and Tridactyl configuration.
+- Keep FirefoxPWA's runtime separate from regular Firefox.
+- Set `firefoxpwa.openOutOfScopeInDefaultBrowser` to `true` in the managed FirefoxPWA runtime.
+- Keep `accounts.google.com` and `login.microsoftonline.com` on FirefoxPWA's comma-separated allowed-domains list so identity-provider redirects remain inside the PWA browser.
+- Keep the change minimal and consistent with the Nix/Home Manager ownership model.
 
-### Candidate file map
 
-| Path | Change |
-|---|---|
-| `flake.nix` | Separate desktop and HPC composition; register fourth output, checks and theme matrix |
-| `home/base.nix` | Portable foundation |
-| `home/common.nix` | Retain workstation-specific composition and behavior |
-| `home/hosts/bmrc-hpc.nix` | Headless host and identity options |
-| `home/profiles/hpc.nix` | Selected CLI modules |
-| `home/hpc/{default,environment,packages,slurm,nextflow,datalad,storage}.nix` | Candidate HPC modules; consolidate where appropriate |
-| `home/shell/{zsh,starship,starship-hpc}.nix` | Portable initialization and HPC-only prompt |
-| `home/terminal/` | Reuse or split CLI modules; add selected themes |
-| `scripts/{bootstrap-hpc,apply-hpc,check-hpc,update-hpc}` | Independent unprivileged deployment |
-| `scripts/test-hpc-config.py` | HPC regression tests |
-| `scripts/check-static`, `scripts/check`, cache publication scripts | Include applicable HPC checks; audit host assumptions |
-| `.github/workflows/` | Audit build/cache matrices; keep Kubuntu integration inventory desktop-only |
-| `README.md`, `AGENTS.md`, `docs/{architecture,application-modules,validation,bmrc-hpc}.md` | Document new ownership and runbook |
+## 3. Repository findings
 
-Names are proposals; minimise unnecessary abstractions. Inspect `scripts/check-home-config.py` and runtime ownership checks before reuse: desktop-specific positive assertions must not be applied to HPC.
+### 3.1 Existing regular Firefox Stylus configuration
 
-## 4. Phase 1 — Baseline and upstream verification
+- `home/applications/firefox/addons.nix` installs the Mozilla-signed Stylus extension from the AMO `styl-us` listing.
+- The extension is currently installed using the AMO download URL ending in `/styl-us/latest.xpi`.
+- The same module exposes `home/applications/firefox/stylus/import.json` at `~/.config/stylus/import.json`.
+- `home/applications/firefox/stylus/README.md` documents a manual first-run import into regular Firefox and warns that Stylus owns its extension storage.
+- `import.json` contains a settings record followed by 136 enabled Catppuccin UserCSS styles. The supplied selections are Latte for light mode, Mocha for dark mode and Peach for the accent.
+- The export has automatic style updates enabled. It must remain unmodified and retain its original metadata and source code.
 
-Fetch the current base, record SHA, inspect open PRs for overlap, create the feature branch, and run baseline `./scripts/check` where authorised. Record pre-existing failures. Verify pinned versions and package attributes from `flake.lock`, not latest documentation alone. Inspect both CI workflows, cache publication scripts and all hard-coded host lists. Do not modify the lock merely to simplify implementation.
+### 3.2 Existing FirefoxPWA implementation
 
-Consult official sources:
+- `home/applications/web-apps.nix` configures FirefoxPWA through Home Manager.
+- The Nixpkgs FirefoxPWA package is separately wrapped using `pkgs.wrapFirefox`; it is not the regular Firefox executable/profile.
+- The module builds `pwaPolicies`, writes a JSON policy file, and merges it into `$out/share/firefoxpwa/runtime/distribution/policies.json` during the runtime package build.
+- `ExtensionSettings` already force-installs Dark Reader, uBlock Origin, Bitwarden and Tridactyl in the FirefoxPWA runtime.
+- The module declares one FirefoxPWA profile containing six existing sites. Their profile and site ULIDs must not change.
+- The FirefoxPWA runtime is also patched by `home/applications/patch-firefoxpwa-toolbar.py`. Preserve that patch and its ordering.
 
-- BMRC: https://www.medsci.ox.ac.uk/divisional-services/support-services-1/bmrc and https://bmrc.ox.ac.uk/ (locate current user, storage, software module, Slurm and login-node policies; confirm URLs and requirements).
-- Nix: https://nix.dev/manual/nix/ ; Home Manager: https://github.com/nix-community/home-manager
-- Rootless candidate: https://github.com/DavHau/nix-portable
-- Starship: https://starship.rs/config/ ; Slurm: https://slurm.schedmd.com/sbatch.html and https://slurm.schedmd.com/squeue.html
-- Nextflow: https://www.nextflow.io/docs/latest/ ; nf-core: https://nf-co.re/docs
-- DataLad: https://handbook.datalad.org/ ; Git-annex: https://git-annex.branchable.com/
-- Apptainer: https://apptainer.org/docs/ ; Environment Modules: https://modules.readthedocs.io/
-- Catppuccin: https://catppuccin.com/ports/ and https://github.com/catppuccin
+### 3.3 Runtime and profile separation
 
-Record exact versions, source revisions, verified options, policy evidence and unresolved questions in the runbook. Do not treat public documentation as proof of account-specific permissions.
+Upstream PWAsForFirefox documents its Linux user data under `${XDG_DATA_HOME:-$HOME/.local/share}/firefoxpwa/`, including separate runtime and profile directories. Its console guide explicitly states that web-app profiles are separate from normal Firefox profiles and do not share installed extensions, passwords or logins.
 
-## 5. Phase 2 — Rootless runtime and storage feasibility gate
+The FirefoxPWA configuration managed by Home Manager is written under `~/.local/share/firefoxpwa/config.json` when non-default settings are present. The actual Firefox profile path and lifecycle must be confirmed against the pinned package/runtime and a disposable test environment before any automatic provisioning mechanism is written.
 
-Check whether a usable administrator-provided Nix already exists. Otherwise evaluate a pinned, integrity-verified nix-portable release, permitted namespace-based alternatives, and PRoot only if explicitly permitted. Do not use a conventional installer that assumes writable `/nix` or requires root. Do not execute unverified downloaded installers. Validate architecture, kernel and backend requirements, shared filesystem locking, symlinks, executable mounts, permissions, store database integrity and cache trust. Use the repository's public cache only with verified signing keys and supported configuration; never require upload credentials on BMRC.
+Do not assume that the Home Manager profile ULID, the PWA site ULIDs, and the on-disk Firefox profile directory are interchangeable identifiers.
 
-**Critical gate:** A successful rootless `nix build` is insufficient. Home Manager activation, generated scripts and their `/nix/store` shebangs, shell integrations and application execution must work through a supported runtime context. Determine whether ordinary SSH shells, tmux and Slurm jobs need a wrapper or explicit environment entry; document that interface. Verify visibility of the store on compute nodes and safe concurrent access. Do not promise transparent execution outside the namespace if unsupported. If no policy-compliant mechanism satisfies these requirements, stop deployment work and report the blocker; headless flake and offline tests may still be developed.
+### 3.4 Stylus import and storage findings
 
-Derive username with `id -un`, home from validated `$HOME`/account metadata, architecture from `uname -m`, group and work directory from explicit overrides or validated site paths. Do not infer research group from primary Unix group without verification. Treat `/users/<group>/<username>` and `/well/<group>/users/<username>` as candidate site conventions, not universal facts. Verify writable, private directories and quotas. Reject root, unsafe paths, missing identity, ambiguous group and mismatched account/home. Provide explicit overrides and a non-secret local configuration format with deterministic evaluation and a CI fixture. Explain which local values enter generated store paths.
+- Stylus's upstream FAQ recommends exporting/importing styles through Stylus Manager.
+- The manager documentation describes JSON import through its file picker or drag-and-drop.
+- Stylus's Firefox storage documentation locates the extension's IndexedDB data below the browser profile's `storage/default/moz-extension+++` directory.
+- These are extension-owned implementation details, not a documented system-administration API.
+- No supported non-interactive JSON import command or API was identified during this investigation.
 
-Keep essential dotfiles and credentials in home. Place the rootless store and large tool-specific caches in approved persistent group storage only after compatibility and quota checks. Respect site-provided TMPDIR for job-local temporary files; never place persistent state there. Configure Nextflow assets, work directories and container caches explicitly; keep project work and DataLad annex content project-owned. Avoid global XDG relocation unless compatibility is verified. No automatic migration, recursive deletion or garbage collection of research data. Document storage footprint, quota checks, retention and safe cleanup.
+A direct IndexedDB writer, hand-crafted database, copied Firefox profile, or copied extension storage directory would couple deployment to private implementation details and extension UUID/profile mappings. It could corrupt user data or become incompatible after a Stylus update. Such approaches are explicitly out of scope unless Stylus upstream documents and supports a suitable interface.
 
-## 6. Phase 3 — Headless profile and package selection
+### 3.5 Existing regression coverage
 
-Use Nix-first for user-space tools, but prefer site-native infrastructure. Verify package attributes, availability, closure size, licence and runtime compatibility at the pinned revision. Include Nextflow with compatible Java, DataLad and Git-annex as core requirements; add nf-core CLI if viable. Reuse Git, Atuin, Fzf, Zoxide, Eza, fd, ripgrep, Micro, Yazi, TLDR and suitable transfer tools. Evaluate bat, delta, Git LFS, tmux, btop, procs, duf, dua, jq, yq, Miller, csvkit, rsync, rclone, curl, wget, zstd, pigz, unzip, Python, uv, direnv, tree and terminal Markdown tools. Include only justified packages; report omissions and reasons. Avoid browsh/browser dependencies, desktop launchers, hardware utilities, stress-ng, speed tests and unnecessary workstation packages. Do not start Pueue or other background services by default. Monitoring tools must be used within site policy; local job queues are not a substitute for Slurm.
+`scripts/test-browser-theming.py` currently checks:
 
-Preserve system Bash and Zsh executables. Bash remains the account default; configure optional interactive Zsh without chsh or automatic exec. Audit site startup files and source ordering. Preserve Environment Modules, SSH noninteractive commands, SCP/SFTP, batch scripts, PATH precedence for cluster tools, and existing user settings. Keep startup silent in noninteractive shells. Do not globally load scientific modules, change TERM or force truecolor on unsupported clients. Provide a safe first-activation backup and restore procedure; use a tested fallback SSH session.
+- The 137-entry Stylus export structure and all 136 style records.
+- Catppuccin author, MIT licensing, flavour/accent selections and upstream update URLs.
+- Regular Firefox's Stylus AMO installation URL.
+- FirefoxPWA's existing extension policy entries.
+- All six FirefoxPWA site names and ULIDs.
+- Other browser-theming invariants.
 
-## 7. Phase 4 — HPC Starship and CLI theming
+`scripts/check-static` already invokes this test. Extend the existing test rather than create a parallel browser-theming test framework.
 
-Retain existing workstation prompt unchanged. Extend the HPC format only, using pinned Starship native modules and lightweight custom modules. Prefer environment variables and bounded local metadata detection. Always show SSH hostname and distinguish an active allocation from an unallocated session; label LOGIN only with verified node identification, otherwise use neutral SSH/unallocated context. Do not infer allocation solely from hostname.
+Static tests can prove configuration shape and asset integrity. They cannot prove that FirefoxPWA installs and loads Stylus or that the imported styles are present in its live profile.
 
-| Context | Detection and display |
-|---|---|
-| Slurm | `SLURM_JOB_ID`, job name, partition, array task, account/QoS if present |
-| CPU/memory/GPU | Display available allocation variables with correct units and scope; distinguish CPUs per task from tasks, memory per node from per CPU; omit unknown values |
-| Nextflow | Local `nextflow.config`, `.nf` or verified project markers; profile only from explicitly supplied context, never infer active execution from a file |
-| DataLad | Bounded local `.datalad` metadata and Git-annex repository markers; handle worktrees/subdatasets safely; no status scans |
-| Environment Modules | `LOADEDMODULES`, compact count or truncated list |
-| Environments | Conda, Python venv, Nix shell, Apptainer context when reliably detected |
-| Git | Branch and bounded status; disable expensive status by default on HPC if needed, especially annex datasets |
+## 4. Files to modify
 
-Never run `squeue`, `sacct`, `scontrol`, Nextflow/Java, DataLad status, git-annex status, recursive scans or network requests during prompt rendering. Provide explicitly invoked status helpers if useful; no background polling or auto-refresh. Sanitize/truncate displayed values, handle missing commands and unset variables, and test shell quoting and Starship format escaping. Target warm prompt latency under 100 ms in a representative local fixture and measure actual shared-filesystem latency separately; do not claim a guarantee on BMRC. Provide ASCII/no-Nerd-Font fallback and reasonable narrow-terminal behavior.
+### Expected changes
 
-Reuse Catppuccin Mocha and Peach accents, preserve Latte, Frappe and Macchiato selection. Apply palette to Starship, Fzf, Atuin, Micro, Git, Yazi, Eza and verified Bat, delta, tmux, btop and shell highlighting integrations. Prefer official ports and native options; pin any new theme assets. Keep semantic error/success colours. Do not install remote terminal emulators or fonts solely for SSH; document local client requirements.
+1. `home/applications/web-apps.nix`
+   - Add the Mozilla-signed Stylus extension to the existing FirefoxPWA `ExtensionSettings` map.
+   - Use its verified AMO add-on ID and official `styl-us/latest.xpi` URL.
+   - Set the FirefoxPWA out-of-scope navigation preference and allowed identity-provider domains through the runtime `Preferences` policy.
+   - Preserve the existing policy merge, wrapper, runtime patch, profile and sites.
 
-## 8. Phase 5 — Nextflow, Slurm and DataLad
+2. `home/applications/firefox/stylus/README.md`
+   - Retain the regular Firefox import instructions.
+   - Document the separate manual import into FirefoxPWA and the independence of the two browser profiles.
+   - Include backup and recovery guidance.
 
-Create an opt-in BMRC Nextflow execution profile or documented include, not a forced global executor. Verify the pinned Nextflow configuration syntax and precedence, including Slurm executor queue polling, status polling, submission rate and any other scheduler queries. Set applicable automated polling intervals to at least 100 seconds and verify effective configuration and aggregate query behavior; if the runtime cannot comply, report the limitation and do not certify the profile. Do not invent unsupported option names. Preserve project overrides but document that overrides must comply with BMRC policy. Keep partition, account, QoS, resource requests and walltime configurable. Use site-native Slurm and Apptainer; verify module initialization, Java runtime, container execution, cache paths and job environment inheritance. Provide project-specific work directory, resume, trace/report/timeline examples and conservative submission limits. Run the Nextflow controller only in a site-approved context. Do not submit a real job without permission.
+3. `scripts/test-browser-theming.py`
+   - Assert the FirefoxPWA Stylus policy entry, extension identifier and install source.
+   - Assert all existing FirefoxPWA extension IDs, installation modes and URLs.
+   - Assert all six PWA site names, URLs and ULIDs.
+   - Verify the existing Stylus export's Git blob hash and its 136 styles.
+   - Continue checking the regular Firefox installation and existing browser-theming invariants.
 
-Install DataLad and Git-annex through pinned Nix packages if viable. Verify Git interoperability, SSH remotes, annex filesystem behavior, dataset detection and small synthetic dataset operations. Keep credentials and remote configuration user-owned. Never automatically initialise datasets, fetch annex content, sync remotes, transfer research data or modify existing repositories. Provide explicit examples using disposable datasets only. Do not force annex backend or shared-repository settings globally without evidence.
+4. `docs/validation.md`
+   - Document the additional static checks and the separate FirefoxPWA runtime acceptance test.
+   - Distinguish CI results from tests requiring a disposable FirefoxPWA profile.
 
-## 9. Phase 6 — Deployment interface
+### Files that must remain unchanged
 
-Proposed commands (implement and verify before documenting as supported):
+- `home/applications/firefox/stylus/import.json`: retain the owner's existing export byte-for-byte.
+- `home/applications/firefox/addons.nix`: regular Firefox Stylus installation remains unchanged.
+- `flake.lock`: do not update dependency pins.
+- Existing FirefoxPWA site/profile ULIDs and site definitions.
+- Existing toolbar patch implementation.
 
-```sh
-./scripts/bootstrap-hpc
-./scripts/check-hpc
-./scripts/apply-hpc
-./scripts/update-hpc
-```
+## 5. Step-by-step implementation
 
-Bootstrap checks policy/runtime prerequisites and identity, provisions only the approved user-space runtime with pinned verified assets, and is idempotent. Check performs read-only preflight and appropriate evaluation/build checks; distinguish build-only from activation dry-run. Apply explicitly selects `bmrc-hpc`, validates identity and runtime, checks dotfile conflicts, builds from committed pins, then activates only after successful preflight and backup. Abort at every failed stage. Update requires a clean checkout and fast-forward-only update, delegates once to HPC apply, and never updates flake.lock implicitly. Do not use physical hostname equality as a profile guard; use validated account and explicit profile selection. Existing desktop scripts should reject HPC rather than accidentally provisioning it. Provide rollback via the previous Home Manager generation within the same rootless runtime, plus manual restoration of backed-up startup files. Explain that rollback does not revert repository changes or research data.
+### Step 1 — Verify pinned runtime and extension identity
 
-## 10. Phase 7 — Validation and CI
+- Read the exact FirefoxPWA package source at the Nixpkgs revision in `flake.lock` (currently `0239e8531fa85b5e6c75eb4bac462c20a9aae230`).
+- Confirm the embedded runtime path and the location/merging semantics of `distribution/policies.json`.
+- Verify the Mozilla-signed Stylus AMO add-on ID: `{7a7a4a92-a2a0-41d1-9fd7-1e92480d612d}`.
+- Keep the official AMO download/update source; do not introduce an unsigned build or mutable third-party mirror.
 
-Run the strongest available checks, inspect the final diff and report exact outcomes. Suggested commands, subject to verified implementation:
+### Step 2 — Add declarative Stylus installation
 
-```sh
-./scripts/check
-nix flake check --no-update-lock-file
-nix build --no-update-lock-file --no-link .#homeConfigurations.bmrc-hpc.activationPackage
-nix fmt -- --ci
-git diff --check
-```
+- Add Stylus to `pwaPolicies.policies.ExtensionSettings` using `force_installed`, consistent with the existing managed FirefoxPWA extensions.
+- Use the official AMO `styl-us/latest.xpi` install URL.
+- Retain the existing policy merge and ensure no existing extension policy changes.
+- Evaluate/build the FirefoxPWA package and inspect the generated distribution policy.
 
-Use the deterministic CI identity for the build above. Add tests to the existing static harness, ShellCheck/shfmt/Bash syntax checks and pinned Nix formatter. Test Zsh syntax with an appropriate interpreter. Audit cache publication for all four activation roots without publishing deployment-specific identity or private data. Keep desktop runtime checks and Ansible inventory tests scoped to the three workstations. Add strict negative checks for HPC desktop packages, Plasma configuration, graphical autostart, privileged operations and scheduler/runtime shadowing. Compare existing host generated settings and package selections against baseline; investigate unintended differences.
+### Step 3 — Document manual import
 
-| Test | Required evidence |
-|---|---|
-| Four host outputs and four flavours each | CI evaluation/build; alternate flavours may be evaluation-only as existing convention |
-| Workstation regression | Existing static, deployment, ownership and Ansible checks |
-| HPC deployment orchestration | Stub commands; assert no sudo/APT/Ansible/systemctl, no activation after failure, lock unchanged, identity overrides and backup behavior |
-| Shell behavior | Bash/Zsh interactive and noninteractive fixtures; site initialization preserved, no unsolicited output |
-| Prompt | Simulated Slurm variables, arrays, missing values, Nextflow/DataLad fixtures, ASCII mode, narrow widths, command stubs rejecting scheduler/network calls, latency measurements |
-| Scientific tools | Pinned package builds, version checks, effective Nextflow profile parsing, disposable DataLad fixture |
-| Rootless runtime | Approved backend test; activation, ordinary shell and job-context executable visibility, rollback |
-| Real BMRC acceptance | Separate authorised session: quota, shared store, module precedence, SSH, small approved Slurm/Nextflow/Apptainer tests, repeat activation and rollback |
+- Keep `import.json` as the sole checked-in source of styles.
+- Document how to import the file through Stylus Manager in regular Firefox and FirefoxPWA.
+- Make clear that the import must be performed separately in each browser because their extension storage is independent.
+- Include backup, recovery and update guidance.
+- Do not add a profile-provisioning helper or write to Stylus-owned storage.
 
-Never report a check as passed unless actually executed. Record CI logs and distinguish static, simulated, local runtime and real cluster evidence. If the environment lacks shell execution, use authorised GitHub Actions and report unavailable tests.
+### Step 4 — Extend documentation and regression tests
 
-## 11. Phase 8 — Documentation and delivery
+- Update the Stylus README for both browser environments.
+- Extend `scripts/test-browser-theming.py` to validate the Stylus policy and every existing FirefoxPWA extension policy.
+- Assert all six PWA names, URLs and ULIDs.
+- Verify the existing export remains byte-for-byte unchanged.
+- Update `docs/validation.md` with static and disposable-runtime acceptance requirements.
 
-Update README supported hosts and deployment table; clearly separate workstation and BMRC commands. Amend AGENTS.md ownership rules to describe the headless exception without weakening desktop boundaries. Document architecture, application selections, theme coverage, identity overrides, storage and cache policy, rootless runtime entry, site modules, Slurm helpers, Nextflow profile usage, DataLad safety, SSH startup recovery, troubleshooting and rollback in `docs/bmrc-hpc.md`. Update validation documentation with evidence and limitations. Review final diff for secrets, unrelated changes, accidental lock updates and privileged commands. Commit coherent changes on the feature branch and open a PR with summary, tests, remaining blockers and manual acceptance checklist. Do not merge or deploy.
+### Step 5 — Format, evaluate and inspect
 
-## 12. Definition of done and unresolved gates
+- Run the existing `scripts/check-static` suite in the repository's supported development environment.
+- Run `treefmt --ci`.
+- Evaluate/build all three Home Manager host configurations through the existing flake checks.
+- Inspect the generated FirefoxPWA policy file and package output.
+- Review the complete diff for unrelated changes, accidental lock updates, duplicated style assets, profile mutations or weakened tests.
 
-The fourth headless configuration builds with deterministic inputs; the existing three hosts retain behavior; rootless deployment is fail-closed and documented; Bash/Zsh and CLI theming work; the prompt is informative without scheduler polling; Nextflow and DataLad integrate safely; storage and identity are configurable; CI and documentation cover the new profile. Actual BMRC readiness additionally requires verified policy permission, compatible shared storage, rootless executable visibility across nodes, successful activation/rollback, and site-compliant scientific runtime tests. These remain unverified at plan creation. If a gate fails, report the specific blocker and safe alternatives rather than claiming full deployment support.
+### Step 6 — Runtime acceptance
+
+- Use a disposable Kubuntu test environment, not a user's working profile.
+- Verify Stylus is installed automatically in FirefoxPWA.
+- Verify the AMO add-on ID and version from the browser's add-ons manager or runtime diagnostics.
+- Manually import `~/.config/stylus/import.json` through Stylus Manager in the FirefoxPWA profile.
+- Verify all 136 styles exist and are enabled, with Latte/Mocha/Peach selections and original update URLs.
+- Verify styles apply on representative supported websites.
+- Confirm regular Firefox's profile and installed styles remain independent and untouched.
+- Confirm all six PWA applications still launch and existing extensions remain functional.
+- Record graphical checks separately from CI results.
+
+## 6. Verification and acceptance
+
+### Static/CI acceptance
+
+- Stylus is declared in FirefoxPWA's own runtime policy.
+- The AMO add-on ID and installation source are validated.
+- All existing FirefoxPWA extension IDs, installation modes and URLs remain present and unchanged.
+- Existing PWA profile and all six site ULIDs, names and URLs remain unchanged.
+- The FirefoxPWA toolbar patch remains present and is applied after the policy setup.
+- The existing Stylus JSON export retains its original Git blob hash and contains exactly 136 Catppuccin styles.
+- The regular Firefox Stylus installation and asset deployment remain unchanged.
+- All existing static checks, formatters and Home Manager evaluations/builds pass.
+
+### Disposable FirefoxPWA runtime acceptance
+
+On a disposable Kubuntu test environment:
+
+1. Start FirefoxPWA and verify Stylus is installed automatically.
+2. Verify the add-on ID and extension version from Firefox's add-ons manager or runtime diagnostics.
+3. Manually import the existing JSON through Stylus Manager.
+4. Verify all 136 expected styles exist and are enabled, with Latte/Mocha/Peach selections and original update URLs.
+5. Verify imported styles apply on representative supported websites.
+6. Restart the PWA runtime and confirm the imported styles persist.
+7. Confirm regular Firefox's profile and installed styles remain independent and untouched.
+8. Confirm the six configured PWA applications still launch and the existing extensions remain functional.
+9. Record all manual graphical checks separately from CI results.
+
+### Final review gate
+
+The feature is complete when declarative Stylus installation, documented manual import, static validation and disposable FirefoxPWA runtime acceptance have passed. Manual import is an intentional part of the approved feature scope; automatic provisioning is not claimed or implemented.
+
+## 7. Upstream references
+
+- PWAsForFirefox project: https://github.com/filips123/PWAsForFirefox
+- PWAsForFirefox installation directories: https://pwasforfirefox.filips.si/resources/installation-directories/
+- PWAsForFirefox console guide and profile separation: https://pwasforfirefox.filips.si/user-guide/console/
+- PWAsForFirefox FAQ: https://pwasforfirefox.filips.si/help/faq/
+- Home Manager FirefoxPWA module: https://github.com/nix-community/home-manager/blob/master/modules/programs/firefoxpwa.nix
+- Home Manager extension installation discussion: https://github.com/nix-community/home-manager/issues/8538
+- Stylus source: https://github.com/openstyles/stylus
+- Stylus FAQ and storage/import guidance: https://github.com/openstyles/stylus/wiki/FAQ
+- Stylus manager import guidance: https://github.com/openstyles/stylus/wiki/Manager
+- Mozilla Firefox ExtensionSettings policy: https://firefox-admin-docs.mozilla.org/reference/policies/extensionsettings/
+- Mozilla distribution add-on deployment: https://support.mozilla.org/en-US/kb/deploying-firefox-with-extensions
+- Stylus AMO listing: https://addons.mozilla.org/firefox/addon/styl-us/
+
+

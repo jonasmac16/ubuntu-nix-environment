@@ -41,8 +41,8 @@ connectivity in a real session. No live host checks were run for this change.
 ## Firefox customization
 
 Edit home/applications/firefox/userChrome.css for browser UI styles and
-userContent.css for page styles. The initial files are intentionally empty
-apart from comments. All hosts enable legacy stylesheets and can set
+userContent.css for page styles. Cascade supplies layout; userContent.css is intentionally comment-only.
+Firefox Color owns the browser palette independently of desktop flavour. All hosts enable legacy stylesheets and can set
 desktop.firefox.preferences in common.nix or individual host files.
 
 For example, in the appropriate host module:
@@ -57,15 +57,11 @@ desktop.firefox = {
 ```
 
 Find the existing profile's Root Directory in about:profiles. Leave
-profilePath null until ready to manage profile registration: Home Manager
-will otherwise generate profiles.ini and user.js and link the two CSS
-files. Back up profiles.ini and any existing user.js and CSS, close Firefox,
-and move conflicting files aside after reviewing their contents. Do not
-rename or delete the existing profile directory. Multiple registered
-profiles require adapting the native programs.firefox.profiles definition
-before opting in. Preferences are applied as changeable policy defaults
-even without profile management; with profile management they are also
-applied at startup via user.js. Restart Firefox after changes.
+profilePath null for safe discovery of an existing registered profile, or
+select an eligible relative profile explicitly. Home Manager links only the
+two CSS files and never generates profiles.ini or user.js. Back up affected
+CSS outside Git, close Firefox, and resolve foreign CSS conflicts manually.
+Preferences are changeable policy defaults. Restart Firefox after changes.
 
 ## Krohnkite gaps
 
@@ -81,10 +77,21 @@ verify these option names against the installed script's config schema.
 All hosts install Tridactyl from Mozilla Add-ons and expose the pinned
 tridactyl-native messenger to Firefox through Home Manager. No curl-based
 native installer is required. Edit home/applications/firefox/tridactylrc
-for custom mappings and settings; the initial file preserves defaults.
+for custom mappings and settings. The managed default is `set newtab about:blank`;
+this changes the destination, not the signed extension's manifest override.
+The owner reported Firefox 161.0 and Tridactyl 1.25.1 Carpenter; see the
+[versioned new-tab documentation](https://github.com/tridactyl/tridactyl/blob/1.25.1/src/static/newtab.md).
+The pinned native messenger is 0.4.1. The installed signed manifest and live
+behaviour still require verification. On restricted pages use Ctrl+Comma to
+reach Tridactyl. Firefox Color selection remains user-managed.
 After activation restart Firefox, open Tridactyl and run `:native` to check
 native messaging, then `:source` to load the managed configuration. Back
 up an existing ~/.config/tridactyl/tridactylrc before activation if present.
+After sourcing, test Ctrl+T, the new-tab button, :tabopen with and without a URL,
+and the default new-tab mapping. Verify restart and repeat activation. Sourcing
+may restore the managed default after a user changes it; rollback requires
+restoring the prior setting, not just removing the rc line. Home Manager does
+not itself source extension state.
 Native messaging enables local operations requested by the extension; only
 add trusted commands to the configuration. Live testing is still required.
 
@@ -165,3 +172,215 @@ matching depends on FirefoxPWA and Plasma and must be checked live.
 ## Appearance and theming
 
 The shared Catppuccin palette, application coverage, browser extension setup and outstanding KDE/SDDM safety gates are documented in catppuccin-theming.md.
+
+
+## Application-local GPU acceleration
+
+Kubuntu owns the display stack. Independent Nix Firefox and FirefoxPWA use
+Home Manager's pinned nixGL Mesa wrapper; Vulkan and global GPU integration
+remain disabled. The PWA CLI passes its environment to the selected browser
+runtime, including an existing user runtime. No profile migration is needed.
+The nixGL input follows the root nixpkgs pin; flake-utils and its systems input
+are transitive dependencies.
+
+For future applications, prefer distro packages for KDE-integrated software;
+never wrap Plasma or KWin. Measure the actual renderer and representative
+workload before wrapping independent OpenGL/EGL, WebGL, Electron or JavaFX/JOGL
+applications. Blender, Krita, CAD viewers and Chromium are examples to assess,
+not installation requests. Use `config.lib.nixGL.wrap` only where justified,
+preserving final package customization, desktop entries and writable state.
+Enable Vulkan only for a demonstrated need and verify device selection.
+VA-API requires separate codec and video-engine testing; CUDA, OpenCL and
+container compute are outside this mechanism. Never use NVIDIA offload here.
+Recheck after pin updates and roll back to the previous Home Manager generation
+if needed, without deleting profiles or application data.
+
+### Application-local GPU acceleration audit (laptop-xps, 2026-12)
+
+Evidence-based dispositions from the completed Phase 8 trials on the physical
+laptop-xps host (Intel Arc 130V/140V, xe, renderD128, Mesa 26.3.1 via the
+pinned nixGL Mesa wrapper). Cycle deltas are DRM fdinfo render (RCS) counters
+on a matched drm client id and process identity, before/after ~15 s of
+identical owner-performed UI activity; they prove client GPU execution, not
+exact feature acceleration or speedup. CI cannot prove any of this.
+
+| Application | Baseline (unwrapped) | Wrapped/integrated trial | Disposition |
+| --- | --- | --- | --- |
+| Firefox + FirefoxPWA | software/WebRender fallback | nixGL Mesa; accepted on XPS | wrapped (Phase 6) |
+| Zotero 10.0.9 | no GL maps or render FDs; EGL failures | Mesa/GLVND loaded, renderD128, RCS +15.5M; owner passed all seven checks | wrapped via `config.lib.nixGL.wrap pkgs.zotero` |
+| Obsidian 1.15.1 | EGL init fails (`Failed to get system egl display`), GPU process exits, software fallback | Mesa 26.3.1 EGL, client 330, RCS +19.5M; faster heading rendering reported | wrapped via `programs.obsidian.package` |
+| VS Code 1.148.0 | `code --status`: every GPU feature software, GPU0 vendor/device 0x0000, no DRI FD | ANGLE (Intel, Mesa Intel(R) Graphics (LNL), OpenGL ES 3.2 Mesa 26.3.1) ACTIVE; client 357, RCS +55M over scroll/split/terminal flood | wrapped via `programs.vscode.package` |
+| Fiji 20250514-1117 | 3D Viewer fails: JogAmp `libnativewindow_x11.so` cannot load `libXxf86vm.so.1`; nixGL-only also fails (no GL profiles) | libxxf86vm 1.1.7 launcher prefix composed with the nixGL Mesa wrapper: viewer + zoom restored, RCS +69.9M (carried-forward trial) | dependency + Mesa wrapper in `imaging.nix` |
+| QuPath 0.7.0 | JavaFX ES2 pipeline fails to load `libprism_es2.so` (missing `libXxf86vm.so.1` inside FHS), silent software fallback | inside-FHS fix (libxxf86vm + mesa in targetPkgs, Mesa driver paths in the FHS profile): GLX context, client 379, RCS +50.6M over pan/zoom/annotation | FHS env fixed inside its boundary; pinned binary/launcher/desktop entry unchanged |
+| Spotify 1.2.95.453 (Spicetify Catppuccin) | app itself passes `--use-gl=disabled`; render node open but 0 cycles during the workload; slow view transitions reported by owner | not run: nixGL cannot re-enable a client-side switch, and the pinned spicetify module's `createdPackages`/`spicedSpotify` are read-only with no final-output wrap hook | retained unwrapped (upstream-intended software rendering); re-evaluate only if upstream enables GPU rendering |
+| Bitwarden Desktop 2026.11.0 | upstream `app.disableHardwareAcceleration()`: GPU process has `--use-gl=disabled`, no DRI FDs; locked UI renders fine | not run: upstream design; wrapping would not change the app's choice and risks its patched internal references/native messaging | retained unwrapped; core-dump restriction and CLI preserved |
+
+Regression checks live in the flake's `wrapped-apps-${host}` checks:
+wrapped bins route through `nixGLCombinedWrapper-Intel`, Zotero's
+insecure-ESR exception stays the exact single-entry list (Firefox policy
+preservation itself is guarded by the pre-existing `graphics-${host}`
+checks), Fiji's launcher chain carries the libxxf86vm prefix after the nixGL
+setup, QuPath's FHS rootfs contains libXxf86vm and the Mesa DRI drivers with
+the profile exports, Obsidian/VS Code stay research/all-host scoped as
+before, Spotify and Bitwarden stay unwrapped, and Bitwarden keeps
+`ulimit -c 0`. Zotero's MIME/scheme handlers are declared unchanged in
+`home/applications/firefox/default.nix` but are not separately asserted by
+these checks. The existing `graphics-${host}` and runtime-ownership checks
+still guard the global boundaries: no session-wide graphics variables, no
+desktop runtime changes, the single sanctioned Panel Colorizer exception
+unchanged.
+
+Limitations and outstanding live acceptance (run on the real hosts, never
+claimed from CI): workstation-orcrb and laptop-xps-2in1 application trials
+not yet performed; Zotero exact WebRender backend and external-handler
+environment isolation; Obsidian obsidian-cli through the wrapped package and
+writable-state regressions; VS Code Settings Sync/CLI; Fiji clean shutdown,
+plugin/updater behavior and exact JOGL context renderer; QuPath JVM identity
+and diagnostic flags; browser/PWA codec and video-engine acceptance from the
+root plan. VA-API is a separate video path and was not part of these trials.
+CUDA/OpenCL/compute GPU use is out of scope for this mechanism.
+
+Rollback: the changes are confined to `home/applications/{imaging.nix,
+firefox/default.nix, productivity.nix, development.nix}` plus the focused
+flake checks and this documentation. `git revert` those edits, rebuild and
+activate the previous Home Manager generation (`./scripts/apply <host>
+--home-only`), then restart the affected applications; profiles, vaults,
+Zotero databases, PWA data and other writable application state are never
+touched. No system/driver changes are involved, so no system rollback is
+required. Recheck launcher/MIME routing after any rollback or pin update.
+
+
+## LibreOffice, Zotero and language support
+
+LibreOffice is installed as a shared Home Manager application on
+`workstation-orcrb`, `laptop-xps` and `laptop-xps-2in1` through
+`home/applications/libreoffice.nix`. It uses `pkgs.libreoffice-qt` for
+the standalone Qt application build. Kubuntu continues to own Plasma, Qt,
+Mesa/OpenGL and the system graphics stack. The existing Writing/Work
+workspace profiles and LibreOffice window-class aliases already cover the
+suite, so they are not duplicated here.
+
+Hunspell spell dictionaries are provided by
+`pkgs.hunspellDicts.de_DE` (German, Germany) and
+`pkgs.hunspellDicts.en_GB-ize` (British English, `-ize` spelling).
+Do not add `en_GB-ise`: both British variants install the same `en_GB`
+dictionary filename. LibreOffice's pinned default language resources
+already include German and British English. Select the required language
+for text or paragraphs in Writer; no global document language is forced.
+
+### Local grammar-checker status
+
+WritingTool 26.10 is the selected candidate for local/offline grammar
+checking. Upstream says it requires Java 17 or later and LibreOffice 24.2
+or later, and runs locally without a network connection by default. The
+pinned LibreOffice recipe meets the documented LibreOffice minimum and
+builds with Java support enabled by default.
+
+**WritingTool 26.10 is pinned and staged, but is not automatically
+registered.** The fixed official `.oxt` URL is
+`https://writingtool.org/writingtool/releases/WritingTool-26.10.oxt`.
+The SHA-256 supplied for this artifact is
+`22002f803654856f78e16e72b18905e32f92184d83db3a08f7557b496de29eae`;
+Nix `fetchurl` enforces it when the artifact is fetched, and the build fails
+if the downloaded bytes do not match. The artifact is staged at
+`~/.local/share/writingtool/WritingTool-26.10.oxt`.
+
+Install it once for the current LibreOffice user through **Tools → Extension
+Manager → Add**, select the staged `.oxt` file, and choose the user
+installation (not a system-wide installation). Restart LibreOffice Writer.
+Home Manager only stages a read-only store-backed file; it does not register
+the extension, edit `registrymodifications.xcu`, or mutate the LibreOffice
+user profile. To remove the registered extension, use Extension Manager;
+removing the Nix package alone only removes the staged artifact.
+
+WritingTool's upstream default is local/offline and does not exchange
+document text over the network. The upstream LanguageTool language list
+includes English (GB) and German (Germany). The exact embedded rule modules,
+effective Java 17+ runtime, local operation with network access disabled,
+and grammar behaviour for both locales still require verification in the
+real Writer session. Do not substitute the public LanguageTool service or
+enable a remote endpoint. Grammar support is not considered accepted until
+those tests pass.
+
+
+### Zotero Writer integration
+
+Zotero remains the existing `pkgs.zotero` installation with its profile,
+database, attachments and credentials user-managed. After LibreOffice is
+available, perform the one-time integration from Zotero:
+
+1. Open **Settings → Cite → Word Processors**.
+2. Select **Install LibreOffice Add-in** (or reinstall it if an existing
+   integration is broken).
+3. Restart LibreOffice Writer.
+4. Confirm the Zotero toolbar/menu appears, then insert a test citation
+   and bibliography and refresh them after reopening the document.
+
+LibreOffice's pinned Nixpkgs build has Java support enabled by default.
+The effective Java runtime must still be confirmed in a real session;
+do not add another JDK or modify `JAVA_HOME` pre-emptively. See Zotero's
+[manual installation instructions](https://www.zotero.org/support/word_processor_plugin_manual_installation).
+
+### Graphics and validation boundary
+
+No NixGL wrapper is included. `targets.genericLinux.gpu.enable` remains
+disabled, and Kubuntu continues to provide the graphics driver interface.
+A NixGL decision requires a reproducible graphics-driver interoperability
+failure on a real host; a missing library, Java runtime, font or Qt plugin
+is not sufficient evidence.
+
+Build-time validation should run `scripts/check-static`, formatting and
+`nix flake check` for all three Home Manager configurations. Live validation
+is separate: launch Writer, Calc and Impress in each Kubuntu Plasma Wayland
+session; test file dialogs, rendering, document round-trips, spelling,
+grammar with network access disabled, Java and Zotero citation insertion,
+and record the unwrapped graphics result per host. No graphical host tests
+are claimed by this repository change.
+
+
+## Catppuccin LibreOffice application colours
+
+The LibreOffice appearance assets are vendored from
+[catppuccin/libreoffice](https://github.com/catppuccin/libreoffice) at
+upstream commit `ffcbb74525eb2837b214cd5a3f2570eb7b1f3dc0` (MIT licensed).
+The Peach-accent `.soc` palette and `.xcu` application-colour scheme are
+staged for the selected desktop flavour: Latte, Frappé, Macchiato or Mocha.
+The accent follows the existing Catppuccin Peach desktop accent.
+
+Home Manager stages the selected assets and
+`~/.local/share/catppuccin-libreoffice/apply-theme.py`; it does not modify
+the LibreOffice profile during activation. To apply the theme for the first
+time:
+
+1. Open LibreOffice and go to **Tools → Options → LibreOffice → Appearance**.
+2. Enable **Enable application theming**, if it is not already enabled.
+   This allows LibreOffice to create its user-owned
+   `registrymodifications.xcu` file.
+3. Close every LibreOffice window.
+4. Run:
+
+   ```sh
+   python3 ~/.local/share/catppuccin-libreoffice/apply-theme.py
+   ```
+
+The helper copies the selected `.soc` palette into the active LibreOffice
+profile `user/config` directory and appends only the selected Catppuccin
+application-colour `.xcu` item to `registrymodifications.xcu`. It validates
+both XML inputs, creates a timestamped backup, preserves all existing
+registry entries and original bytes, and is idempotent. It refuses to guess
+when multiple LibreOffice profiles exist; pass `--profile-dir` to select
+one. It does not replace the registry file or change the application-theming
+toggle. Do not run it while LibreOffice is open.
+
+Restart LibreOffice and select **Catppuccin <flavour> - peach** under
+**Tools → Options → LibreOffice → Appearance** / application colours.
+The `.soc` file supplies the named palette for drawing and chart colours.
+A later desktop flavour change stages a different asset pair; rerun the
+helper with LibreOffice closed to register that flavour. Previously
+registered Catppuccin schemes remain available for selection.
+
+The upstream installer script is deliberately not used because it rewrites
+`registrymodifications.xcu`. This repository uses the upstream assets but a
+narrow, user-invoked merge to protect unrelated LibreOffice preferences.
+The vendored upstream MIT licence is at
+`home/applications/libreoffice-theme/LICENSE`.

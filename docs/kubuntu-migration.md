@@ -274,3 +274,5 @@ effect package, and reboot/log out as required before retrying. The updater
 never forces held or phased packages. APT, kernel and Git changes require
 their own recovery procedure; Home Manager generation rollback affects only
 the user profile.
+
+For KRunner and workspace navigation migration and rollback, follow the [navigation acceptance procedure](validation.md#krunner-and-workspace-navigation-acceptance).

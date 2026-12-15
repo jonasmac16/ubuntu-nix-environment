@@ -583,3 +583,5 @@ and archive phasing, PPAs, host profiles and package timing prevent an exact
 package-version parity claim. A matching subset of version diagnostics is
 not CI parity. See [validation](validation.md) and
 [automated updates](flake-updates.md).
+
+KRunner is the default shortcut launcher; Wofi remains installed and manually launchable. Workspace history is provided by a pinned data-only KWin script. See [navigation acceptance](validation.md#krunner-and-workspace-navigation-acceptance).

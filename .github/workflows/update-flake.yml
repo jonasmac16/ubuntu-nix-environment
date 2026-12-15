@@ -133,6 +133,22 @@ jobs:
               hostname: 192.0.2.10
               user: ci-integration
               port: 2222
+            ci-bmrc-one:
+              hostname: 192.0.2.11
+              user: ci-integration
+            ci-bmrc-two:
+              hostname: 192.0.2.12
+              user: ci-integration
+              port: 2223
+            ci-three-bmrc:
+              hostname: 192.0.2.13
+              user: ci-integration
+            ci-four-bmrc-test:
+              hostname: 192.0.2.14
+              user: ci-integration
+            ci-other:
+              hostname: bmrc.example.invalid
+              user: ci-integration
           vault_home_wifi_ssid: "CI-Home-Network"
           vault_home_wifi_password: "not-a-real-home-password"
           vault_work_wifi_ssid: "CI-Work-Network"

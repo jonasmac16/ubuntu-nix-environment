@@ -1,6 +1,6 @@
 # Kubuntu Nix Environment
 
-Reproducible Kubuntu 26.04 LTS (amd64) workstations using Ansible for system provisioning and Nix/Home Manager for user configuration. Kubuntu retains ownership of Plasma, KWin and the system runtime.
+Reproducible Kubuntu 26.04 LTS (amd64) workstations using Ansible for system provisioning and Nix/Home Manager for user configuration. Kubuntu retains ownership of Plasma, KWin and the system runtime. The separate headless BMRC HPC profile uses rootless Nix/Home Manager without Ansible or desktop components.
 
 ## Supported hosts
 
@@ -9,8 +9,19 @@ Reproducible Kubuntu 26.04 LTS (amd64) workstations using Ansible for system pro
 | `workstation-orcrb` | Intel display GPU, NVIDIA RTX 5060 Ti compute | research |
 | `laptop-xps` | Dell XPS 13 9350, Intel IPU7 camera | research |
 | `laptop-xps-2in1` | Dell XPS 13 7390 convertible | minimal |
+| `bmrc-hpc` | BMRC x86_64 Linux cluster (logical host) | headless CLI |
 
-## First deployment
+## BMRC HPC deployment
+
+Follow the [BMRC runbook](docs/bmrc-hpc.md) for approved storage, bootstrap,
+local settings and acceptance gates. Use `scripts/bootstrap-hpc`,
+`scripts/apply-hpc`, `scripts/enter-hpc` and `scripts/tmux-hpc` rather than
+the Kubuntu deployment commands below. Maintenance (`update-hpc`,
+`rollback-hpc`, `gc-hpc`) requires an approved Slurm allocation and all
+managed sessions closed. Nextflow and DataLad remain in site/shared Conda
+environments. The HPC profile is not an Ansible inventory host.
+
+## First deployment (Kubuntu)
 
 Start with a working Kubuntu 26.04 desktop, an administrator account named `jonas`, the matching local hostname and a tested fallback login (second admin account and TTY). For the retired Nix-Plasma setup, complete the [migration runbook](docs/kubuntu-migration.md) first.
 
@@ -56,10 +67,11 @@ Catppuccin is the shared desktop palette. The default is **Mocha** with Peach ac
 
 | Shortcut | Action |
 | --- | --- |
-| Meta+D | Wofi application launcher |
-| Meta+Return | Konsole |
+| Meta+D | KRunner application launcher |
+| Meta+Return | Alacritty |
 | Meta+E / B | Dolphin / browser |
-| Alt+F2 / Meta+S | KRunner |
+| Alt+F2 | General KRunner |
+| Meta+S | KRunner file search |
 | Meta+Space | Toggle floating |
 | Meta+Q / F | Close / maximize window |
 | Meta+J / K | Next / previous window |
@@ -70,10 +82,11 @@ Catppuccin is the shared desktop palette. The default is **Mocha** with Peach ac
 | Meta+I / Meta+Ctrl+D | Increase / decrease master count |
 | Meta+Alt+1 through 9 | Select tiling layout |
 | Meta+Alt+L | Cycle layout |
-| Meta+1 through 9, 0 (active desktops only) | Switch desktop |
+| Meta+1 through 9, 0 (active desktops only) | Switch desktop; repeat to return to last-used desktop |
 | Meta+Shift+1 through 9, 0 (active desktops only) | Move window and follow |
 | Meta+Ctrl+1 through 9, 0 (active desktops only) | Move window without following |
 | Meta+Tab / Meta+Shift+Tab | Next / previous desktop |
+| Meta+Z | Toggle last-used desktop |
 | Meta+Print / Meta+Shift+Print | Full / region screenshot |
 
 See [architecture](docs/architecture.md#desktop-and-workspaces) for workspace templates and configuration locations.
@@ -110,6 +123,7 @@ Passing CI does not certify a live Plasma session or physical hardware.
 
 | Document | Scope |
 | --- | --- |
+| [BMRC HPC deployment](docs/bmrc-hpc.md) | Rootless runtime, maintenance and live acceptance |
 | [Architecture and workings](docs/architecture.md) | Design, modules, runtime integration, hardware and detailed operational notes |
 | [Migration runbook](docs/kubuntu-migration.md) | Clean installation, legacy migration and rollback |
 | [Application modules](docs/application-modules.md) | Applications and host selection |

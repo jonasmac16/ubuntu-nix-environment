@@ -24,6 +24,23 @@ This repository is a public, reproducible Kubuntu 26.04 LTS workstation configur
 - Ansible is run locally on the target host. Keep bootstrap and apply paths transparent, idempotent, and based on plain shell scripts rather than a new task-runner framework.
 - Verify version-sensitive Nix, Home Manager, Ansible, or application options against the pinned/current upstream behavior instead of relying on memory.
 
+## BMRC HPC boundary
+
+- The logical `bmrc-hpc` host is a separate unprivileged CLI-only Home Manager
+  composition; never import the desktop profile or add it to Ansible inventories.
+- Use only the dedicated HPC scripts and approved cluster storage/runtime.
+  No sudo, APT, system services, login-shell changes or forced dotfile replacement.
+  Native Slurm, modules, Git, tmux and Apptainer remain authoritative; scientific
+  environments are external shared Conda environments.
+- Preserve the pinned launcher digest and explicit local identity. Never commit
+  real account paths or settings. No scheduler polling from prompt startup.
+- Managed interactive sessions hold shared POSIX locks and mount the store
+  read-only. Maintenance requires an approved Slurm allocation, exclusive lock
+  and no surviving managed processes. Use selective `gc-hpc` only; do not run
+  unrestricted Nix GC or delete store paths manually.
+- See `docs/bmrc-hpc.md` for live acceptance and remaining limitations. CI does
+  not certify live cluster behaviour.
+
 ## Secrets
 
 - Never commit passwords, tokens, keys, Bitwarden exports/sessions, `.env` secrets, or decrypted credentials. `.gitignore` is not a security boundary.

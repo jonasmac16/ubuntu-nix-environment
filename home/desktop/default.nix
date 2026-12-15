@@ -12,6 +12,7 @@
   imports = [
     ./theme.nix
     ./appearance.nix
+    ./krunner.nix
     ./kde-theme.nix
     ./extensions.nix
     ./startup.nix
@@ -19,6 +20,7 @@
     ./alacritty.nix
     ./panels.nix
     ./kwin/keybindings.nix
+    ./kwin/desktop-auto-back-and-forth.nix
     ./kwin/rounded-corners.nix
     ./kwin/workspaces.nix
     ./kwin/move-follow.nix

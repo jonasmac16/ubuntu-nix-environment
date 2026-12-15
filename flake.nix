@@ -3,6 +3,10 @@
 
   inputs = {
     nixpkgs.url = "git+https://github.com/NixOS/nixpkgs?ref=nixpkgs-unstable&shallow=1";
+    nixGL = {
+      url = "github:nix-community/nixGL/4306ae1d15adf3d386f1462b330d4f2648404711";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     home-manager = {
       url = "git+https://github.com/nix-community/home-manager?ref=master";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -15,6 +19,10 @@
     spicetify-nix = {
       url = "github:Gerg-L/spicetify-nix/a14e0837b28bfcb8ba2fffde0f8d74a114a54cc9";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+    desktop-auto-back-and-forth = {
+      url = "github:Sporif/desktop-auto-back-and-forth/57a32e26c0389f5f1331a5f5435b7bc143d5b8dc";
+      flake = false;
     };
     kwin-scripts = {
       url = "git+https://gitlab.com/carmanaught/kwin-scripts.git?rev=eb3dd9bcc0276d6a36bab8fb49fc2e061f9ac874";
@@ -38,11 +46,13 @@
     {
       self,
       nixpkgs,
+      nixGL,
       home-manager,
       plasma-manager,
       spicetify-nix,
       nokara-source,
       kwin-scripts,
+      desktop-auto-back-and-forth,
       window-title,
     }:
     let
@@ -99,9 +109,11 @@
           inherit pkgs;
           extraSpecialArgs = {
             inherit hostname;
+            nixGLPackages = nixGL.packages;
             spicePkgs = spicetify-nix.legacyPackages.${system};
             windowTitleSource = window-title;
             kwinScriptsSource = kwin-scripts;
+            desktopAutoBackAndForthSource = desktop-auto-back-and-forth;
             nokaraSource = nokara-source;
           };
           modules = [
@@ -161,6 +173,144 @@
             }) (builtins.attrNames (import ./home/desktop/catppuccin-palette.nix))
           ) (hosts ++ [ "bmrc-hpc" ])
         )
+        ++ map (host: {
+          name = "navigation-${host}";
+          value =
+            let
+              plasma = self.homeConfigurations.${host}.config.programs.plasma;
+              count = if host == "laptop-xps-2in1" then 4 else 10;
+              keys = plasma.shortcuts.kwin;
+            in
+            assert builtins.length plasma.kwin.virtualDesktops.names == count;
+            assert builtins.all (n: keys."Switch to Desktop ${toString n}" == [ ]) (nixpkgs.lib.range 1 10);
+            assert builtins.all (
+              n:
+              keys."Switch to Desktop ${toString n} (AutoBackAndForth)"
+              == (if n > count then [ ] else "Meta+${if n == 10 then "0" else toString n}")
+            ) (nixpkgs.lib.range 1 10);
+            assert keys."Toggle Last Used Desktop" == "Meta+Z";
+            assert plasma.krunner.position == "center";
+            assert
+              plasma.shortcuts."org.kde.krunner.desktop"._launch == [
+                "Meta+D"
+                "Alt+F2"
+              ];
+            assert plasma.hotkeys.commands.launch-search.command == "/usr/bin/krunner --runner baloosearch";
+            assert !(plasma.hotkeys.commands ? launch-wofi);
+            pkgs.runCommand "navigation-${host}" { } "touch $out";
+        }) hosts
+        ++ map (host: {
+          name = "graphics-${host}";
+          value =
+            let
+              cfg = self.homeConfigurations.${host}.config;
+              gl = cfg.targets.genericLinux.nixGL;
+              sites = cfg.programs.firefoxpwa.profiles."01J00000000000000000000000".sites;
+              research = host != "laptop-xps-2in1";
+            in
+            assert cfg.targets.genericLinux.enable;
+            assert !cfg.targets.genericLinux.gpu.enable;
+            assert gl.defaultWrapper == "mesa";
+            assert !gl.vulkan.enable;
+            assert gl.packages.${system}.nixGLIntel.drvPath == nixGL.packages.${system}.nixGLIntel.drvPath;
+            assert cfg.programs.firefox.configPath == ".mozilla/firefox";
+            assert cfg.programs.firefox.policies.DisableAppUpdate;
+            assert cfg.programs.firefox.policies.ExtensionSettings ? "zotero@chnm.gmu.edu";
+            assert builtins.length (builtins.attrNames sites) == 6;
+            assert cfg.programs.vscode.enable == research;
+            pkgs.runCommand "graphics-${host}" { } ''
+              grep -q nixGLCombinedWrapper-Intel ${cfg.programs.firefox.finalPackage}/bin/firefox
+              grep -q nixGLCombinedWrapper-Intel ${cfg.programs.firefoxpwa.package}/bin/firefoxpwa
+              test -x ${cfg.programs.firefoxpwa.package}/share/firefoxpwa/runtime/firefox
+              touch "$out"
+            '';
+        }) hosts
+        ++ map (host: {
+          name = "wrapped-apps-${host}";
+          value =
+            let
+              cfg = self.homeConfigurations.${host}.config;
+              research = host != "laptop-xps-2in1";
+              byName = prefix: builtins.filter (p: nixpkgs.lib.hasPrefix prefix (p.name or "")) cfg.home.packages;
+              byExact = name: builtins.filter (p: p.name == name) cfg.home.packages;
+              zotero = nixpkgs.lib.head (byName "zotero-");
+              fiji = nixpkgs.lib.head (byName "fiji-");
+              qupath = nixpkgs.lib.head (byExact "qupath");
+              bitwarden = nixpkgs.lib.head (byName "bitwarden-desktop-");
+              spiced = cfg.programs.spicetify.spicedSpotify;
+              zoteroWrapped = cfg.lib.nixGL.wrap pkgs.zotero;
+              obsidianWrapped = cfg.lib.nixGL.wrap pkgs.obsidian;
+              vscodeWrapped = cfg.lib.nixGL.wrap pkgs.vscode;
+            in
+            # Application-local Mesa integration, verified on the physical
+            # hosts per docs/application-modules.md. Wrapped packages keep
+            # their original names, so identity is asserted by derivation and
+            # the launcher scripts are inspected for the routing itself.
+            # Name-prefix filters, the ESR string and the launcher-path
+            # regexes below intentionally fail loudly on every nixpkgs/ESR pin
+            # bump: update them in lockstep with the pin when they break.
+            assert pkgs.config.permittedInsecurePackages == [ "firefox-esr-140-bin-unwrapped-140.17.0esr" ];
+            assert zotero.drvPath == zoteroWrapped.drvPath;
+            assert builtins.length (byName "zotero-") == 1;
+            assert cfg.programs.obsidian.package.drvPath == obsidianWrapped.drvPath;
+            assert builtins.any (p: p.drvPath == obsidianWrapped.drvPath) cfg.home.packages;
+            assert research -> cfg.programs.vscode.package.drvPath == vscodeWrapped.drvPath;
+            assert research -> builtins.length (byName "fiji-") == 1;
+            assert research -> builtins.length (byExact "qupath") == 1;
+            assert !research -> byName "fiji-" == [ ];
+            assert !research -> byExact "qupath" == [ ];
+            # The final Spicetify client and Bitwarden stay unwrapped by
+            # evidence-backed decision: the apps disable GPU rendering
+            # themselves and no wrapper may change that.
+            assert builtins.any (p: p.drvPath == spiced.drvPath) cfg.home.packages;
+            assert builtins.length (byName "bitwarden-desktop-") == 1;
+            pkgs.runCommand "wrapped-apps-${host}" { } ''
+              set -eu
+              # Zotero: the single launcher routes through the pinned Mesa
+              # wrapper and keeps its desktop entry and URL forwarding.
+              grep -q nixGLCombinedWrapper-Intel ${zotero}/bin/zotero
+              grep -q 'Exec=zotero' ${zotero}/share/applications/zotero.desktop
+              # Obsidian: the native module's GUI and CLI bins both route
+              # through Mesa; no duplicate unwrapped package exists.
+              grep -q nixGLCombinedWrapper-Intel ${obsidianWrapped}/bin/obsidian
+              grep -q nixGLCombinedWrapper-Intel ${obsidianWrapped}/bin/obsidian-cli
+              # Spotify: the final themed client stays unwrapped. Guard the
+              # file's existence so a future spicetify output-layout change
+              # fails this check instead of passing silently.
+              test -e ${spiced}/bin/spotify
+              if grep -q nixGLCombinedWrapper-Intel ${spiced}/bin/spotify; then
+                echo "unexpected nixGL wrap in the final themed Spotify client" >&2
+                exit 1
+              fi
+              # Bitwarden: unwrapped and its core-dump restriction intact.
+              if grep -q nixGLCombinedWrapper-Intel ${bitwarden}/bin/bitwarden; then
+                echo "unexpected nixGL wrap in Bitwarden Desktop" >&2
+                exit 1
+              fi
+              grep -q 'ulimit -c 0' ${bitwarden}/bin/bitwarden
+              ${nixpkgs.lib.optionalString research ''
+                # VS Code: research-only, launcher routes through Mesa.
+                grep -q nixGLCombinedWrapper-Intel ${vscodeWrapped}/bin/code
+                # Fiji: the launcher routes through Mesa, and the overridden
+                # original launcher prepends the pinned libxxf86vm library
+                # path after the nixGL setup, matching the successful trial.
+                grep -q nixGLCombinedWrapper-Intel ${fiji}/bin/fiji
+                fiji_orig=$(grep -o '/nix/store/[a-z0-9]*-fiji-[0-9-]*/bin/fiji' ${fiji}/bin/fiji | head -n1)
+                test -n "$fiji_orig"
+                grep -qi 'xxf86vm' "$fiji_orig"
+                # QuPath: the fix lives inside the FHS boundary. The namespace
+                # carries libXxf86vm and the Mesa DRI drivers, and its profile
+                # exports the Mesa driver paths before QuPath runs.
+                rootfs=$(grep -o '/nix/store/[a-z0-9]*-qupath-fhsenv-rootfs' ${qupath}/bin/qupath | head -n1)
+                test -n "$rootfs"
+                test -e "$rootfs/usr/lib64/libXxf86vm.so.1"
+                test -e "$rootfs/usr/lib64/dri/iris_dri.so"
+                grep -q 'LIBGL_DRIVERS_PATH' "$rootfs/etc/profile"
+                grep -q -- '-mesa-' "$rootfs/etc/profile"
+              ''}
+              touch "$out"
+            '';
+        }) hosts
         ++ [
           {
             name = "runtime-ownership";
