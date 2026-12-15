@@ -22,13 +22,21 @@
     custom.slurm = {
       when = true;
       command = "/bin/bash ${../hpc/context.sh} slurm";
-      shell = [ "/bin/bash" "--noprofile" "--norc" ];
+      shell = [
+        "/bin/bash"
+        "--noprofile"
+        "--norc"
+      ];
       format = "[$output](bold teal) ";
     };
     custom.modules = {
       when = "test -n \"$LOADEDMODULES\"";
       command = "/bin/bash ${../hpc/context.sh} modules";
-      shell = [ "/bin/bash" "--noprofile" "--norc" ];
+      shell = [
+        "/bin/bash"
+        "--noprofile"
+        "--norc"
+      ];
       format = "[$output](bold yellow) ";
     };
   };
