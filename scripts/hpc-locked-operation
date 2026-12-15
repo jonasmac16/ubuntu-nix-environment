@@ -7,6 +7,23 @@ shift
 if [[ $operation != bootstrap ]]; then
   verify_launcher
 fi
+activate_generation() {
+  # debug enters the existing writable runtime without nix shell's PATH rewrite.
+  verify_launcher
+  "$BMRC_NIX_PORTABLE" debug /bin/bash -c '
+    set -e
+    export PATH="$1/bin:$PATH"
+    export LC_ALL=C
+    export NIX_CONFIG="${NIX_CONFIG:-}
+use-sqlite-wal = false
+fsync-metadata = true
+sandbox = true"
+    for cmd in nix nix-build nix-env nix-store; do
+      command -v "$cmd" >/dev/null || exit 1
+    done
+    exec "$2/activate"
+  ' bash "$store_dir" "$1"
+}
 apply() {
 local hook=keep
 case "$#" in
@@ -49,7 +66,7 @@ for name in .bashrc .bash_profile .profile .zshrc .zprofile; do
   fi
 done
 # Home Manager must reject collisions; never force or rename existing files.
-nix_hpc shell --no-update-lock-file --max-jobs 0 "$root" -c "$root/activate"
+activate_generation "$root"
 if [[ -L $state/current ]]; then
   ln -sfn -- "$(readlink "$state/current")" "$state/previous"
 fi
@@ -94,7 +111,7 @@ previous=$(readlink "$state/previous")
 current=$(readlink "$state/current")
 root=$(readlink "$previous")
 [[ $root =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid generation"
-nix_hpc shell --max-jobs 0 "$root" -c "$root/activate"
+activate_generation "$root"
 ln -sfn -- "$previous" "$state/current"
 ln -sfn -- "$current" "$state/previous"
 
