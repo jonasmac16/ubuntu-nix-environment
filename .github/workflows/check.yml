@@ -26,6 +26,20 @@ jobs:
         # integration job is claimed here.
         run: bash scripts/check
 
+      - name: Measure minimal HPC runtime closure
+        run: |
+          set -euo pipefail
+          root=$(nix build --no-update-lock-file --no-link --print-out-paths .#homeConfigurations.bmrc-hpc.activationPackage)
+          nix path-info --closure-size --human-readable "$root"
+          bytes=$(nix path-info --json --closure-size "$root" | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          entry = next(iter(data.values())) if isinstance(data, dict) else data[0]
+          print(entry["closureSize"])
+          ')
+          echo "HPC closure: $bytes bytes (2 GiB target)" >> "$GITHUB_STEP_SUMMARY"
+          test "$bytes" -le 2147483648
+
       - name: Publish verified Home Manager closures to Cachix
         if: github.event_name == 'push' && github.ref == 'refs/heads/kubuntu'
         env:

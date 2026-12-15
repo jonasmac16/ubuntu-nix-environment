@@ -20,7 +20,7 @@ experimental-features = nix-command flakes"
 # Publish only deployable runtime roots, not every intermediate build output.
 # Cachix uploads each root's runtime closure and deduplicates shared store paths.
 # Pins retain the two most recent successful generations for each host.
-for host in workstation-orcrb laptop-xps laptop-xps-2in1; do
+for host in workstation-orcrb laptop-xps laptop-xps-2in1 bmrc-hpc; do
   echo "::group::Cache Home Manager closure for ${host}"
   root=$(
     nix build \

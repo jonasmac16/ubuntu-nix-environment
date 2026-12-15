@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$1
+shift
+file="$root/home-files/.config/bmrc-hpc/locale-archive"
+if [[ -r $file ]]; then
+  archive=$(cat "$file")
+  [[ -r $archive ]] || { echo "Missing Nix locale archive" >&2; exit 1; }
+  export LOCALE_ARCHIVE="$archive" LANG=en_GB.UTF-8
+  unset LC_ALL
+else
+  echo "BMRC: active generation has no locale configuration; apply the updated profile when convenient" >&2
+fi
+exec /bin/bash "$@"

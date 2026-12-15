@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+case "$#" in
+  0) set -- --dry-run ;;
+  1) case "$1" in
+    --help|-h) printf '%s\n' 'Usage: gc-hpc [--dry-run | --apply]' 'Default: preview obsolete roots; --apply deletes only registered dead paths.'; exit 0 ;;
+    --dry-run|--apply) ;;
+    *) printf '%s\n' 'Usage: gc-hpc [--dry-run | --apply]' >&2; exit 2 ;;
+  esac ;;
+  *) printf '%s\n' 'Usage: gc-hpc [--dry-run | --apply]' >&2; exit 2 ;;
+esac
+[[ ${BMRC_HPC_SESSION:-0} != 1 ]] || { echo "Exit enter-hpc before maintenance" >&2; exit 1; }
+source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
+accepted
+lock_hpc bash "$repo/scripts/hpc-locked-operation" gc "$@"

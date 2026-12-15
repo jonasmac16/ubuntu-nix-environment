@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ ${BMRC_HPC_SESSION:-0} != 1 ]] || { echo "Exit enter-hpc before starting tmux-hpc" >&2; exit 1; }
+source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
+[[ ${BMRC_RUNTIME_ACCEPTED:-} == yes ]] || die "Runtime acceptance required"
+[[ -L $state/current ]] || die "No active generation"
+[[ -x /usr/bin/tmux ]] || die "Native tmux missing"
+# Keep the socket and initial configuration under wrapper control.
+# Forward ordinary global options and command arguments without re-quoting.
+global=()
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -L*|-S*|-f*) die "tmux-hpc manages its own socket and configuration" ;;
+    -c) [[ $# -ge 2 ]] || die "Missing -c argument"; global+=("$1" "$2"); shift 2 ;;
+    --) shift; break ;;
+    -*) global+=("$1"); shift ;;
+    *) break ;;
+  esac
+done
+if [[ $# == 0 ]]; then
+  set -- new-session -A -s hpc
+fi
+# Existing-server control commands must work without entering the Nix runtime.
+# Refresh configuration on entry/session creation; other commands pass through.
+case $1 in
+  new-session|new|attach-session|attach|a|at|new-window|neww|split-window|splitw) ;;
+  *) exec /usr/bin/tmux -L bmrc-hpc "${global[@]}" "$@" ;;
+esac
+# Home Manager config is a virtual-store symlink; read it via a supervised
+# command and pass its contents to native tmux via a temporary regular file.
+umask 077
+conf=$(mktemp)
+trap 'rm -f -- "$conf"' EXIT
+"$repo/scripts/enter-hpc" -c 'cat "${XDG_CONFIG_HOME:-$HOME/.config}/bmrc-hpc/tmux.conf"' > "$conf"
+# tmux default-command runs in native panes, each with its own shared lock.
+# Quote for the shell and for tmux's configuration parser.
+python3 - "$repo/scripts/enter-hpc" >> "$conf" <<'PY'
+import shlex
+import sys
+command = "exec " + shlex.quote(sys.argv[1])
+print('set -g default-shell /bin/bash')
+print('set -g default-command "' + command.replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$') + '"')
+PY
+# Separate socket from existing native tmux servers. No lock held by server.
+# Skip auto-entry in tmux's outer login shell; explicit default-command enters.
+export BMRC_HPC_SKIP=1
+if /usr/bin/tmux -L bmrc-hpc has-session 2>/dev/null; then
+  /usr/bin/tmux -L bmrc-hpc source-file "$conf"
+fi
+/usr/bin/tmux -L bmrc-hpc -f "$conf" "${global[@]}" "$@"

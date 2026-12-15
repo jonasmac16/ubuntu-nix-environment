@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
+[[ -n ${SLURM_JOB_ID:-} ]] || die "Use an approved allocation for bootstrap"
+umask 077
+create_private_dir "$state"
+lock_hpc bash "$repo/scripts/hpc-locked-operation" bootstrap "$@"

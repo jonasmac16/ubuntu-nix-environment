@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# Internal implementation: invoke only through the POSIX supervisor.
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
+operation=$1
+shift
+if [[ $operation != bootstrap ]]; then
+  verify_launcher
+fi
+activate_generation() {
+  # debug enters the existing writable runtime without nix shell's PATH rewrite.
+  verify_launcher
+  "$BMRC_NIX_PORTABLE" debug /bin/bash -c '
+    set -e
+    source "$3/scripts/hpc-nix-bin"
+    nix_bin=$(find_nix_bin /nix/store 2.20.6)
+    export PATH="$nix_bin:$1/bin:$PATH"
+    export LC_ALL=C
+    export NIX_CONFIG="${NIX_CONFIG:-}
+use-sqlite-wal = false
+fsync-metadata = true
+sandbox = true"
+    for cmd in nix nix-build nix-env nix-store; do
+      command -v "$cmd" >/dev/null || { printf "Missing activation executable: %s (Nix bin: %s)\n" "$cmd" "$nix_bin" >&2; exit 1; }
+    done
+    printf "Activating generation %s using %s\n" "$2" "$nix_bin"
+    exec "$2/activate"
+  ' bash "$store_dir" "$1" "$repo"
+}
+apply() {
+local hook=keep
+case "$#" in
+  0) ;;
+  1) case "$1" in
+    --enable-auto-enter) hook=enable ;;
+    --disable-auto-enter) hook=disable ;;
+    *) die "Unknown apply option: $1" ;;
+  esac ;;
+  *) die "Expected at most one auto-entry option" ;;
+esac
+accepted
+quota_guard 536870912
+bash "$repo/scripts/check-hpc"
+[[ -z $(git -C "$repo" status --porcelain) ]] || die "Clean checkout required"
+umask 077
+before=$(sha256sum "$repo/flake.lock")
+generation="$state/generation-$(date +%s)-$$"
+# Impurity is limited to explicit identity and repository inputs in this expression.
+expr='
+  let f = builtins.getFlake ("path:" + builtins.getEnv "BMRC_REPO");
+  in (f.lib.mkHpcHome {
+    username = builtins.getEnv "BMRC_USERNAME";
+    homeDirectory = builtins.getEnv "BMRC_HOME";
+  }).activationPackage
+'
+plan=$(nix_hpc build --impure --no-update-lock-file --no-link --dry-run --max-jobs 1 --expr "$expr" 2>&1) || die "$plan"
+printf '%s\n' "$plan"
+printf '%s\n' "$plan" | python3 "$repo/scripts/hpc-build-plan.py" || die "Build plan rejected"
+required=$(printf '%s\n' "$plan" | python3 "$repo/scripts/hpc-plan-quota.py") || die "Cannot estimate build storage"
+quota_guard "$required"
+# One job and one core; recheck the plan before allowing local generation.
+nix_hpc build --impure --no-update-lock-file --max-jobs 1 --cores 1 --out-link "$generation" --expr "$expr"
+[[ $(sha256sum "$repo/flake.lock") == "$before" ]] || die "Lock changed"
+root=$(readlink "$generation")
+[[ $root =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid generation"
+backup="$state/backup-$(date +%s)-$$"
+mkdir -- "$backup"
+for name in .bashrc .bash_profile .profile .zshrc .zprofile; do
+  if [[ -e $HOME/$name || -L $HOME/$name ]]; then
+    cp -a -- "$HOME/$name" "$backup/"
+  fi
+done
+# Home Manager must reject collisions; never force or rename existing files.
+activate_generation "$root"
+source "$repo/scripts/hpc-generation"
+register_generation "$state" "$generation" "$root"
+printf 'Activated %s; startup backup: %s\n' "$root" "$backup"
+if [[ $hook != keep ]]; then
+  python3 "$repo/scripts/hpc-hook.py" "$hook" "$HOME" "$repo" "$backup" || die "Activation succeeded but Bash hook change failed"
+fi
+
+}
+case "$operation" in
+  bootstrap)
+[[ -n ${SLURM_JOB_ID:-} ]] || die "Use an approved allocation for bootstrap"
+umask 077
+if [[ ! -d $store_dir/nix/store ]]; then
+  quota_guard 2147483648
+else
+  quota_guard 1073741824
+fi
+create_private_dir "$store_dir"
+create_private_dir "$state"
+provision_launcher
+/usr/bin/bwrap --unshare-user --ro-bind / / -- /bin/true
+nix_hpc --version
+printf '%s\n' "Bootstrap probe complete; verify shared store and runtime before activation."
+
+    ;;
+  apply) apply "$@" ;;
+  update)
+accepted
+[[ -z $(git -C "$repo" status --porcelain) ]] || die "Clean checkout required"
+[[ $# == 0 ]] || die "update-hpc takes no arguments"
+git -C "$repo" pull --ff-only
+apply
+
+    ;;
+  rollback)
+accepted
+private_dir "$state"
+[[ -L $state/previous && -L $state/current ]] || die "No previous generation"
+previous=$(readlink "$state/previous")
+current=$(readlink "$state/current")
+root=$(readlink "$previous")
+[[ $root =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid generation"
+activate_generation "$root"
+ln -sfn -- "$previous" "$state/current"
+ln -sfn -- "$current" "$state/previous"
+
+    ;;
+  gc)
+accepted
+private_dir "$state"
+private_dir "$store_dir"
+[[ $BMRC_NIX_VERSION == v012 ]] || die "GC bootstrap protection is specific to nix-portable v012"
+[[ $# == 1 && ( $1 == --dry-run || $1 == --apply ) ]] || die "Invalid GC mode"
+if [[ $(realpath "$HOME") == "$NP_LOCATION" ]]; then
+  quota_guard 0
+fi
+# Use the pinned launcher and existing exclusive supervisor. Do not let
+# external Nix directory overrides redirect the collector to another store.
+unset NIX_STATE_DIR NIX_STORE_DIR NIX_ROOT NIX_LOG_DIR NIX_CONFIG NIX_USER_CONF_FILES
+python3 "$repo/scripts/hpc-gc.py" "$1" "$state" "$store_dir" "$BMRC_NIX_PORTABLE"
+if [[ $1 == --apply && $(realpath "$HOME") == "$NP_LOCATION" ]]; then
+  quota_guard 0
+fi
+    ;;
+  enter)
+private_dir "$store_dir"
+private_dir "$state"
+[[ ${BMRC_RUNTIME_ACCEPTED:-} == yes ]] || die "Runtime acceptance required"
+[[ -L $state/current ]] || die "No active generation"
+root=$(readlink "$(readlink "$state/current")")
+[[ $root =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid generation"
+# No Nix invocation or database access in interactive sessions.
+physical="$store_dir/nix/store"
+[[ -d $physical && ! -L $physical ]] || die "Missing physical store"
+[[ -d $physical/${root##*/} ]] || die "Missing active generation"
+[[ -L $physical/${root##*/}/home-path ]] || die "Missing generation home-path"
+profile=$(readlink "$physical/${root##*/}/home-path")
+[[ $profile =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid home-path"
+[[ -d $physical/${profile##*/}/bin ]] || die "Missing CLI profile"
+if [[ $# == 0 ]]; then
+  set -- --rcfile "$repo/scripts/hpc-bashrc" -i
+elif [[ $# == 1 && $1 == -i ]]; then
+  set -- --rcfile "$repo/scripts/hpc-bashrc" -i
+fi
+# Preserve host mounts, native PATH and working directory. Hide the physical
+# runtime tree behind a read-only bind as well as the virtual store.
+source "$repo/scripts/hpc-mounts"
+hpc_mounts
+exec /usr/bin/bwrap "${mounts[@]}" \
+  --setenv PATH "$profile/bin:$PATH" \
+  --setenv BMRC_HPC_PROFILE_BIN "$profile/bin" \
+  --unsetenv BMRC_HPC_INITIALIZED \
+  --setenv BMRC_HPC_SESSION 1 \
+  -- /bin/bash "$repo/scripts/hpc-session-start" "$root" "$@"
+
+    ;;
+  *) die "Unknown HPC operation" ;;
+esac

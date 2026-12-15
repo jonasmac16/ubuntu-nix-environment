@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+repo=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
+die() { printf '%s\n' "$*" >&2; exit 1; }
+[[ $(id -u) != 0 ]] || die "Root is not supported"
+[[ $(uname -m) == x86_64 ]] || die "Unsupported architecture"
+source "$repo/scripts/hpc-settings"
+load_hpc_settings
+[[ ${BMRC_POLICY_APPROVED:-} == yes ]] || die "BMRC policy approval required"
+[[ $HOME == /* && -d $HOME && -O $HOME ]] || die "Invalid home"
+[[ $(getent passwd "$(id -un)" | cut -d: -f6) == "$HOME" ]] || die "Account home mismatch"
+[[ $BMRC_WELL == /well/* && -d $BMRC_WELL && -O $BMRC_WELL && -w $BMRC_WELL ]] || die "Invalid storage"
+[[ $BMRC_NIX_PORTABLE == /* ]] || die "Invalid launcher path"
+[[ -x /usr/bin/bwrap ]] || die "Bubblewrap missing"
+export NP_RUNTIME=bwrap
+export NP_LOCATION="${BMRC_NIX_STORAGE:-$HOME}"
+[[ $NP_LOCATION == /* && -d $NP_LOCATION && -O $NP_LOCATION && -w $NP_LOCATION ]] || die "Invalid Nix storage parent"
+[[ $(findmnt -n -o FSTYPE -T "$NP_LOCATION") != lustre ]] || die "Lustre Nix store unsupported: lustre.lov removal fails"
+[[ $(findmnt -n -o FSTYPE -T "$NP_LOCATION") == gpfs ]] || die "Expected approved GPFS storage"
+NP_LOCATION=$(realpath "$NP_LOCATION")
+export NP_LOCATION
+store_dir="$NP_LOCATION/.nix-portable"
+unset NP_RUN NP_NIX NP_PROOT
+export NIX_REMOTE=local
+export NP_BWRAP=/usr/bin/bwrap
+export NP_GIT=/usr/bin/git
+[[ -x $NP_GIT ]] || die "Native Git missing"
+nix_hpc() { verify_launcher; "$BMRC_NIX_PORTABLE" nix --option use-sqlite-wal false --option fsync-metadata true --option sandbox true "$@"; }
+private_dir() {
+  [[ -d $1 && -O $1 && ! -L $1 && $(stat -c %a "$1") == 700 ]] || die "Not a private directory: $1"
+}
+accepted() {
+  [[ ${BMRC_RUNTIME_ACCEPTED:-} == yes ]] || die "Confirm shared store locking, executable visibility and runtime acceptance first"
+  [[ -n ${SLURM_JOB_ID:-} ]] || die "Use an approved Slurm allocation for deployment builds"
+}
+state="$NP_LOCATION/.bmrc-hpc-state"
+# GPFS users fileset quota, conservatively subtract in-doubt blocks.
+quota_guard() {
+  local required=$1 free
+  if [[ $(realpath "$HOME") == "$NP_LOCATION" ]]; then
+    free=$(mmlsquota -u "$(id -un)" WTGPFS3 | python3 "$repo/scripts/hpc-quota.py") || die "Cannot determine home quota"
+  else
+    free=${BMRC_FREE_BYTES:-}
+  fi
+  [[ $free =~ ^[0-9]+$ ]] || die "Cannot determine free quota"
+  (( free >= required )) || die "Insufficient quota: $free bytes free, $required required"
+  printf 'Quota: %s bytes free; %s required\n' "$free" "$required"
+}
+create_private_dir() {
+  if [[ ! -e $1 && ! -L $1 ]]; then
+    mkdir -m 700 -- "$1"
+  fi
+  [[ -d $1 && -O $1 && ! -L $1 ]] || die "Unsafe directory: $1"
+  case $(stat -c %a "$1") in
+    2700) chmod g-s -- "$1" ;;
+    700) ;;
+    *) die "Not a private directory: $1" ;;
+  esac
+  private_dir "$1"
+}
+export BMRC_REPO="$repo" BMRC_USERNAME="$(id -un)" BMRC_HOME="$HOME"
+
+# The supervisor retains a POSIX record lock for the entire command.
+# Nested update/apply is executed by the already supervised shell.
+lock_hpc() {
+  private_dir "$state"
+  exec python3 "$repo/scripts/hpc-lock.py" "$state/deploy.lock" "$@"
+}
+
+lock_hpc_shared() {
+  private_dir "$state"
+  exec python3 "$repo/scripts/hpc-lock.py" --shared "$state/deploy.lock" "$@"
+}
