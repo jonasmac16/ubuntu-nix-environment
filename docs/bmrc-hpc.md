@@ -1,9 +1,9 @@
-# BMRC HPC deployment (experimental)
+# BMRC HPC deployment
 
 The synthetic host is built by GitHub CI. General BMRC permission was
 reported by the operator. Live GPFS bootstrap, Home Manager activation and
-read-only interactive entry succeeded. See the acceptance record below for
-remaining maintenance tests. Concurrent Nix store operations are unsupported.
+read-only interactive entry succeeded. Live maintenance acceptance is
+recorded below; integration with the Kubuntu branch requires separate CI. Concurrent Nix store operations are unsupported.
 
 ## Launcher and identity
 
@@ -76,7 +76,7 @@ supervised session (including a new detached tmux server); use native tmux
 outside the runtime and enter separately in each pane. Forced supervisor
 termination can release the lock before descendants stop. Verify no such
 processes remain before maintenance. Direct Bubblewrap entry, cross-node
-shared sessions and native tool interoperability require live acceptance.
+shared sessions and native tool interoperability were reported working.
 
 ## Persistent local settings
 
@@ -253,7 +253,7 @@ Operator-reported measurements, rounded where taken from du:
 | Home disk usage | 8.6 GiB |
 | Initial bootstrap | 437 MiB |
 | Runtime after evaluation | 731 MiB |
-| Final nix-portable runtime | 1.7 GiB |
+| Pre-GC nix-portable runtime | 1.7 GiB |
 | Nix cache | 21 MiB |
 | Deployment state and backups | 40 KiB |
 | Local settings | 1.5 KiB |
@@ -281,11 +281,43 @@ rejected a certificate derivation file; discovery now requires installed
 certificate output directories containing the actual CA bundle. Corrected
 GC preview passed. Apply stopped before pruning because the bundled
 Nix, channel source and CA bundle are physically present but unregistered.
-Selective collection now protects the complete pinned archive and only
-requests deletion of registered dead paths. Live selective preview,
-execution and post-GC entry/rollback checks remain pending.
-The optional automatic Bash hook has not been live-verified. CI should
-pass on the final commit before merging.
+Selective collection subsequently passed on BMRC using feature commit
+42e8844f067004af8ca5e943dcfbd9ae958185c7. The preview found 51 bundled
+paths and five obsolete deployment links. Apply completed with exit
+status 0, deleted 1,490 registered dead paths and retained all 51
+unregistered bundled paths. Both retained generations executed Starship,
+Atuin and Yazi after GC; the GPFS store remained read-only. Rollback
+in both directions succeeded and the newer generation was restored.
+
+### Final post-GC storage
+
+| Metric | Result |
+| --- | --- |
+| Runtime allocated bytes before GC | 1,761,016,320 |
+| Runtime allocated bytes immediately after GC | 1,010,361,344 |
+| Net runtime allocated bytes reclaimed | 750,654,976 (715.88 MiB) |
+| Runtime reduction | 42.6% |
+| Nix-reported space freed | 613.48 MiB |
+| Final runtime after rollback tests (du) | 964 MiB |
+| Final Nix evaluation cache (du) | 21 MiB |
+| Final home usage (du) | 7.9 GiB |
+| GPFS quota used | 8,171,824 KiB |
+| GPFS in-doubt allocation | 719,728 KiB |
+| Nominal free quota | 2,313,936 KiB (2.21 GiB) |
+| Effective free quota | 1,594,208 KiB (1.52 GiB) |
+| Deployment generation links retained | 2 |
+| Registered dead paths deleted | 1,490 |
+| Bundled archive paths preserved | 51 |
+
+The filesystem allocation and Nix GC byte counts use different accounting
+methods. The final effective quota includes in-doubt blocks; reclaimed
+storage is not necessarily reflected immediately in GPFS quota reports.
+
+Live maintenance acceptance is complete for the tested feature revision.
+The optional automatic Bash hook has not been live-verified. Explicit
+entry remains recommended. These results do not certify a subsequent
+flake.lock update or merge with Kubuntu; rerun CI and relevant BMRC smoke
+tests for the integrated revision before deployment.
 
 ### Maintenance acceptance procedure
 
