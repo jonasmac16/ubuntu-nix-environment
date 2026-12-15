@@ -1,0 +1,19 @@
+# Build a synthetic root without creating mountpoints on the host root.
+hpc_mounts() {
+  local entry name target
+  mounts=(--tmpfs /)
+  for entry in /* /.[!.]* /..?*; do
+    [[ -e $entry || -L $entry ]] || continue
+    name=${entry#/}
+    case $name in nix|dev|proc) continue ;; esac
+    if [[ -L $entry ]]; then
+      target=$(readlink "$entry") || return 1
+      mounts+=(--symlink "$target" "$entry")
+    elif [[ -d $entry || -f $entry ]]; then
+      mounts+=(--bind "$entry" "$entry")
+    fi
+  done
+  mounts+=(--dev-bind /dev /dev --bind /proc /proc)
+  mounts+=(--ro-bind "$store_dir" "$store_dir")
+  mounts+=(--dir /nix --ro-bind "$physical" /nix/store)
+}

@@ -143,9 +143,9 @@ elif [[ $# == 1 && $1 == -i ]]; then
 fi
 # Preserve host mounts, native PATH and working directory. Hide the physical
 # runtime tree behind a read-only bind as well as the virtual store.
-exec /usr/bin/bwrap --bind / / \
-  --ro-bind "$store_dir" "$store_dir" \
-  --dir /nix --ro-bind "$physical" /nix/store \
+source "$repo/scripts/hpc-mounts"
+hpc_mounts
+exec /usr/bin/bwrap "${mounts[@]}" \
   --setenv PATH "$profile/bin:$PATH" \
   --setenv BMRC_HPC_PROFILE_BIN "$profile/bin" \
   --unsetenv BMRC_HPC_INITIALIZED \

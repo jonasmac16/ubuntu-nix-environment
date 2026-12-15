@@ -116,3 +116,5 @@ Do not start tmux-hpc from inside enter-hpc. Detaching retains pane locks;
 exit all managed panes before maintenance. Do not start a detached tmux
 server inside Bubblewrap or kill supervisors to bypass locks.
 Live tmux 2.7 and hook acceptance remain required.
+
+Interactive entry constructs a temporary synthetic root, preserving host top-level mounts and symlinks while creating /nix only inside the namespace. It does not require a host /nix directory. Live mount compatibility remains to be tested.
