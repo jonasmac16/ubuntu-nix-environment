@@ -51,19 +51,26 @@ Native Git and tmux are retained. Use `tmux -f ~/.config/bmrc-hpc/tmux.conf` for
 
 Yazi retains navigation and text helpers but omits multimedia preview tools. Home Manager manuals and systemd user integration are disabled. Native Git is explicitly selected. Tmux colours follow the shared palette. The quota threshold is a minimum, not a guarantee of peak usage.
 
-## Exclusive runtime access
+## Shared interactive sessions and exclusive maintenance
 
 BMRC tests found cross-node flock ineffective, while POSIX record locks and
 SQLite DELETE-journal transaction exclusion succeeded. Nix 2.20.6 internally
-uses flock (src/libstore/pathlocks.cc) and selects unix-dotfile SQLite VFS
-with WAL disabled (src/libstore/sqlite.cc). The disposable SQLite test does
-not certify that VFS or internal Nix locks. All repository bootstrap, apply,
-update, rollback and interactive entry commands therefore hold one exclusive
-POSIX lock for their full lifetime, including the interactive shell. Exit
-that shell before deploying or entering from another node. Do not run direct
-nix-portable commands, garbage collection, or background store users while
-any supervised operation is active. The internal hpc-locked-operation script
-is not a public entry point. Forced termination of the supervisor (SIGKILL)
-can release the lock before descendants stop; verify no processes remain
-before restarting. Nix commands explicitly disable WAL and retain sandbox
-and metadata fsync. Concurrent store access remains unsupported.
+uses flock and selects unix-dotfile SQLite VFS with WAL disabled. Concurrent
+Nix store operations remain unsupported.
+
+Bootstrap, apply, update and rollback hold an exclusive POSIX record lock.
+enter-hpc holds a shared lock and launches native Bash directly with Bubblewrap,
+without invoking Nix or opening its database. The physical runtime tree and
+virtual /nix/store are mounted read-only. Multiple managed shells may coexist
+across nodes. Exit all managed shells before maintenance. Source the Bash
+integration fragment explicitly after entry. Native shell startup is retained.
+
+This is an operational boundary, not a security sandbox: other host path
+aliases may expose the same physical files. Do not invoke Nix, nix-portable,
+garbage collection or store-writing tools inside or alongside managed shells.
+Do not detach processes that use the store beyond the lifetime of their
+supervised session (including a new detached tmux server); use native tmux
+outside the runtime and enter separately in each pane. Forced supervisor
+termination can release the lock before descendants stop. Verify no such
+processes remain before maintenance. Direct Bubblewrap entry, cross-node
+shared sessions and native tool interoperability require live acceptance.

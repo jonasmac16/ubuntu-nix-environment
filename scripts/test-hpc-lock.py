@@ -20,3 +20,28 @@ with tempfile.TemporaryDirectory() as tmp:
         holder.wait(timeout=10)
     assert subprocess.run(prefix + ["true"]).returncode == 0
     assert subprocess.run(prefix + ["sh", "-c", "exit 17"]).returncode == 17
+
+    shared = [sys.executable, str(helper), "--shared", lock]
+    reader = subprocess.Popen(
+        shared + [sys.executable, "-u", "-c", "import time; print('held'); time.sleep(60)"],
+        stdout=subprocess.PIPE, text=True,
+    )
+    try:
+        assert reader.stdout.readline().strip() == "held"
+        assert subprocess.run(shared + ["true"]).returncode == 0
+        assert subprocess.run(prefix + ["true"]).returncode == 75
+    finally:
+        reader.terminate()
+        reader.wait(timeout=10)
+    assert subprocess.run(prefix + ["true"]).returncode == 0
+    writer = subprocess.Popen(
+        prefix + [sys.executable, "-u", "-c", "import time; print('held'); time.sleep(60)"],
+        stdout=subprocess.PIPE, text=True,
+    )
+    try:
+        assert writer.stdout.readline().strip() == "held"
+        assert subprocess.run(shared + ["true"]).returncode == 75
+    finally:
+        writer.terminate()
+        writer.wait(timeout=10)
+    assert subprocess.run(shared + ["true"]).returncode == 0

@@ -88,8 +88,22 @@ private_dir "$state"
 [[ -L $state/current ]] || die "No active generation"
 root=$(readlink "$(readlink "$state/current")")
 [[ $root =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid generation"
-# Native shell startup is preserved; source the HPC fragment explicitly.
-nix_hpc shell --max-jobs 0 "$root/home-path" -c /bin/bash "$@"
+# No Nix invocation or database access in interactive sessions.
+physical="$store_dir/nix/store"
+[[ -d $physical && ! -L $physical ]] || die "Missing physical store"
+[[ -d $physical/${root##*/} ]] || die "Missing active generation"
+[[ -L $physical/${root##*/}/home-path ]] || die "Missing generation home-path"
+profile=$(readlink "$physical/${root##*/}/home-path")
+[[ $profile =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid home-path"
+[[ -d $physical/${profile##*/}/bin ]] || die "Missing CLI profile"
+# Preserve host mounts, native PATH and working directory. Hide the physical
+# runtime tree behind a read-only bind as well as the virtual store.
+exec /usr/bin/bwrap --bind / / \
+  --ro-bind "$store_dir" "$store_dir" \
+  --dir /nix --ro-bind "$physical" /nix/store \
+  --setenv PATH "$profile/bin:$PATH" \
+  --setenv BMRC_HPC_SESSION 1 \
+  -- /bin/bash "$@"
 
     ;;
   *) die "Unknown HPC operation" ;;

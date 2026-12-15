@@ -69,3 +69,8 @@ lock_hpc() {
   private_dir "$state"
   exec python3 "$repo/scripts/hpc-lock.py" "$state/deploy.lock" "$@"
 }
+
+lock_hpc_shared() {
+  private_dir "$state"
+  exec python3 "$repo/scripts/hpc-lock.py" --shared "$state/deploy.lock" "$@"
+}

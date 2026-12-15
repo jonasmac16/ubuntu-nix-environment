@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
-lock_hpc bash "$repo/scripts/hpc-locked-operation" enter "$@"
+lock_hpc_shared bash "$repo/scripts/hpc-locked-operation" enter "$@"
