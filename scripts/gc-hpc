@@ -3,7 +3,7 @@ set -euo pipefail
 case "$#" in
   0) set -- --dry-run ;;
   1) case "$1" in
-    --help|-h) printf '%s\n' 'Usage: gc-hpc [--dry-run | --apply]' 'Default: preview obsolete generation roots; --apply prunes and collects.'; exit 0 ;;
+    --help|-h) printf '%s\n' 'Usage: gc-hpc [--dry-run | --apply]' 'Default: preview obsolete roots; --apply deletes only registered dead paths.'; exit 0 ;;
     --dry-run|--apply) ;;
     *) printf '%s\n' 'Usage: gc-hpc [--dry-run | --apply]' >&2; exit 2 ;;
   esac ;;

@@ -212,17 +212,26 @@ gc-hpc --apply
 ```
 
 The default is --dry-run. Preview lists obsolete generation links and
-protected roots without running Nix or removing links. It does not predict
-reclaimable bytes. Apply validates the current and previous generation
-pointers (previous is optional on a first deployment), protects their
-closures and the pinned v012 bootstrap Nix 2.20.6, nixpkgs channel source
-and CA certificate roots. It verifies that Nix recognises the direct roots
-before unlinking obsolete generation links and running normal Nix GC.
-The collector respects all other Nix roots and profiles; it may reclaim
-any unrooted store paths, not just historical Home Manager outputs.
+protected paths without running Nix or removing links. It streams the
+pinned launcher archive to identify every bundled store path without
+extracting files. It does not predict reclaimable bytes.
+
+Apply validates current and previous generation pointers (previous is
+optional on a first deployment), reads the registered-path inventory
+and protects both generation closures plus all registered bootstrap
+archive members and their closures. Unregistered bootstrap entries
+are preserved physically, not registered or modified. The collector
+verifies Nix recognises the registered direct roots before pruning
+obsolete generation links. It intersects Nix's dead-path report with
+the registered inventory, excludes protected paths, and calls
+nix-store --delete only for the resulting explicit set. It never uses
+unrestricted GC or --ignore-liveness. All other live Nix roots and
+profiles remain authoritative. Other unregistered store entries are
+also excluded from deletion. The pinned archive inventory and
+protected closures are checked again after collection.
+
 Startup backups, settings, research data and Conda environments are not
 pruned. Do not run nix-collect-garbage -d or manually delete store paths.
-
 The command reports runtime allocated bytes before/after and effective
 home quota before/after. Quota can fluctuate due to other activity and
 in-doubt allocations. A failed GC after pruning may leave obsolete links
@@ -270,7 +279,11 @@ successful rollback in both directions were reported, with CLI smoke
 checks and a read-only GPFS store after rollback. GC preview initially
 rejected a certificate derivation file; discovery now requires installed
 certificate output directories containing the actual CA bundle. Corrected
-GC preview, execution and post-GC entry/rollback checks remain pending.
+GC preview passed. Apply stopped before pruning because the bundled
+Nix, channel source and CA bundle are physically present but unregistered.
+Selective collection now protects the complete pinned archive and only
+requests deletion of registered dead paths. Live selective preview,
+execution and post-GC entry/rollback checks remain pending.
 The optional automatic Bash hook has not been live-verified. CI should
 pass on the final commit before merging.
 

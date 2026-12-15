@@ -130,7 +130,7 @@ if [[ $(realpath "$HOME") == "$NP_LOCATION" ]]; then
 fi
 # Use the pinned launcher and existing exclusive supervisor. Do not let
 # external Nix directory overrides redirect the collector to another store.
-unset NIX_STATE_DIR NIX_STORE_DIR NIX_ROOT NIX_LOG_DIR NIX_CONFIG
+unset NIX_STATE_DIR NIX_STORE_DIR NIX_ROOT NIX_LOG_DIR NIX_CONFIG NIX_USER_CONF_FILES
 python3 "$repo/scripts/hpc-gc.py" "$1" "$state" "$store_dir" "$BMRC_NIX_PORTABLE"
 if [[ $1 == --apply && $(realpath "$HOME") == "$NP_LOCATION" ]]; then
   quota_guard 0
