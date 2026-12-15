@@ -74,7 +74,16 @@ def plan(state, runtime):
     roots["bootstrap-nix"] = store_target("/nix/store/" + nix[0].name, physical)
     owned_dir(runtime / "channels")
     roots["bootstrap-channel"] = store_target(target(runtime / "channels/nixpkgs"), physical)
-    certs = sorted(p for p in physical.iterdir() if CERT.fullmatch(p.name))
+    # Store entries also include .drv files and certificate build inputs.
+    # Only installed certificate outputs containing the actual bundle qualify.
+    certs = sorted(
+        p for p in physical.iterdir()
+        if CERT.fullmatch(p.name)
+        and not p.name.endswith(".drv")
+        and p.is_dir()
+        and not p.is_symlink()
+        and (p / "etc/ssl/certs/ca-bundle.crt").is_file()
+    )
     if not certs:
         raise ValueError("Cannot identify bundled CA certificate package")
     for cert in certs:

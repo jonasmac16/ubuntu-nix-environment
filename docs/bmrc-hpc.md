@@ -265,8 +265,12 @@ interoperability, and Starship timeout correction. Cross-node flock
 failed; unrestricted concurrent Nix access is not supported. The
 SQLite test does not certify Nix's internal unix-dotfile VFS.
 
-Remaining merge acceptance: controlled update, rollback in both
-directions, GC preview and execution, and post-GC entry/rollback checks.
+Maintenance acceptance: unchanged generation pointers after update and
+successful rollback in both directions were reported, with CLI smoke
+checks and a read-only GPFS store after rollback. GC preview initially
+rejected a certificate derivation file; discovery now requires installed
+certificate output directories containing the actual CA bundle. Corrected
+GC preview, execution and post-GC entry/rollback checks remain pending.
 The optional automatic Bash hook has not been live-verified. CI should
 pass on the final commit before merging.
 

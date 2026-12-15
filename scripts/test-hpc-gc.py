@@ -32,7 +32,14 @@ with tempfile.TemporaryDirectory() as tmp:
         p.touch()
         p.chmod(0o700)
     _, channel = store("e", "source")
-    store("f", "nss-cacert-3.99")
+    cert, _ = store("f", "nss-cacert-3.99")
+    bundle = cert / "etc/ssl/certs/ca-bundle.crt"
+    bundle.parent.mkdir(parents=True)
+    bundle.write_text("test certificate bundle")
+    (physical / ("g" * 32 + "-cacert-blocklist.txt.drv")).touch()
+    (physical / ("h" * 32 + "-nss-cacert-3.99.drv")).touch()
+    (physical / ("i" * 32 + "-cacert-blocklist.txt")).touch()
+    store("j", "cacert-build-input")
     (runtime / "channels/nixpkgs").symlink_to(channel)
     for name, value in (("generation-1-1", current), ("generation-2-2", previous),
                         ("generation-3-3", old), ("generation-4-4", current)):
@@ -41,6 +48,15 @@ with tempfile.TemporaryDirectory() as tmp:
     (state / "previous").symlink_to(state / "generation-2-2")
     keep, obsolete, roots = plan(state, runtime)
     assert len(keep) == 2 and len(obsolete) == 2 and len(roots) == 5
+    assert roots["bootstrap-cert-" + cert.name] == "/nix/store/" + cert.name
+    bundle.unlink()
+    try:
+        plan(state, runtime)
+    except ValueError as exc:
+        assert "CA certificate package" in str(exc)
+    else:
+        raise AssertionError("Missing certificate bundle accepted")
+    bundle.write_text("test certificate bundle")
 
     def forbidden(*args, **kwargs):
         raise AssertionError("Dry run invoked Nix or measurement")
