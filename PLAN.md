@@ -1,315 +1,241 @@
-# PLAN.md — LibreOffice, Zotero and German/British English language support
+# PLAN.md — FirefoxPWA Stylus and Catppuccin Userstyles
 
-## 1. Scope and execution gate
+## 1. Goal and implementation gate
 
-Implementation plan for branch `feat/libreoffice-zotero-language-support`, based on `kubuntu` at commit `dff39965298017f6abff363e1f81754307974568` (10 December 2026).
+Implement FirefoxPWA support for the repository's existing Stylus extension and the existing Catppuccin UserCSS export.
 
-Planning approved. This file replaces the existing root `PLAN.md` only on this feature branch. The existing `kubuntu` branch and its BMRC SSH plan remain unchanged.
+The intended result is:
 
-Implementation on this feature branch has been authorised. This does not authorise deployment to a live host, mutation of user application profiles, creation or migration of user data, or merging the feature. Those actions remain outside this implementation.
+- Stylus is installed declaratively into the separate FirefoxPWA Firefox runtime.
+- The existing `home/applications/firefox/stylus/import.json` remains the single source of truth for the 136 Catppuccin UserCSS styles.
+- Those styles are provisioned automatically into the FirefoxPWA-managed Stylus profile, without requiring the user to open Stylus Manager or import the file manually.
+- Regular Firefox continues to use its existing Stylus installation and its existing import workflow.
+- The Firefox and FirefoxPWA profiles remain independent. No extension-owned data is shared between the two browser environments.
+- Existing FirefoxPWA sites, profile identities, policies and runtime patches remain intact.
 
-### Approved requirements
+**Mandatory feasibility gate:** upstream Stylus documentation describes importing JSON through the extension manager (file selection or drag-and-drop). The investigation did not find a documented CLI, supported import API, or supported unattended profile-provisioning interface. Stylus stores installed styles in extension-owned browser storage (Firefox IndexedDB). Therefore automatic import is a requirement to investigate and prove, not a capability that may be assumed.
 
-- Install the LibreOffice suite on all three configured hosts: `workstation-orcrb`, `laptop-xps` and `laptop-xps-2in1`.
-- Provide German (Germany, `de_DE`) and British English (`en_GB`) spelling and grammar support.
-- Use the British English `-ize` dictionary variant (Oxford-style spelling: `organize`, `realize`, `specialize`).
-- Use a local/offline grammar checker; do not require document text to be sent to a remote service.
-- Integrate the existing Zotero desktop installation with LibreOffice Writer. The user accepts a one-time manual installation of Zotero's word-processor integration.
-- Apply the upstream Catppuccin LibreOffice application-colour scheme and palette using the selected desktop flavour and Peach accent, preserving existing user preferences.
-- Investigate NixGL, but add a graphical wrapper only if tests on the real Kubuntu hosts demonstrate that LibreOffice needs it.
-- Keep Kubuntu's Plasma, Qt, Mesa/OpenGL and system graphics stack distro-owned.
+Before implementing any profile mutation, establish a supported, reproducible, idempotent mechanism to import the existing JSON into the FirefoxPWA profile. Do not reverse-engineer or write Stylus's IndexedDB directly, copy extension storage from regular Firefox, or overwrite FirefoxPWA profile data. If no supported automatic mechanism can be demonstrated, stop at the feasibility gate and report the blocker for a decision. Do not silently downgrade the agreed requirement to manual import.
 
-### Explicit non-goals
+Planning and implementation on this feature branch are authorised. Applying the configuration to a live workstation, modifying a live browser profile, creating or migrating browser data, and merging the feature are not authorised by this plan.
 
-- Do not replace Zotero, migrate its database, relocate its profile, attachments or storage, or change sync credentials.
-- Do not install LibreOffice through APT or introduce a duplicate installation.
-- Do not enable Home Manager's generic Linux GPU integration or inject Nix-built Qt/KDE/Plasma libraries into the Kubuntu session.
-- Do not force-replace LibreOffice's `registrymodifications.xcu` or otherwise take ownership of all user preferences.
-- Do not install a remote grammar service, configure telemetry, or upload document content.
-- Do not modify the existing workspace layouts unless live testing identifies an actual window-class mismatch.
+## 2. Approved requirements
 
-## 2. Repository findings
+- Base branch: `kubuntu`.
+- Feature branch: `feat/firefoxpwa-stylus`.
+- Declarative installation of Stylus in FirefoxPWA is required.
+- Automatic import/provisioning of styles from the existing JSON export is required.
+- Update the existing Stylus README to document regular Firefox and FirefoxPWA.
+- Reuse the existing import asset without creating a second copy.
+- Retain independent storage for regular Firefox and FirefoxPWA.
+- Preserve the existing six FirefoxPWA applications and their stable ULIDs.
+- Preserve existing Dark Reader, uBlock Origin, Bitwarden and Tridactyl configuration.
+- Keep FirefoxPWA's runtime separate from regular Firefox.
+- Keep the change minimal and consistent with the Nix/Home Manager ownership model.
 
-The feature is consistent with the existing architecture and largely fills an application gap already reflected in desktop configuration.
+## 3. Repository findings
 
-### Existing ownership and module structure
+### 3.1 Existing regular Firefox Stylus configuration
 
-- `AGENTS.md` assigns independent user applications to Nix/Home Manager and the OS, Plasma, Qt and graphics stack to Kubuntu.
-- `home/common.nix` imports `home/applications/` for every host.
-- `home/applications/default.nix` explicitly imports the shared application modules.
-- `home/applications/productivity.nix` currently installs Bitwarden, GIMP, Inkscape, PDFpc and yEd, and enables Obsidian and OneDrive.
-- `home/applications/firefox/default.nix` already installs `pkgs.zotero`. It also explicitly preserves the Zotero profile and writable state.
-- `home/profiles/research.nix` is imported by `workstation-orcrb` and `laptop-xps`. The 2-in-1 imports the laptop profile but not the research profile.
-- `home/desktop/kwin/workspace-profiles.nix` already puts LibreOffice in the Writing/Work desktop for all three profile variants.
-- `home/desktop/kwin/workspace-applications.nix` already recognises LibreOffice Writer, Calc, Impress, Draw, Base and Math window classes.
+- `home/applications/firefox/addons.nix` installs the Mozilla-signed Stylus extension from the AMO `styl-us` listing.
+- The extension is currently installed using the AMO download URL ending in `/styl-us/latest.xpi`.
+- The same module exposes `home/applications/firefox/stylus/import.json` at `~/.config/stylus/import.json`.
+- `home/applications/firefox/stylus/README.md` documents a manual first-run import into regular Firefox and warns that Stylus owns its extension storage.
+- `import.json` contains a settings record followed by 136 enabled Catppuccin UserCSS styles. The supplied selections are Latte for light mode, Mocha for dark mode and Peach for the accent.
+- The export has automatic style updates enabled. It must remain unmodified and retain its original metadata and source code.
 
-Therefore, implement LibreOffice as a shared application. The current workspace configuration need not be changed simply to make the application appear there.
+### 3.2 Existing FirefoxPWA implementation
 
-### Pinned dependencies inspected
+- `home/applications/web-apps.nix` configures FirefoxPWA through Home Manager.
+- The Nixpkgs FirefoxPWA package is separately wrapped using `pkgs.wrapFirefox`; it is not the regular Firefox executable/profile.
+- The module builds `pwaPolicies`, writes a JSON policy file, and merges it into `$out/share/firefoxpwa/runtime/distribution/policies.json` during the runtime package build.
+- `ExtensionSettings` already force-installs Dark Reader, uBlock Origin, Bitwarden and Tridactyl in the FirefoxPWA runtime.
+- The module declares one FirefoxPWA profile containing six existing sites. Their profile and site ULIDs must not change.
+- The FirefoxPWA runtime is also patched by `home/applications/patch-firefoxpwa-toolbar.py`. Preserve that patch and its ordering.
 
-The repository's locked Nixpkgs revision is:
+### 3.3 Runtime and profile separation
 
-`0239e8531fa85b5e6c75eb4bac462c20a9aae230`
+Upstream PWAsForFirefox documents its Linux user data under `${XDG_DATA_HOME:-$HOME/.local/share}/firefoxpwa/`, including separate runtime and profile directories. Its console guide explicitly states that web-app profiles are separate from normal Firefox profiles and do not share installed extensions, passwords or logins.
 
-The locked Home Manager revision is:
+The FirefoxPWA configuration managed by Home Manager is written under `~/.local/share/firefoxpwa/config.json` when non-default settings are present. The actual Firefox profile path and lifecycle must be confirmed against the pinned package/runtime and a disposable test environment before any automatic provisioning mechanism is written.
 
-`b477e688fdb29844e805cc87dd2417875fbdb853`
+Do not assume that the Home Manager profile ULID, the PWA site ULIDs, and the on-disk Firefox profile directory are interchangeable identifiers.
 
-The pinned Home Manager source contains a native `programs.libreoffice` module with `enable`, `package` and `settings` options. The pinned Nixpkgs LibreOffice recipe supports a Qt build, has Java support enabled by default, and includes German and British English language-pack locales in its default language list.
+### 3.4 Stylus import and storage findings
 
-The pinned Nixpkgs Hunspell dictionary set contains:
+- Stylus's upstream FAQ recommends exporting/importing styles through Stylus Manager.
+- The manager documentation describes JSON import through its file picker or drag-and-drop.
+- Stylus's Firefox storage documentation locates the extension's IndexedDB data below the browser profile's `storage/default/moz-extension+++` directory.
+- These are extension-owned implementation details, not a documented system-administration API.
+- No supported non-interactive JSON import command or API was identified during this investigation.
 
-- `hunspellDicts.de_DE`
-- `hunspellDicts.en_GB-ize`
+A direct IndexedDB writer, hand-crafted database, copied Firefox profile, or copied extension storage directory would couple deployment to private implementation details and extension UUID/profile mappings. It could corrupt user data or become incompatible after a Stylus update. Such approaches are explicitly out of scope unless Stylus upstream documents and supports a suitable interface.
 
-The `en_GB-ize` dictionary installs the standard `en_GB` dictionary filename and is the intended British English default. Do not also install `en_GB-ise`; that would introduce competing spelling conventions for the same locale.
+### 3.5 Existing regression coverage
 
-These are pinned-source findings, not a claim that the resulting application has been tested on a host.
+`scripts/test-browser-theming.py` currently checks:
 
-## 3. Proposed implementation
+- The 137-entry Stylus export structure and all 136 style records.
+- Catppuccin author, MIT licensing, flavour/accent selections and upstream update URLs.
+- Regular Firefox's Stylus AMO installation URL.
+- FirefoxPWA's existing extension policy entries.
+- All six FirefoxPWA site names and ULIDs.
+- Other browser-theming invariants.
 
-### A. Shared LibreOffice application module
+`scripts/check-static` already invokes this test. Extend the existing test rather than create a parallel browser-theming test framework.
 
-Create `home/applications/libreoffice.nix` and import it from `home/applications/default.nix`.
+Static tests can prove configuration shape and asset integrity. They cannot prove that FirefoxPWA installs and loads Stylus or that the imported styles are present in its live profile.
 
-Prefer the native Home Manager module:
+## 4. Files to modify
 
-- Enable `programs.libreoffice`.
-- Explicitly select `pkgs.libreoffice-qt` for Kubuntu Plasma integration.
-- Keep the package's standard German and British English language resources. Override the package's `langs` only if evaluation or closure inspection demonstrates that the required resources are otherwise missing.
-- Add `pkgs.hunspellDicts.de_DE` and `pkgs.hunspellDicts.en_GB-ize` to the user profile.
-- Include hyphenation resources for German and British English only if the pinned package set has suitable dictionaries and the application test demonstrates that they are needed for the requested language experience. Hyphenation is supplementary; it does not replace Hunspell spelling dictionaries.
-- Do not add `programs.libreoffice.settings` for this feature. That option generates a forced replacement of `registrymodifications.xcu`; preserving user-owned LibreOffice preferences is safer than taking over the whole file.
+### Expected changes
 
-Use the same shared module on all three hosts. Do not place LibreOffice only in `research.nix`, because the user approved installation on the 2-in-1 as well.
+1. `home/applications/web-apps.nix`
+   - Add the verified Stylus extension to the existing FirefoxPWA `ExtensionSettings` map.
+   - Use the correct Mozilla Add-ons listing/install URL and verified add-on ID.
+   - Preserve the existing policy merge, wrapper, runtime patch, profile and sites.
+   - Do not introduce a second Firefox runtime or a regular-Firefox profile dependency.
 
-For Catppuccin integration, vendor the upstream Peach-accent `.soc`
-palette and `.xcu` application-colour fragment for all four flavours at a
-fixed upstream commit. Stage only the currently selected desktop flavour.
-Do not use the upstream installer script because it rewrites
-`registrymodifications.xcu`. Instead stage an explicit user-invoked helper
-that validates the existing registry, backs it up, and appends only the
-selected theme item. Require LibreOffice to be closed during this operation;
-do not mutate the profile from Home Manager activation.
+2. `home/applications/firefox/stylus/README.md`
+   - Retain the regular Firefox instructions.
+   - Add FirefoxPWA-specific behaviour, profile independence, automatic provisioning outcome, and recovery/backup guidance.
+   - Document any unavoidable first-run boundary honestly; do not describe a manual import as automatic.
+
+3. `scripts/test-browser-theming.py`
+   - Assert the FirefoxPWA Stylus policy entry and the correct extension identifier/install source.
+   - Continue checking the existing export, regular Firefox add-on and all six PWA site identities.
+   - If a supported provisioning mechanism is established, validate its source asset, profile targeting, idempotence safeguards and non-destructive behaviour.
+   - Do not make static tests assert that a live extension has loaded.
+
+4. `docs/validation.md`
+   - Document the new static coverage and the separate FirefoxPWA runtime/profile acceptance tests.
+   - Distinguish CI results from tests that require a real FirefoxPWA runtime and disposable profile.
+
+### Conditional files
+
+5. A narrowly scoped provisioning helper under `scripts/` or `home/applications/` may be added only if the feasibility gate identifies a supported Stylus import/provisioning interface.
+   - Its interface, profile discovery, activation point, locking and rollback behaviour must be documented before use.
+   - It must not write to a live Firefox profile while Firefox is running.
+   - It must not overwrite existing styles, customisations or unrelated extension data.
+   - It must be one-time or otherwise demonstrably idempotent, with a durable success marker written only after successful import.
+   - It must preserve a recoverable backup before any mutation.
+   - It must target only the intended FirefoxPWA profile(s), never the regular Firefox profile.
+   - It must fail visibly and safely when the profile is absent, ambiguous, locked or incompatible.
+
+### Files that must remain unchanged
+
+- `home/applications/firefox/stylus/import.json`: retain the owner's existing export byte-for-byte.
+- `home/applications/firefox/addons.nix`: regular Firefox Stylus installation remains unchanged.
+- `flake.lock`: do not update dependency pins.
+- Existing FirefoxPWA site/profile ULIDs and site definitions.
+- Existing toolbar patch implementation unless a verified compatibility issue requires a separately approved change.
+
+## 5. Step-by-step implementation
+
+### Step 1 — Verify pinned runtime and extension identity
+
+- Read the exact FirefoxPWA package source at the Nixpkgs revision in `flake.lock` (currently `0239e8531fa85b5e6c75eb4bac462c20a9aae230`).
+- Confirm the output path of the wrapped runtime and the location/merging semantics of `distribution/policies.json`.
+- Confirm that the policy file is read by the actual FirefoxPWA runtime and applies to the profiles it creates.
+- Verify the Stylus AMO add-on ID from the signed XPI metadata, not from a guessed identifier.
+- Keep the official AMO download/update source. Do not introduce an unsigned build or a mutable third-party mirror.
+
+### Step 2 — Add declarative Stylus installation
+
+- Add Stylus to `pwaPolicies.policies.ExtensionSettings` using the same structure as existing PWA extensions.
+- Prefer `force_installed` only if it matches the intended management behaviour and is verified in the runtime; otherwise document the selected installation mode and rationale.
+- Retain the existing policy merge with any policy already supplied by Nixpkgs.
+- Ensure the policy does not change the installation or update policy of other extensions.
+- Build/evaluate the FirefoxPWA package and inspect the generated `distribution/policies.json`.
+
+### Step 3 — Prove or reject automatic Stylus data provisioning
+
+This is the critical step and must be completed before implementing a helper or claiming the requested feature is complete.
+
+- Inspect upstream Stylus source and documentation for an officially supported programmatic import interface, startup import mechanism, or declarative profile-seeding contract.
+- Inspect the pinned FirefoxPWA runtime's actual profile creation behaviour in a disposable environment. Record how the profile is created, how its storage is keyed, and when extensions first initialise their storage.
+- Evaluate whether a supported mechanism can consume the existing JSON export in the FirefoxPWA profile without UI interaction.
+- If a candidate mechanism exists, prototype it only in a disposable FirefoxPWA profile. Verify import completion, all 136 entries, enabled state, flavour/accent selections, update metadata and recovery after interruption.
+- Test repeated Home Manager activation and repeated runtime start. A second run must not duplicate entries, overwrite user edits, or reset unrelated Stylus settings.
+- Verify behaviour when the profile does not exist yet, when Stylus has not finished its first startup, and when FirefoxPWA is running.
+- If the only candidate requires direct writes to Stylus IndexedDB, copying another Firefox profile's extension storage, undocumented extension internals, or simulating privileged browser UI, reject it.
+- If no supported automatic method remains, stop and report that the automatic-import requirement is blocked by the upstream interface. Do not add a manual fallback without the owner's approval.
+
+### Step 4 — Implement the supported automatic mechanism, if Step 3 passes
+
+- Keep `import.json` as the sole checked-in source of the styles.
+- Implement the smallest supported provisioning mechanism and document its exact lifecycle.
+- Make it narrowly target the FirefoxPWA-managed profile and independent of regular Firefox.
+- Preserve user data and existing styles. Back up before mutation where the supported interface performs a write.
+- Ensure provisioning is safe on first creation and repeated activation.
+- Surface failures clearly; do not use `|| true`, silent skips, or false success markers.
+- If the mechanism is a Home Manager activation action, account for the fact that the FirefoxPWA profile may not exist at activation time. Do not create or initialise user browser profiles merely as a side effect of building a Nix generation.
+
+### Step 5 — Extend documentation and regression tests
+
+- Update the Stylus README with both browser workflows and their separate storage locations.
+- Explain whether FirefoxPWA import is performed at profile creation, activation, or another supported event.
+- Document backup, recovery and the effect of future style updates.
+- Extend `scripts/test-browser-theming.py` for the new policy and any helper invariants.
+- Add checks that the JSON export has not been duplicated or modified.
+- Update `docs/validation.md` with static and runtime acceptance requirements.
+
+### Step 6 — Format, evaluate and inspect
+
+- Run the existing `scripts/check-static` suite in the repository's supported development environment.
+- Run `treefmt --ci` (or the repository's equivalent formatter check).
+- Evaluate/build all three Home Manager host configurations through the existing flake checks.
+- Inspect the generated FirefoxPWA policy file and package output.
+- Review the complete diff for unrelated changes, accidental lock updates, duplicated style assets, profile mutations or weakened tests.
+- If Step 3 fails, do not proceed beyond the safe declarative-installation proof without owner approval; report the blocker and exact evidence.
+
+## 6. Verification and acceptance
+
+### Static/CI acceptance
+
+- Stylus is declared in FirefoxPWA's own runtime policy.
+- The AMO add-on ID and installation source are validated.
+- Existing extension policy entries remain present and unchanged.
+- Existing PWA profile and all six site ULIDs/names/URLs remain unchanged.
+- The FirefoxPWA toolbar patch remains present and is applied after the policy setup.
+- The existing Stylus JSON export still contains exactly 136 Catppuccin styles and is byte-for-byte unchanged.
+- The regular Firefox Stylus installation and asset deployment remain unchanged.
+- Any automatic provisioning code has tests for safe target selection, one-time/idempotent behaviour, error propagation and backup/rollback.
+- All existing static checks, formatters and Home Manager evaluations/builds pass.
+
+### Disposable FirefoxPWA runtime acceptance
+
+On a disposable Kubuntu test environment, not a user's working profile:
+
+1. Start from a fresh FirefoxPWA runtime/profile and verify Stylus is installed automatically.
+2. Verify the add-on ID and extension version from Firefox's add-on manager or runtime diagnostics.
+3. Verify the automatic import mechanism runs without opening Stylus Manager or selecting a file.
+4. Verify all 136 expected styles exist and are enabled, with Latte/Mocha/Peach selections and original update URLs.
+5. Verify imported styles apply on representative supported websites.
+6. Restart the PWA runtime and repeat Home Manager activation. Confirm no duplicate styles, unwanted resets or data loss.
+7. Confirm regular Firefox's profile and installed styles are untouched.
+8. Confirm the six configured PWA applications still launch and the existing extensions remain functional.
+9. Test missing, locked and partially initialised profiles; provisioning must fail safely and permit recovery.
+10. Record all manual graphical checks separately from CI results.
+
+### Final review gate
+
+The feature is complete only when both declarative extension installation and automatic import have passed their respective acceptance tests. A policy entry alone is not completion.
+
+If upstream does not expose a supported method for automatic import, report the exact limitation and stop. The user must explicitly approve a different requirement (for example, a documented one-time manual import) before the plan or implementation is changed to use it.
+
+## 7. Upstream references
+
+- PWAsForFirefox project: https://github.com/filips123/PWAsForFirefox
+- PWAsForFirefox installation directories: https://pwasforfirefox.filips.si/resources/installation-directories/
+- PWAsForFirefox console guide and profile separation: https://pwasforfirefox.filips.si/user-guide/console/
+- PWAsForFirefox FAQ: https://pwasforfirefox.filips.si/help/faq/
+- Home Manager FirefoxPWA module: https://github.com/nix-community/home-manager/blob/master/modules/programs/firefoxpwa.nix
+- Home Manager extension installation discussion: https://github.com/nix-community/home-manager/issues/8538
+- Stylus source: https://github.com/openstyles/stylus
+- Stylus FAQ and storage/import guidance: https://github.com/openstyles/stylus/wiki/FAQ
+- Stylus manager import guidance: https://github.com/openstyles/stylus/wiki/Manager
+- Mozilla Firefox ExtensionSettings policy: https://firefox-admin-docs.mozilla.org/reference/policies/extensionsettings/
+- Mozilla distribution add-on deployment: https://support.mozilla.org/en-US/kb/deploying-firefox-with-extensions
+- Stylus AMO listing: https://addons.mozilla.org/firefox/addon/styl-us/
 
-### B. Spell checking
-
-Install the pinned Hunspell dictionaries:
-
-| Language | Package | Locale / spelling |
-|---|---|---|
-| German (Germany) | `pkgs.hunspellDicts.de_DE` | `de_DE` |
-| English (United Kingdom) | `pkgs.hunspellDicts.en_GB-ize` | `en_GB`, `-ize` convention |
-
-Acceptance requires more than the packages appearing in the profile:
-
-1. LibreOffice must discover both dictionaries.
-2. Writer must allow German and English (UK) to be selected for text and paragraph language.
-3. A known German misspelling and a known British-English misspelling must be flagged.
-4. Representative `-ize` spellings must be accepted, and the conflicting `-ise` variant must not silently become the selected default.
-5. The selected language must survive closing and reopening a document.
-
-The document language should not be globally forced to English or German. Existing document metadata and per-paragraph language choices must remain usable.
-
-### C. Local grammar checker: WritingTool / LanguageTool
-
-WritingTool 26.10 is the selected local/offline grammar-checking
-extension. Upstream documentation reviewed on 14 December 2026 states
-Java 17+ and LibreOffice 24.2+ requirements. The pinned LibreOffice package
-satisfies the documented LibreOffice minimum and its Nixpkgs build enables
-Java support by default. Upstream describes local checking as the default,
-with no network connection or document-text exchange required.
-
-The fixed official release URL is
-`https://writingtool.org/writingtool/releases/WritingTool-26.10.oxt`.
-The SHA-256 supplied for this artifact is
-`22002f803654856f78e16e72b18905e32f92184d83db3a08f7557b496de29eae`.
-It is pinned in `pkgs.fetchurl`, which verifies the downloaded bytes during
-the Nix build and fails on a mismatch. The 234 MB extension is staged at
-`~/.local/share/writingtool/WritingTool-26.10.oxt` for a one-time, user-scoped
-installation through LibreOffice **Tools → Extension Manager → Add**.
-Choose user installation, not system-wide installation. Home Manager does
-not automatically register the extension, modify
-`registrymodifications.xcu`, or mutate the existing LibreOffice profile.
-
-No remote LanguageTool endpoint or cloud service is configured. Upstream
-LanguageTool currently lists English (GB) and German (Germany) as supported
-languages. Still outstanding on the actual host: confirm the effective Java
-17+ runtime, that both locale rule modules are bundled and available, that
-grammar checking continues to work with network access disabled, and that
-no document text is sent to a remote service. These are runtime acceptance
-tests; package presence alone is not proof of working offline grammar
-checking. Remove the user-installed extension through Extension Manager;
-removing its Nix package only removes the staged artifact.
-
-### D. Java runtime and Zotero compatibility
-
-The pinned Nixpkgs LibreOffice recipe defaults to Java support being enabled. Preserve that unless testing proves a justified alternative.
-
-Zotero's LibreOffice integration requires a working Java runtime for its word-processor connection. Verify the effective Java runtime visible to LibreOffice and Zotero on the target systems. Do not add a second JDK or broadly alter `JAVA_HOME` until the existing package runtimes have been inspected.
-
-After LibreOffice is installed, the user performs the one-time Zotero setup:
-
-1. Open Zotero.
-2. Navigate to **Settings → Cite → Word Processors**.
-3. Select **Install LibreOffice Add-in** (or reinstall if the add-in is already present but broken).
-4. Restart LibreOffice Writer.
-5. Verify that the Zotero toolbar/menu appears and can insert a citation and bibliography.
-
-If Zotero reports that LibreOffice cannot be found, inspect the actual executable and package layout before proposing a compatibility symlink or wrapper. Do not modify Zotero's database or application profile to work around a path problem without a separate review.
-
-The manual procedure is documented by Zotero: https://www.zotero.org/support/word_processor_plugin_manual_installation
-
-### E. Graphical runtime and NixGL decision
-
-The current repository deliberately disables:
-
-```nix
-targets.genericLinux.gpu.enable = false;
-```
-
-Kubuntu owns Mesa and the display stack. `docs/validation.md` already records that Nix applications requiring direct GL must be exercised on the real Kubuntu environment; a separately reviewed NixGL decision is a contingency, not the default.
-
-Do not enable generic GPU integration, introduce a global wrapper, or add a NixGL flake input pre-emptively.
-
-Use this decision sequence:
-
-1. Build and launch the unwrapped `pkgs.libreoffice-qt` package on each host.
-2. Exercise Writer, Calc and Impress, including document rendering, scrolling, zoom, font rendering, image display, menus and PDF export/preview.
-3. Inspect application logs and terminal output for OpenGL, GLX, EGL, Vulkan, driver, missing-library and Qt platform-plugin errors.
-4. Test the actual session type (Kubuntu Plasma Wayland) and note any XWayland behaviour used by the package.
-5. Record results independently for `workstation-orcrb`, `laptop-xps` and `laptop-xps-2in1`; do not infer one machine's GPU compatibility from another.
-6. If the unwrapped package works, explicitly record that NixGL is not required for this application on that host.
-7. If it fails for a graphics-driver interoperability reason, reproduce the issue and test a narrowly scoped per-application NixGL wrapper. Verify that it uses the host's supported driver interface and does not inject Nix Qt/KDE libraries into Plasma.
-8. Add a wrapper only for hosts where a repeatable failure is fixed by it. Keep an unwrapped path available for comparison and rollback.
-
-A missing library, font, Java runtime, Qt plugin or wrong package configuration is not by itself evidence that NixGL is needed. Diagnose the failure category before changing graphics integration.
-
-NixGL project: https://github.com/nix-community/nixGL
-
-### F. Documentation
-
-Update `docs/application-modules.md` to describe:
-
-- Shared LibreOffice installation and the three-host scope.
-- German `de_DE` and British English `en_GB` `-ize` spelling support.
-- Local WritingTool/LanguageTool grammar checking and its offline/privacy boundary.
-- The manual Zotero Writer add-in installation and its Java dependency.
-- The Catppuccin flavour selection, the one-time user-invoked theme merge and preference-preservation behaviour.
-- The fact that no NixGL wrapper is included unless host tests justify one.
-- Which checks are build-time and which require a real graphical session.
-
-Only document runtime outcomes after the tests have actually been performed.
-
-## 4. Files expected to change
-
-Expected implementation scope:
-
-| File | Intended change |
-|---|---|
-| `home/applications/libreoffice.nix` | Shared LibreOffice Qt package, Hunspell dictionaries, pinned WritingTool staging and selected Catppuccin assets |
-| `home/applications/default.nix` | Import the new shared module |
-| `scripts/test-libreoffice.py` | New static regression checks for package and language configuration, and safeguards against unapproved graphics integration |
-| `scripts/check-static` | Run the new regression test |
-| `docs/application-modules.md` | Document setup, language support, Zotero and validation |
-| `home/applications/libreoffice-theme/` | Upstream Catppuccin Peach palette and application-colour assets for four flavours, plus MIT licence |
-| `scripts/apply-libreoffice-theme.py` | Explicit user-invoked, backup-first and idempotent registry-fragment merger |
-
-Conditional changes, only if required by evidence:
-
-| File | Condition |
-|---|---|
-| `flake.nix`, `flake.lock` | Only if a reviewed, pinned source or package input is required for the grammar extension or a proven NixGL solution |
-| `home/hosts/*.nix` | Only if a real host demonstrates a host-specific graphics workaround is necessary |
-| `home/desktop/kwin/workspace-applications.nix` | Only if the live LibreOffice window class differs from the already configured aliases |
-
-Do not change `home/applications/firefox/default.nix`, Zotero profile data, the workspace profiles, the system APT manifests or the generic GPU setting unless a specific verified requirement makes a change necessary.
-
-## 5. Validation and acceptance
-
-### Static and build-time checks
-
-Run the repository's normal validation path:
-
-1. Run `scripts/check-static`; it invokes `scripts/test-libreoffice.py`, which also exercises the Catppuccin profile merger against a temporary LibreOffice profile and checks preservation, backup creation and idempotence.
-2. Run `nix fmt -- --ci`.
-3. Run `nix flake check` (or the repository's `scripts/check`, which invokes the appropriate checks).
-4. Evaluate and build all three Home Manager host configurations.
-5. Inspect the resulting profile/closure for the LibreOffice Qt package, Java support, both Hunspell dictionaries, the pinned grammar extension and the staged Catppuccin assets.
-6. Confirm the application is present on all three host configurations.
-7. Confirm that no unexpected NixGL package, generic GPU setup, Nix Plasma session, Qt/KDE injection or unrelated package source has been introduced.
-8. Inspect the complete diff and confirm the lock file changes only if a new, justified pinned dependency is actually needed.
-
-Static tests should assert the intended configuration and package selections, not parse arbitrary source formatting. Nix evaluation/build is authoritative for option and package validity.
-
-### Live host checks
-
-These checks must be performed in real Kubuntu Plasma Wayland sessions. Generic GitHub CI must not be described as having validated GUI runtime behaviour.
-
-On **each of the three hosts**:
-
-- Launch LibreOffice from the application launcher and by opening a document.
-- Verify Writer, Calc and Impress start without terminal errors or missing-library warnings.
-- Open and save ODT, DOCX and XLSX test documents; reopen them and check for data/layout corruption.
-- Verify fonts, images, tables, formulas, charts, print preview and PDF export.
-- Verify German and British English spell dictionaries and language selection.
-- Verify local grammar checking for German and English (UK), with network access disabled during the test. Confirm no document text is sent to a remote service.
-- Verify Java is detected and the WritingTool/LanguageTool extension loads.
-- Verify Zotero can insert a citation and bibliography in Writer, and that citation refresh works after reopening the document.
-- Verify window placement and existing Writing/Work virtual desktop behaviour.
-- Record the unwrapped graphics result. If any failure occurs, classify it before testing a per-app NixGL wrapper.
-
-### Acceptance criteria
-
-The feature is complete only when:
-
-- All three Home Manager configurations build successfully and contain LibreOffice.
-- German `de_DE` and British English `en_GB` `-ize` spell checking work in Writer.
-- German and British English grammar checking works locally/offline.
-- The Zotero Writer add-in works after the user's one-time installation.
-- LibreOffice's user profile and preferences remain writable and are not wholesale overwritten by Home Manager.
-- Normal GUI use, file dialogs, rendering and document workflows work in real Kubuntu sessions.
-- A written per-host NixGL result exists. If no host needs a wrapper, none is added. If a host needs one, only the evidence-backed scoped wrapper is included.
-- Documentation distinguishes completed build checks from unperformed or failed live tests.
-
-## 6. Rollback and user-data safety
-
-- Roll back declarative application configuration by reverting the feature commit or switching to the previous Home Manager generation.
-- Do not delete `~/.config/libreoffice`, LibreOffice user extensions, document files or Zotero profile data as part of rollback.
-- Removing the Nix package does not necessarily remove extensions already registered in the user's LibreOffice profile. Document any manual cleanup separately and leave user data untouched by default.
-- A Zotero extension installed through Zotero's UI remains user-managed; its removal/reinstallation is performed through Zotero's supported interface.
-- If a grammar extension or Java change causes instability, disable/remove that extension through LibreOffice's Extension Manager and restore the previous runtime configuration.
-- If a NixGL wrapper is tested and rejected, retain the unwrapped package configuration and revert only the wrapper-related change.
-
-## 7. External references
-
-Repository-pinned sources:
-
-- Nixpkgs LibreOffice recipe (locked revision): https://github.com/NixOS/nixpkgs/blob/0239e8531fa85b5e6c75eb4bac462c20a9aae230/pkgs/applications/office/libreoffice/default.nix
-- Nixpkgs Hunspell dictionary definitions (locked revision): https://github.com/NixOS/nixpkgs/blob/0239e8531fa85b5e6c75eb4bac462c20a9aae230/pkgs/by-name/hu/hunspell/dictionaries.nix
-- Home Manager LibreOffice module (locked revision): https://github.com/nix-community/home-manager/blob/b477e688fdb29844e805cc87dd2417875fbdb853/modules/programs/libreoffice.nix
-
-Upstream application documentation to re-check at implementation time:
-
-- Zotero LibreOffice manual installation: https://www.zotero.org/support/word_processor_plugin_manual_installation
-- Zotero word processor plugin troubleshooting: https://www.zotero.org/support/kb/word_processor_plugin_installation_error
-- WritingTool: https://writingtool.org/
-- WritingTool source and releases: https://github.com/writingtool-org/writingtool
-- LanguageTool supported languages: https://help.languagetool.org/hc/en-us/articles/39254526141463-What-languages-does-LanguageTool-support
-- NixGL: https://github.com/nix-community/nixGL
-- Catppuccin LibreOffice assets (pinned commit): https://github.com/catppuccin/libreoffice/tree/ffcbb74525eb2837b214cd5a3f2570eb7b1f3dc0
-
-Upstream version, compatibility and artifact-hash details can change. Re-check the WritingTool release and its compatibility with the locked LibreOffice and Java packages before choosing a final version or hash.
-
-## 8. Implementation status
-
-Implementation authorised and partially completed on this feature branch.
-The shared LibreOffice Qt application module, German/`en_GB-ize`
-Hunspell dictionaries, hash-pinned WritingTool 26.10 extension staging,
-and upstream Catppuccin LibreOffice theme assets/helper are configured and
-included in static regression checks. WritingTool is
-staged for one-time user installation through Extension Manager; it is not
-auto-registered. Offline grammar behaviour and locale coverage still require
-real-host testing. Documentation records Zotero's one-time Writer integration. No NixGL wrapper,
-host-specific graphics change, live profile mutation or deployment has been
-performed. Nix evaluation/build and all real-host GUI tests remain outstanding.
