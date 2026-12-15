@@ -40,7 +40,9 @@ files or change the account shell. Use rollback-hpc in an allocation
 to reactivate the previous retained generation. Startup backups are
 under the private .bmrc-hpc-state directory in BMRC_NIX_STORAGE; restore manually if needed.
 update-hpc performs a fast-forward-only pull and delegates to apply.
-Rollback does not revert Git or research data.
+Rollback does not revert Git or research data. Applying an identical store
+output preserves the existing current and previous pointers; duplicate
+historical links can be removed by gc-hpc.
 
 These commands require real runtime acceptance before use. Native Slurm,
 modules and Apptainer remain authoritative. Nextflow and DataLad remain in existing shared Conda environments; Nix does not install them. No actual

@@ -1,0 +1,13 @@
+# Rotate the rollback pointer only when the activated store output changes.
+register_generation() {
+  local state=$1 generation=$2 root=$3 current
+  if [[ -L $state/current ]]; then
+    current=$(readlink "$state/current") || return 1
+    if [[ $(readlink "$current") == "$root" ]]; then
+      printf '%s\n' "Same activation output; retaining existing current and previous pointers"
+      return 0
+    fi
+    ln -sfn -- "$current" "$state/previous" || return 1
+  fi
+  ln -sfn -- "$generation" "$state/current"
+}

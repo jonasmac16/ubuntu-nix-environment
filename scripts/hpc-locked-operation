@@ -72,10 +72,8 @@ for name in .bashrc .bash_profile .profile .zshrc .zprofile; do
 done
 # Home Manager must reject collisions; never force or rename existing files.
 activate_generation "$root"
-if [[ -L $state/current ]]; then
-  ln -sfn -- "$(readlink "$state/current")" "$state/previous"
-fi
-ln -sfn -- "$generation" "$state/current"
+source "$repo/scripts/hpc-generation"
+register_generation "$state" "$generation" "$root"
 printf 'Activated %s; startup backup: %s\n' "$root" "$backup"
 if [[ $hook != keep ]]; then
   python3 "$repo/scripts/hpc-hook.py" "$hook" "$HOME" "$repo" "$backup" || die "Activation succeeded but Bash hook change failed"
