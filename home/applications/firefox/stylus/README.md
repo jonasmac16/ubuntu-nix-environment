@@ -17,8 +17,8 @@ Before importing, use **Stylus Manager > Manage > Export** in that browser to sa
 For each browser:
 
 1. Open the browser (regular Firefox, or a FirefoxPWA application).
-2. Open the Stylus extension manager. In FirefoxPWA, use the Stylus toolbar button or the browser's add-ons manager for that PWA runtime.
-3. Select **Manage** and then **Import** (the import/export control in the manager toolbar).
+2. In regular Firefox, open the Stylus extension manager. In FirefoxPWA, open one of the PWA windows and press **F6**, **Ctrl+L** or **Alt+D** to open its URL input; enter **`about:addons`** and press Enter.
+3. In the FirefoxPWA add-ons manager, find Stylus and open its **Manage** page. Then select **Import** (the import/export control in the manager toolbar).
 4. Choose **`~/.config/stylus/import.json`**.
 5. Review the imported styles and confirm that the expected styles are enabled.
 6. Leave the supplied automatic style-update settings intact unless you intend to manage updates manually.
@@ -33,4 +33,4 @@ The export's `patchCsp` setting is enabled. Stylus documents this as a feature f
 
 The export is not rewritten to force regenerated flavour variants: its original source and metadata are preserved. Each imported UserCSS entry already records the Latte/Mocha/Peach selection.
 
-Upstream: [Stylus](https://github.com/openstyles/stylus), [Catppuccin Userstyles](https://github.com/catppuccin/userstyles), [Catppuccin userstyles customizer](https://catppuccin-userstyles-customizer.uncenter.dev/).
+Upstream: [Stylus](https://github.com/openstyles/stylus), [PWAsForFirefox app-browser FAQ](https://pwasforfirefox.filips.si/help/faq/), [Catppuccin Userstyles](https://github.com/catppuccin/userstyles), [Catppuccin userstyles customizer](https://catppuccin-userstyles-customizer.uncenter.dev/).
