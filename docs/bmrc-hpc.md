@@ -144,11 +144,34 @@ tmux-hpc uses native /usr/bin/tmux with a separate bmrc-hpc socket and
 the hpc session. It reads the declarative config through a short supervised
 runtime command, then starts or attaches outside Bubblewrap. Each new pane
 runs enter-hpc explicitly, even with automatic Bash entry disabled.
-Existing servers retain their startup configuration until restarted.
+The wrapper refreshes the declarative configuration on existing servers when
+creating or attaching to sessions, windows or panes. Existing panes are not
+restarted.
 Do not start tmux-hpc from inside enter-hpc. Detaching retains pane locks;
 exit all managed panes before maintenance. Do not start a detached tmux
 server inside Bubblewrap or kill supervisors to bypass locks.
 Live tmux 2.7 and hook acceptance remain required.
+
+Use ordinary tmux commands through the wrapper, for example:
+
+```bash
+tmux-hpc new-session -s research
+tmux-hpc new-session -d -s pipelines
+tmux-hpc list-sessions
+tmux-hpc attach-session -t pipelines
+tmux-hpc switch-client -t research
+tmux-hpc kill-session -t pipelines
+```
+
+Without arguments tmux-hpc attaches to or creates the hpc session. The
+wrapper reserves -L, -S and -f to keep the dedicated socket and config.
+Run the wrapper from native Bash; inside a managed pane use ordinary tmux
+commands or key bindings to control the current server. Sessions are
+node-local. Explicit shell commands passed to tmux override default-command
+and are native unless they explicitly invoke enter-hpc.
+
+HPC Starship uses native Bash for context probes, a bounded 1500 ms command
+timeout and skips the modules command when LOADEDMODULES is empty.
 
 Interactive entry constructs a temporary synthetic root, preserving host top-level mounts and symlinks while creating /nix only inside the namespace. It does not require a host /nix directory. Live mount compatibility remains to be tested.
 

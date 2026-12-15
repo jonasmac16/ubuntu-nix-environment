@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ lib, ... }:
 {
   imports = [
     ../desktop/theme.nix
@@ -15,18 +15,20 @@
   programs.starship.settings = {
     format = lib.mkForce "$username$hostname$directory$git_branch\${custom.slurm}\${custom.modules}$nix_shell$python$conda$line_break$character";
     git_status.disabled = true;
-    command_timeout = lib.mkForce 100;
+    command_timeout = lib.mkForce 1500;
     directory.read_only = lib.mkForce " RO";
     character.success_symbol = lib.mkForce "[>](bold peach)";
     character.error_symbol = lib.mkForce "[>](bold red)";
     custom.slurm = {
       when = true;
-      command = "${pkgs.bash}/bin/bash ${../hpc/context.sh} slurm";
+      command = "/bin/bash ${../hpc/context.sh} slurm";
+      shell = [ "/bin/bash" "--noprofile" "--norc" ];
       format = "[$output](bold teal) ";
     };
     custom.modules = {
-      when = true;
-      command = "${pkgs.bash}/bin/bash ${../hpc/context.sh} modules";
+      when = "test -n \"$LOADEDMODULES\"";
+      command = "/bin/bash ${../hpc/context.sh} modules";
+      shell = [ "/bin/bash" "--noprofile" "--norc" ];
       format = "[$output](bold yellow) ";
     };
   };
