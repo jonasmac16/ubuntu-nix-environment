@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 repo = Path(__file__).resolve().parent.parent
@@ -55,8 +56,6 @@ for existing in [
 pwa = (repo / "home/applications/web-apps.nix").read_text()
 # Match each nested preference block independently. Splitting the entire
 # Preferences attribute at the first "};" truncates it at the first child.
-import re
-
 pwa_preference_expectations = {
     "firefoxpwa.openOutOfScopeInDefaultBrowser": "Value = true;",
     "firefoxpwa.allowedDomains": (
@@ -65,7 +64,7 @@ pwa_preference_expectations = {
 }
 for preference, expected_value in pwa_preference_expectations.items():
     match = re.search(
-        rf'"{re.escape(preference)}"\\s*=\\s*\\{{(.*?)^\\s*\\}};',
+        rf'"{re.escape(preference)}"\s*=\s*\{{(.*?)^\s*\}};',
         pwa,
         flags=re.MULTILINE | re.DOTALL,
     )
