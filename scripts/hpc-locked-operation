@@ -12,8 +12,8 @@ activate_generation() {
   verify_launcher
   "$BMRC_NIX_PORTABLE" debug /bin/bash -c '
     set -e
-    nix_exe=$(readlink -f "$1/bin/nix")
-    nix_bin=$(dirname "$nix_exe")
+    source "$3/scripts/hpc-nix-bin"
+    nix_bin=$(find_nix_bin /nix/store 2.20.6)
     export PATH="$nix_bin:$1/bin:$PATH"
     export LC_ALL=C
     export NIX_CONFIG="${NIX_CONFIG:-}
@@ -25,7 +25,7 @@ sandbox = true"
     done
     printf "Activating generation %s using %s\n" "$2" "$nix_bin"
     exec "$2/activate"
-  ' bash "$store_dir" "$1"
+  ' bash "$store_dir" "$1" "$repo"
 }
 apply() {
 local hook=keep
@@ -39,7 +39,7 @@ case "$#" in
   *) die "Expected at most one auto-entry option" ;;
 esac
 accepted
-quota_guard 1610612736
+quota_guard 536870912
 bash "$repo/scripts/check-hpc"
 [[ -z $(git -C "$repo" status --porcelain) ]] || die "Clean checkout required"
 umask 077
@@ -56,6 +56,8 @@ expr='
 plan=$(nix_hpc build --impure --no-update-lock-file --no-link --dry-run --max-jobs 1 --expr "$expr" 2>&1) || die "$plan"
 printf '%s\n' "$plan"
 printf '%s\n' "$plan" | python3 "$repo/scripts/hpc-build-plan.py" || die "Build plan rejected"
+required=$(printf '%s\n' "$plan" | python3 "$repo/scripts/hpc-plan-quota.py") || die "Cannot estimate build storage"
+quota_guard "$required"
 # One job and one core; recheck the plan before allowing local generation.
 nix_hpc build --impure --no-update-lock-file --max-jobs 1 --cores 1 --out-link "$generation" --expr "$expr"
 [[ $(sha256sum "$repo/flake.lock") == "$before" ]] || die "Lock changed"

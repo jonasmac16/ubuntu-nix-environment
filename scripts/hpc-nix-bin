@@ -1,0 +1,17 @@
+# Discover the complete bundled Nix package inside the mounted store.
+find_nix_bin() {
+  local store=$1 version=$2 candidate cmd valid
+  local -a matches=()
+  for candidate in "$store"/*-nix-"$version"/bin; do
+    valid=yes
+    for cmd in nix nix-build nix-env nix-store; do
+      [[ -x $candidate/$cmd ]] || valid=no
+    done
+    [[ $valid == yes ]] && matches+=("$candidate")
+  done
+  if [[ ${#matches[@]} != 1 ]]; then
+    printf 'Expected one complete Nix %s package; found %s\n' "$version" "${#matches[@]}" >&2
+    return 1
+  fi
+  printf '%s\n' "${matches[0]}"
+}
