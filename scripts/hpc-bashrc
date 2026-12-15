@@ -4,8 +4,15 @@
 # Keep the profile path in a local variable across native initialization.
 _bmrc_init() {
   local profile_bin=$BMRC_HPC_PROFILE_BIN
+  local archive=${LOCALE_ARCHIVE:-}
   if [[ -r $HOME/.bashrc ]]; then
     source "$HOME/.bashrc"
+  fi
+  # Native startup may restore LC_ALL or override the Nix locale archive.
+  unset LC_ALL
+  export LANG=en_GB.UTF-8
+  if [[ -n $archive ]]; then
+    export LOCALE_ARCHIVE="$archive"
   fi
   case $PATH in
     "$profile_bin":*) ;;

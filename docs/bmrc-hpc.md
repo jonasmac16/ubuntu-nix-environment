@@ -120,3 +120,5 @@ Live tmux 2.7 and hook acceptance remain required.
 Interactive entry constructs a temporary synthetic root, preserving host top-level mounts and symlinks while creating /nix only inside the namespace. It does not require a host /nix directory. Live mount compatibility remains to be tested.
 
 The HPC profile declares the pinned glibc locale archive and en_GB.UTF-8. Runtime entry loads the archive from the active generation and clears LC_ALL for both interactive and command sessions. Native login shells remain unchanged; mixed native/Nix locale compatibility requires live testing.
+
+Interactive Bash entry reapplies LANG=en_GB.UTF-8, clears LC_ALL and restores the selected Nix locale archive after native ~/.bashrc runs, before loading the HPC integration fragment. Native startup files are not modified.
