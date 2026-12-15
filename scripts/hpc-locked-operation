@@ -121,6 +121,23 @@ ln -sfn -- "$previous" "$state/current"
 ln -sfn -- "$current" "$state/previous"
 
     ;;
+  gc)
+accepted
+private_dir "$state"
+private_dir "$store_dir"
+[[ $BMRC_NIX_VERSION == v012 ]] || die "GC bootstrap protection is specific to nix-portable v012"
+[[ $# == 1 && ( $1 == --dry-run || $1 == --apply ) ]] || die "Invalid GC mode"
+if [[ $(realpath "$HOME") == "$NP_LOCATION" ]]; then
+  quota_guard 0
+fi
+# Use the pinned launcher and existing exclusive supervisor. Do not let
+# external Nix directory overrides redirect the collector to another store.
+unset NIX_STATE_DIR NIX_STORE_DIR NIX_ROOT NIX_LOG_DIR NIX_CONFIG
+python3 "$repo/scripts/hpc-gc.py" "$1" "$state" "$store_dir" "$BMRC_NIX_PORTABLE"
+if [[ $1 == --apply && $(realpath "$HOME") == "$NP_LOCATION" ]]; then
+  quota_guard 0
+fi
+    ;;
   enter)
 private_dir "$store_dir"
 private_dir "$state"

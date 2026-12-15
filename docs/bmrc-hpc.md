@@ -1,9 +1,9 @@
 # BMRC HPC deployment (experimental)
 
-The synthetic host is built by Native validation. General BMRC permission
-was reported by the owner; basic Bubblewrap probes passed on login and one
-compute node. Actual Nix activation and cross-node store locking remain
-unverified. Do not treat this interface as production-ready.
+The synthetic host is built by GitHub CI. General BMRC permission was
+reported by the operator. Live GPFS bootstrap, Home Manager activation and
+read-only interactive entry succeeded. See the acceptance record below for
+remaining maintenance tests. Concurrent Nix store operations are unsupported.
 
 ## Launcher and identity
 
@@ -48,7 +48,7 @@ account identity or secrets belong in Git.
 
 ## Minimal CLI scope
 
-Native Git and tmux are retained. Use `tmux -f ~/.config/bmrc-hpc/tmux.conf` for the optional declarative configuration (new server only). No jq, duf, dua, btop, scientific runtimes or transfer utilities are explicitly installed. Shared Conda environments are untouched. The GPFS bootstrap still requires real runtime validation.
+Native Git and tmux are retained. Use `tmux -f ~/.config/bmrc-hpc/tmux.conf` for the optional declarative configuration (new server only). No jq, duf, dua, btop, scientific runtimes or transfer utilities are explicitly installed. Shared Conda environments are untouched. GPFS bootstrap and activation have been tested.
 
 Yazi retains navigation and text helpers but omits multimedia preview tools. Home Manager manuals and systemd user integration are disabled. Native Git is explicitly selected. Tmux colours follow the shared palette. The quota threshold is a minimum, not a guarantee of peak usage.
 
@@ -59,7 +59,7 @@ SQLite DELETE-journal transaction exclusion succeeded. Nix 2.20.6 internally
 uses flock and selects unix-dotfile SQLite VFS with WAL disabled. Concurrent
 Nix store operations remain unsupported.
 
-Bootstrap, apply, update and rollback hold an exclusive POSIX record lock.
+Bootstrap, apply, update, rollback and GC hold an exclusive POSIX record lock.
 enter-hpc holds a shared lock and launches native Bash directly with Bubblewrap,
 without invoking Nix or opening its database. The physical runtime tree and
 virtual /nix/store are mounted read-only. Multiple managed shells may coexist
@@ -150,7 +150,7 @@ restarted.
 Do not start tmux-hpc from inside enter-hpc. Detaching retains pane locks;
 exit all managed panes before maintenance. Do not start a detached tmux
 server inside Bubblewrap or kill supervisors to bypass locks.
-Live tmux 2.7 and hook acceptance remain required.
+Native tmux 2.7 workspace and completion were reported working; optional hook acceptance is not recorded.
 
 Use ordinary tmux commands through the wrapper, for example:
 
@@ -173,7 +173,7 @@ and are native unless they explicitly invoke enter-hpc.
 HPC Starship uses native Bash for context probes, a bounded 1500 ms command
 timeout and skips the modules command when LOADEDMODULES is empty.
 
-Interactive entry constructs a temporary synthetic root, preserving host top-level mounts and symlinks while creating /nix only inside the namespace. It does not require a host /nix directory. Live mount compatibility remains to be tested.
+Interactive entry constructs a temporary synthetic root, preserving host top-level mounts and symlinks while creating /nix only inside the namespace. It does not require a host /nix directory. The read-only mount was verified on a BMRC compute node.
 
 The HPC profile declares the pinned glibc locale archive and en_GB.UTF-8. Runtime entry loads the archive from the active generation and clears LC_ALL for both interactive and command sessions. Native login shells remain unchanged; mixed native/Nix locale compatibility requires live testing.
 
@@ -196,3 +196,84 @@ queries only the bmrc-hpc socket for session, window and pane targets.
 It also completes apply-hpc hook options. No Nix build is needed.
 Completion does not change the native-only tmux-hpc execution restriction.
 Managed Bash entry also loads the completion file automatically.
+
+
+## Controlled garbage collection
+
+Run from a native shell in an approved Slurm allocation. Close all managed
+shells on all nodes, including detached tmux panes. The exclusive POSIX
+lock also applies to preview; contention returns status 75.
+
+```bash
+gc-hpc --dry-run
+gc-hpc --apply
+```
+
+The default is --dry-run. Preview lists obsolete generation links and
+protected roots without running Nix or removing links. It does not predict
+reclaimable bytes. Apply validates the current and previous generation
+pointers (previous is optional on a first deployment), protects their
+closures and the pinned v012 bootstrap Nix 2.20.6, nixpkgs channel source
+and CA certificate roots. It verifies that Nix recognises the direct roots
+before unlinking obsolete generation links and running normal Nix GC.
+The collector respects all other Nix roots and profiles; it may reclaim
+any unrooted store paths, not just historical Home Manager outputs.
+Startup backups, settings, research data and Conda environments are not
+pruned. Do not run nix-collect-garbage -d or manually delete store paths.
+
+The command reports runtime allocated bytes before/after and effective
+home quota before/after. Quota can fluctuate due to other activity and
+in-doubt allocations. A failed GC after pruning may leave obsolete links
+removed; current and previous remain protected. Direct bootstrap roots
+are retained conservatively. The bootstrap protection is specific to
+the pinned unbundled v012 release; re-review it before changing the pin.
+No automatic garbage collection is enabled.
+
+## BMRC acceptance record (2026-12-15)
+
+Operator-reported measurements, rounded where taken from du:
+
+| Metric | Result |
+| --- | --- |
+| GPFS hard quota | 10 GiB |
+| Quota used | 8,822,384 KiB (8.41 GiB) |
+| In-doubt allocation | 20,480 KiB (20 MiB) |
+| Effective free quota | 1,642,896 KiB (1.57 GiB) |
+| Home disk usage | 8.6 GiB |
+| Initial bootstrap | 437 MiB |
+| Runtime after evaluation | 731 MiB |
+| Final nix-portable runtime | 1.7 GiB |
+| Nix cache | 21 MiB |
+| Deployment state and backups | 40 KiB |
+| Local settings | 1.5 KiB |
+| Generation links / distinct generations | 6 / 3 |
+
+The final runtime fits the existing quota; these are filesystem usage
+measurements, not NAR closure sizes. The effective quota is the hard
+limit minus used and in-doubt blocks. Future updates can require more
+space. No personal account or checkout path is recorded.
+
+Reported working: GPFS rootless bootstrap, sandboxed builds, cross-node
+POSIX record locks, disposable SQLite rollback-journal write exclusion
+and integrity, Home Manager activation, read-only Bubblewrap entry,
+native Git/tmux/Slurm/Apptainer, automatic Bash initialization, UTF-8
+locale archive, concurrent shells, named tmux sessions and panes, tmux
+completion, detached-session lock retention, Nextflow and DataLad Conda
+interoperability, and Starship timeout correction. Cross-node flock
+failed; unrestricted concurrent Nix access is not supported. The
+SQLite test does not certify Nix's internal unix-dotfile VFS.
+
+Remaining merge acceptance: controlled update, rollback in both
+directions, GC preview and execution, and post-GC entry/rollback checks.
+The optional automatic Bash hook has not been live-verified. CI should
+pass on the final commit before merging.
+
+### Maintenance acceptance procedure
+
+From a native Slurm shell after all managed sessions exit, record current
+and previous links, run update-hpc, and smoke-test enter-hpc. Roll back
+and check the pointers and CLI, then roll back again to restore the
+updated generation. Exit all managed shells before each maintenance
+command. Preview gc-hpc, inspect the retained roots, then explicitly run
+gc-hpc --apply. Verify current/previous and smoke-test entry and rollback
+again. Record final quota and GC output; do not proceed after a failure.
