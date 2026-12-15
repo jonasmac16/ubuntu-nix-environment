@@ -50,3 +50,20 @@ account identity or secrets belong in Git.
 Native Git and tmux are retained. Use `tmux -f ~/.config/bmrc-hpc/tmux.conf` for the optional declarative configuration (new server only). No jq, duf, dua, btop, scientific runtimes or transfer utilities are explicitly installed. Shared Conda environments are untouched. The GPFS bootstrap still requires real runtime validation.
 
 Yazi retains navigation and text helpers but omits multimedia preview tools. Home Manager manuals and systemd user integration are disabled. Native Git is explicitly selected. Tmux colours follow the shared palette. The quota threshold is a minimum, not a guarantee of peak usage.
+
+## Exclusive runtime access
+
+BMRC tests found cross-node flock ineffective, while POSIX record locks and
+SQLite DELETE-journal transaction exclusion succeeded. Nix 2.20.6 internally
+uses flock (src/libstore/pathlocks.cc) and selects unix-dotfile SQLite VFS
+with WAL disabled (src/libstore/sqlite.cc). The disposable SQLite test does
+not certify that VFS or internal Nix locks. All repository bootstrap, apply,
+update, rollback and interactive entry commands therefore hold one exclusive
+POSIX lock for their full lifetime, including the interactive shell. Exit
+that shell before deploying or entering from another node. Do not run direct
+nix-portable commands, garbage collection, or background store users while
+any supervised operation is active. The internal hpc-locked-operation script
+is not a public entry point. Forced termination of the supervisor (SIGKILL)
+can release the lock before descendants stop; verify no processes remain
+before restarting. Nix commands explicitly disable WAL and retain sandbox
+and metadata fsync. Concurrent store access remains unsupported.

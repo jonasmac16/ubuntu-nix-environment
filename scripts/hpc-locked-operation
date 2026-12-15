@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Internal implementation: invoke only through the POSIX supervisor.
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
+operation=$1
+shift
+apply() {
+accepted
+quota_guard 1610612736
+bash "$repo/scripts/check-hpc"
+[[ -z $(git -C "$repo" status --porcelain) ]] || die "Clean checkout required"
+umask 077
+before=$(sha256sum "$repo/flake.lock")
+generation="$state/generation-$(date +%s)-$$"
+# Impurity is limited to explicit identity and repository inputs in this expression.
+expr='
+  let f = builtins.getFlake ("path:" + builtins.getEnv "BMRC_REPO");
+  in (f.lib.mkHpcHome {
+    username = builtins.getEnv "BMRC_USERNAME";
+    homeDirectory = builtins.getEnv "BMRC_HOME";
+  }).activationPackage
+'
+plan=$(nix_hpc build --impure --no-update-lock-file --no-link --dry-run --max-jobs 1 --expr "$expr" 2>&1) || die "$plan"
+printf '%s\n' "$plan"
+printf '%s\n' "$plan" | python3 "$repo/scripts/hpc-build-plan.py" || die "Build plan rejected"
+# One job and one core; recheck the plan before allowing local generation.
+nix_hpc build --impure --no-update-lock-file --max-jobs 1 --cores 1 --out-link "$generation" --expr "$expr"
+[[ $(sha256sum "$repo/flake.lock") == "$before" ]] || die "Lock changed"
+root=$(readlink "$generation")
+[[ $root =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid generation"
+backup="$state/backup-$(date +%s)-$$"
+mkdir -- "$backup"
+for name in .bashrc .bash_profile .profile .zshrc .zprofile; do
+  if [[ -e $HOME/$name || -L $HOME/$name ]]; then
+    cp -a -- "$HOME/$name" "$backup/"
+  fi
+done
+# Home Manager must reject collisions; never force or rename existing files.
+nix_hpc shell --no-update-lock-file --max-jobs 0 "$root" -c "$root/activate"
+if [[ -L $state/current ]]; then
+  ln -sfn -- "$(readlink "$state/current")" "$state/previous"
+fi
+ln -sfn -- "$generation" "$state/current"
+printf 'Activated %s; startup backup: %s\n' "$root" "$backup"
+
+}
+case "$operation" in
+  bootstrap)
+[[ -n ${SLURM_JOB_ID:-} ]] || die "Use an approved allocation for bootstrap"
+umask 077
+if [[ ! -d $store_dir/nix/store ]]; then
+  quota_guard 2147483648
+else
+  quota_guard 1073741824
+fi
+create_private_dir "$store_dir"
+create_private_dir "$state"
+/usr/bin/bwrap --unshare-user --ro-bind / / -- /bin/true
+nix_hpc --version
+printf '%s\n' "Bootstrap probe complete; verify shared store and runtime before activation."
+
+    ;;
+  apply) apply ;;
+  update)
+accepted
+[[ -z $(git -C "$repo" status --porcelain) ]] || die "Clean checkout required"
+git -C "$repo" pull --ff-only
+apply
+
+    ;;
+  rollback)
+accepted
+private_dir "$state"
+[[ -L $state/previous && -L $state/current ]] || die "No previous generation"
+previous=$(readlink "$state/previous")
+current=$(readlink "$state/current")
+root=$(readlink "$previous")
+[[ $root =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid generation"
+nix_hpc shell --max-jobs 0 "$root" -c "$root/activate"
+ln -sfn -- "$previous" "$state/current"
+ln -sfn -- "$current" "$state/previous"
+
+    ;;
+  enter)
+private_dir "$store_dir"
+private_dir "$state"
+[[ ${BMRC_RUNTIME_ACCEPTED:-} == yes ]] || die "Runtime acceptance required"
+[[ -L $state/current ]] || die "No active generation"
+root=$(readlink "$(readlink "$state/current")")
+[[ $root =~ ^/nix/store/[a-z0-9]+-[^/]+$ ]] || die "Invalid generation"
+# Native shell startup is preserved; source the HPC fragment explicitly.
+nix_hpc shell --max-jobs 0 "$root/home-path" -c /bin/bash "$@"
+
+    ;;
+  *) die "Unknown HPC operation" ;;
+esac
