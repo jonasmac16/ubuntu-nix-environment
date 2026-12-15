@@ -173,6 +173,7 @@ matching depends on FirefoxPWA and Plasma and must be checked live.
 
 The shared Catppuccin palette, application coverage, browser extension setup and outstanding KDE/SDDM safety gates are documented in catppuccin-theming.md.
 
+
 ## Application-local GPU acceleration
 
 Kubuntu owns the display stack. Independent Nix Firefox and FirefoxPWA use
@@ -247,3 +248,139 @@ activate the previous Home Manager generation (`./scripts/apply <host>
 Zotero databases, PWA data and other writable application state are never
 touched. No system/driver changes are involved, so no system rollback is
 required. Recheck launcher/MIME routing after any rollback or pin update.
+
+
+## LibreOffice, Zotero and language support
+
+LibreOffice is installed as a shared Home Manager application on
+`workstation-orcrb`, `laptop-xps` and `laptop-xps-2in1` through
+`home/applications/libreoffice.nix`. It uses `pkgs.libreoffice-qt` for
+the standalone Qt application build. Kubuntu continues to own Plasma, Qt,
+Mesa/OpenGL and the system graphics stack. The existing Writing/Work
+workspace profiles and LibreOffice window-class aliases already cover the
+suite, so they are not duplicated here.
+
+Hunspell spell dictionaries are provided by
+`pkgs.hunspellDicts.de_DE` (German, Germany) and
+`pkgs.hunspellDicts.en_GB-ize` (British English, `-ize` spelling).
+Do not add `en_GB-ise`: both British variants install the same `en_GB`
+dictionary filename. LibreOffice's pinned default language resources
+already include German and British English. Select the required language
+for text or paragraphs in Writer; no global document language is forced.
+
+### Local grammar-checker status
+
+WritingTool 26.10 is the selected candidate for local/offline grammar
+checking. Upstream says it requires Java 17 or later and LibreOffice 24.2
+or later, and runs locally without a network connection by default. The
+pinned LibreOffice recipe meets the documented LibreOffice minimum and
+builds with Java support enabled by default.
+
+**WritingTool 26.10 is pinned and staged, but is not automatically
+registered.** The fixed official `.oxt` URL is
+`https://writingtool.org/writingtool/releases/WritingTool-26.10.oxt`.
+The SHA-256 supplied for this artifact is
+`22002f803654856f78e16e72b18905e32f92184d83db3a08f7557b496de29eae`;
+Nix `fetchurl` enforces it when the artifact is fetched, and the build fails
+if the downloaded bytes do not match. The artifact is staged at
+`~/.local/share/writingtool/WritingTool-26.10.oxt`.
+
+Install it once for the current LibreOffice user through **Tools → Extension
+Manager → Add**, select the staged `.oxt` file, and choose the user
+installation (not a system-wide installation). Restart LibreOffice Writer.
+Home Manager only stages a read-only store-backed file; it does not register
+the extension, edit `registrymodifications.xcu`, or mutate the LibreOffice
+user profile. To remove the registered extension, use Extension Manager;
+removing the Nix package alone only removes the staged artifact.
+
+WritingTool's upstream default is local/offline and does not exchange
+document text over the network. The upstream LanguageTool language list
+includes English (GB) and German (Germany). The exact embedded rule modules,
+effective Java 17+ runtime, local operation with network access disabled,
+and grammar behaviour for both locales still require verification in the
+real Writer session. Do not substitute the public LanguageTool service or
+enable a remote endpoint. Grammar support is not considered accepted until
+those tests pass.
+
+
+### Zotero Writer integration
+
+Zotero remains the existing `pkgs.zotero` installation with its profile,
+database, attachments and credentials user-managed. After LibreOffice is
+available, perform the one-time integration from Zotero:
+
+1. Open **Settings → Cite → Word Processors**.
+2. Select **Install LibreOffice Add-in** (or reinstall it if an existing
+   integration is broken).
+3. Restart LibreOffice Writer.
+4. Confirm the Zotero toolbar/menu appears, then insert a test citation
+   and bibliography and refresh them after reopening the document.
+
+LibreOffice's pinned Nixpkgs build has Java support enabled by default.
+The effective Java runtime must still be confirmed in a real session;
+do not add another JDK or modify `JAVA_HOME` pre-emptively. See Zotero's
+[manual installation instructions](https://www.zotero.org/support/word_processor_plugin_manual_installation).
+
+### Graphics and validation boundary
+
+No NixGL wrapper is included. `targets.genericLinux.gpu.enable` remains
+disabled, and Kubuntu continues to provide the graphics driver interface.
+A NixGL decision requires a reproducible graphics-driver interoperability
+failure on a real host; a missing library, Java runtime, font or Qt plugin
+is not sufficient evidence.
+
+Build-time validation should run `scripts/check-static`, formatting and
+`nix flake check` for all three Home Manager configurations. Live validation
+is separate: launch Writer, Calc and Impress in each Kubuntu Plasma Wayland
+session; test file dialogs, rendering, document round-trips, spelling,
+grammar with network access disabled, Java and Zotero citation insertion,
+and record the unwrapped graphics result per host. No graphical host tests
+are claimed by this repository change.
+
+
+## Catppuccin LibreOffice application colours
+
+The LibreOffice appearance assets are vendored from
+[catppuccin/libreoffice](https://github.com/catppuccin/libreoffice) at
+upstream commit `ffcbb74525eb2837b214cd5a3f2570eb7b1f3dc0` (MIT licensed).
+The Peach-accent `.soc` palette and `.xcu` application-colour scheme are
+staged for the selected desktop flavour: Latte, Frappé, Macchiato or Mocha.
+The accent follows the existing Catppuccin Peach desktop accent.
+
+Home Manager stages the selected assets and
+`~/.local/share/catppuccin-libreoffice/apply-theme.py`; it does not modify
+the LibreOffice profile during activation. To apply the theme for the first
+time:
+
+1. Open LibreOffice and go to **Tools → Options → LibreOffice → Appearance**.
+2. Enable **Enable application theming**, if it is not already enabled.
+   This allows LibreOffice to create its user-owned
+   `registrymodifications.xcu` file.
+3. Close every LibreOffice window.
+4. Run:
+
+   ```sh
+   python3 ~/.local/share/catppuccin-libreoffice/apply-theme.py
+   ```
+
+The helper copies the selected `.soc` palette into the active LibreOffice
+profile `user/config` directory and appends only the selected Catppuccin
+application-colour `.xcu` item to `registrymodifications.xcu`. It validates
+both XML inputs, creates a timestamped backup, preserves all existing
+registry entries and original bytes, and is idempotent. It refuses to guess
+when multiple LibreOffice profiles exist; pass `--profile-dir` to select
+one. It does not replace the registry file or change the application-theming
+toggle. Do not run it while LibreOffice is open.
+
+Restart LibreOffice and select **Catppuccin <flavour> - peach** under
+**Tools → Options → LibreOffice → Appearance** / application colours.
+The `.soc` file supplies the named palette for drawing and chart colours.
+A later desktop flavour change stages a different asset pair; rerun the
+helper with LibreOffice closed to register that flavour. Previously
+registered Catppuccin schemes remain available for selection.
+
+The upstream installer script is deliberately not used because it rewrites
+`registrymodifications.xcu`. This repository uses the upstream assets but a
+narrow, user-invoked merge to protect unrelated LibreOffice preferences.
+The vendored upstream MIT licence is at
+`home/applications/libreoffice-theme/LICENSE`.

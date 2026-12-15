@@ -91,6 +91,7 @@ On each authorized Kubuntu host (workstation-orcrb, laptop-xps, laptop-xps-2in1)
 - Additional apps: perform the audit workloads on each applicable host; record before/after and any unsupported feature. Confirm NVIDIA remains compute-only and Kubuntu Plasma/portals remain healthy.
 - Repeat Home Manager activation and restart applications to check idempotence. Record host-by-host results and unrun tests explicitly. Do not claim physical GPU verification from CI or a VM.
 
+
 Definition of done: regular Firefox and all PWA launchers use the verified graphics solution; actual Intel hardware rendering and supported hardware video decoding are demonstrated on each available host, with unsupported codecs or unavailable hosts explicitly recorded; all seven additional apps have evidence-backed dispositions; future-app guidance is documented; no runtime ownership or profile regressions; repository checks pass or failures are reported and resolved before acceptance.
 
 ## 9. Rollback and delivery
