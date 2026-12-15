@@ -28,6 +28,9 @@ in
       zoxide
     ];
   };
+  home.sessionVariables.LOCALE_ARCHIVE = "${pkgs.glibcLocales}/lib/locale/locale-archive";
+  home.sessionVariables.LANG = "en_GB.UTF-8";
+  xdg.configFile."bmrc-hpc/locale-archive".text = "${pkgs.glibcLocales}/lib/locale/locale-archive\n";
   manual.manpages.enable = false;
   manual.html.enable = false;
   manual.json.enable = false;

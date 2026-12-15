@@ -35,3 +35,7 @@ except ValueError:
     pass
 else:
     raise AssertionError("Unexpected build accepted")
+
+assert 'home.sessionVariables.LOCALE_ARCHIVE' in profile
+assert 'pkgs.glibcLocales' in profile
+assert 'bmrc-hpc/locale-archive' in profile

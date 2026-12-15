@@ -150,7 +150,7 @@ exec /usr/bin/bwrap "${mounts[@]}" \
   --setenv BMRC_HPC_PROFILE_BIN "$profile/bin" \
   --unsetenv BMRC_HPC_INITIALIZED \
   --setenv BMRC_HPC_SESSION 1 \
-  -- /bin/bash "$@"
+  -- /bin/bash -c '\n    archive=$(cat "$1/home-files/.config/bmrc-hpc/locale-archive") || exit 1\n    [[ -r $archive ]] || { echo "Missing Nix locale archive" >&2; exit 1; }\n    export LOCALE_ARCHIVE="$archive" LANG=en_GB.UTF-8\n    unset LC_ALL\n    shift\n    exec /bin/bash "$@"\n  ' bash "$root" "$@"
 
     ;;
   *) die "Unknown HPC operation" ;;
