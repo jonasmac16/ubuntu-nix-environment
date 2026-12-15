@@ -6,29 +6,14 @@
     ../terminal/eza.nix
     ../terminal/micro.nix
     ../terminal/yazi.nix
-    ../terminal/git.nix
     ../terminal/ripgrep.nix
     ../terminal/zoxide.nix
     ../terminal/tldr.nix
   ];
   home.packages = with pkgs; [
-    nextflow
-    datalad
-    git-annex
     fd
-    rsync
-    rclone
-    jq
     bat
     delta
-    tmux
-    curl
-    wget
-    zstd
-    pigz
-    unzip
-    python3
-    uv
   ];
   # Native startup files remain user-owned. Enter the approved runtime
   # explicitly and source the generated integration fragment there.
@@ -47,5 +32,11 @@
     eval "$(zoxide init zsh)"
     eval "$(atuin init zsh --disable-up-arrow)"
   '';
-  xdg.configFile."bmrc-hpc/nextflow.config".source = ../hpc/nextflow.config;
+  # Native tmux reads this explicitly; do not install tmux or replace ~/.tmux.conf.
+  xdg.configFile."bmrc-hpc/tmux.conf".text = ''
+    set -g mouse on
+    set -g history-limit 10000
+    set -g status-style "bg=default,fg=cyan"
+    set -g pane-active-border-style "fg=yellow"
+  '';
 }

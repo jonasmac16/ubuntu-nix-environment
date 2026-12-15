@@ -2,6 +2,7 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/hpc-runtime"
 accepted
+quota_guard
 bash "$repo/scripts/check-hpc"
 [[ -z $(git -C "$repo" status --porcelain) ]] || die "Clean checkout required"
 umask 077

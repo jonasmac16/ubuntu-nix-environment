@@ -16,7 +16,12 @@ die() { printf '%s\n' "$*" >&2; exit 1; }
 [[ $(sha256sum "$BMRC_NIX_PORTABLE" | cut -d' ' -f1) == "$BMRC_NIX_SHA256" ]] || die "Launcher digest mismatch"
 [[ -x /usr/bin/bwrap ]] || die "Bubblewrap missing"
 export NP_RUNTIME=bwrap
-export NP_LOCATION="$BMRC_WELL"
+export NP_LOCATION="${BMRC_NIX_STORAGE:-$HOME}"
+[[ $NP_LOCATION == /* && -d $NP_LOCATION && -O $NP_LOCATION && -w $NP_LOCATION ]] || die "Invalid Nix storage parent"
+[[ $(findmnt -n -o FSTYPE -T "$NP_LOCATION") != lustre ]] || die "Lustre Nix store unsupported: lustre.lov removal fails"
+[[ $(findmnt -n -o FSTYPE -T "$NP_LOCATION") == gpfs ]] || die "Expected approved GPFS storage"
+NP_LOCATION=$(realpath "$NP_LOCATION")
+export NP_LOCATION
 store_dir="$NP_LOCATION/.nix-portable"
 unset NP_RUN NP_NIX NP_PROOT
 export NIX_REMOTE=local
@@ -29,6 +34,23 @@ accepted() {
   [[ ${BMRC_RUNTIME_ACCEPTED:-} == yes ]] || die "Confirm shared store locking, executable visibility and runtime acceptance first"
   [[ -n ${SLURM_JOB_ID:-} ]] || die "Use an approved Slurm allocation for deployment builds"
 }
-state="$BMRC_WELL/.bmrc-hpc-state"
+state="$NP_LOCATION/.bmrc-hpc-state"
+# Explicit quota evidence is required for operations that grow the store.
+quota_guard() {
+  [[ ${BMRC_FREE_BYTES:-} =~ ^[0-9]+$ ]] || die "Set BMRC_FREE_BYTES from a current quota check"
+  (( BMRC_FREE_BYTES >= 3221225472 )) || die "Need 3 GiB free (2 GiB target plus 1 GiB reserve)"
+}
+create_private_dir() {
+  if [[ ! -e $1 && ! -L $1 ]]; then
+    mkdir -m 700 -- "$1"
+  fi
+  [[ -d $1 && -O $1 && ! -L $1 ]] || die "Unsafe directory: $1"
+  case $(stat -c %a "$1") in
+    2700) chmod g-s -- "$1" ;;
+    700) ;;
+    *) die "Not a private directory: $1" ;;
+  esac
+  private_dir "$1"
+}
 export BMRC_REPO="$repo" BMRC_USERNAME="$(id -un)" BMRC_HOME="$HOME"
 

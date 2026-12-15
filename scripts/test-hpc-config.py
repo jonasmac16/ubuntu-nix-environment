@@ -13,3 +13,13 @@ env["LOADEDMODULES"] = "bad\nvalue"
 assert subprocess.check_output(["bash", script, "modules"], env=env, text=True) == "modules:bad_value"
 assert "bmrc-hpc" not in (repo / "ansible/inventory/hosts.yml").read_text()
 assert "bmrc-hpc" not in (repo / ".github/kubuntu-integration-inventory.yml").read_text()
+
+profile = (repo / "home/profiles/hpc.nix").read_text()
+packages = profile.split("home.packages = with pkgs; [", 1)[1].split("];", 1)[0].split()
+assert set(packages) == {"fd", "bat", "delta"}
+assert "bmrc-hpc/tmux.conf" in profile
+assert "../terminal/git.nix" not in profile
+runtime = (repo / "scripts/hpc-runtime").read_text()
+assert "BMRC_NIX_STORAGE:-$HOME" in runtime
+assert "lustre.lov" in runtime
+assert "2700) chmod g-s" in runtime
