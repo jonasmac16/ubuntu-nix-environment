@@ -48,7 +48,8 @@ print('set -g default-shell /bin/bash')
 print('set -g default-command ' + tmux_quote("exec " + shlex.quote(sys.argv[1])))
 # The native server cannot read the virtual-store config symlink directly.
 # Run asynchronously so the server can service the wrapper's source-file.
-print('bind r run-shell -b ' + tmux_quote("exec " + shlex.quote(sys.argv[2]) + " reload-config"))
+# run-shell inherits the server environment; unset TMUX to avoid the nested-client guard.
+print('bind r run-shell -b ' + tmux_quote("exec env -u TMUX " + shlex.quote(sys.argv[2]) + " reload-config"))
 PY
 # Separate socket from existing native tmux servers. No lock held by server.
 # Skip auto-entry in tmux's outer login shell; explicit default-command enters.
