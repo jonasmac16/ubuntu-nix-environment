@@ -222,7 +222,7 @@
                 ''
                   for shell in bash zsh; do
                     "$shell" -n "${aliases}"
-                    "$shell" -c 'source "$1"; alias l; alias ll; alias tree; alias egrep; alias fgrep' "$shell" "${aliases}" > "$TMPDIR/aliases"
+                    "$shell" -c 'set -e; source "$1"; alias l; alias ll; alias tree; alias egrep; alias fgrep' "$shell" "${aliases}" > "$TMPDIR/aliases"
                     grep -F 'eza' "$TMPDIR/aliases"
                     grep -F 'grep -E --color=auto' "$TMPDIR/aliases"
                     grep -F 'grep -F --color=auto' "$TMPDIR/aliases"

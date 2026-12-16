@@ -9,7 +9,7 @@ let
   nativeAliases = lib.filterAttrs (_: spec: spec.hpc or true) (import ../terminal/aliases.nix) // {
     clock = {
       command = "tty-clock";
-      args = '' -B -c -C 4 -f "%a, %d %b"'';
+      args = " -B -c -C 4 -f \"%a, %d %b\"";
     };
   };
   ezaAliases = {

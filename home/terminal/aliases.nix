@@ -20,7 +20,7 @@
   hr = {
     package = "hr";
     command = "hr";
-    args = '' "─━"'';
+    args = " \"─━\"";
   };
   speedtest = {
     package = "speedtest-go";
