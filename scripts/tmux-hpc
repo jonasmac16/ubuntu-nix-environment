@@ -53,8 +53,11 @@ PY
 # Separate socket from existing native tmux servers. No lock held by server.
 # Skip auto-entry in tmux's outer login shell; explicit default-command enters.
 export BMRC_HPC_SKIP=1
+if [[ $1 == reload-config ]]; then
+  /usr/bin/tmux -L bmrc-hpc source-file "$conf"
+  exit 0
+fi
 if /usr/bin/tmux -L bmrc-hpc has-session 2>/dev/null; then
   /usr/bin/tmux -L bmrc-hpc source-file "$conf"
 fi
-[[ $1 != reload-config ]] || exit 0
 /usr/bin/tmux -L bmrc-hpc -f "$conf" "${global[@]}" "$@"

@@ -165,7 +165,7 @@ Ordinary native tmux remains untouched.
 Managed interactive Bash and explicitly initialized Zsh provide eza aliases
 (`l`, `ls`, `ll`, `la`, `lt`, `lla`, `tree`) and conditional aliases
 for available native commands: `grep`, `egrep`, `fgrep`, `ip`,
-`rsync-copy`, `rsync-mirror`, `glow`, `hr` and `banner`.
+`rsync-copy`, `rsync-mirror`, `glow`, `hr`, `banner` and `clock`.
 No additional Nix packages are installed for these aliases. Optional aliases
 are omitted if their command is unavailable; hardware and network benchmark
 aliases and daemon-management aliases are excluded. `rsync-mirror` retains

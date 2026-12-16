@@ -141,7 +141,9 @@ plugin and shared theme flavour. BMRC retains native tmux with palette-based
 colours and the dedicated `tmux-hpc` wrapper. All four managed configurations
 use Ctrl+A (twice to send a literal Ctrl+A), prefix then `|` or `-` for
 splits, Alt-arrow for pane navigation, prefix then `r` to reload, mouse mode
-and a 10,000-line history. BMRC's managed shell aliases and native reload
+and a 10,000-line history. Catppuccin v2.1.3 retains existing theme colour
+options on reload; after changing flavour, start a fresh desktop tmux server
+once existing sessions have finished. BMRC's managed shell aliases and native reload
 procedure are documented in [the HPC runbook](docs/bmrc-hpc.md).
 
 

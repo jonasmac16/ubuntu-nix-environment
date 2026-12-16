@@ -21,7 +21,8 @@ assert "bmrc-hpc/tmux.conf" in profile
 assert "../terminal/git.nix" not in profile
 assert "programs.tmux" not in profile
 assert "import ../terminal/aliases.nix" in profile
-assert profile.count("${aliasInit}") == 2
+assert 'xdg.configFile."bmrc-hpc/aliases".text = aliasInit;' in profile
+assert profile.count('/bmrc-hpc/aliases"') == 2
 assert "command -v" in profile
 assert "programs.bash.enable = true" not in profile
 assert "programs.zsh.enable = true" not in profile

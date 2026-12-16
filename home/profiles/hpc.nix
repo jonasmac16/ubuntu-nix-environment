@@ -6,7 +6,12 @@
 }:
 let
   palette = (import ../desktop/catppuccin-palette.nix).${config.desktop.theme.catppuccin.flavor};
-  nativeAliases = lib.filterAttrs (_: spec: spec.hpc or true) (import ../terminal/aliases.nix);
+  nativeAliases = lib.filterAttrs (_: spec: spec.hpc or true) (import ../terminal/aliases.nix) // {
+    clock = {
+      command = "tty-clock";
+      args = '' -B -c -C 4 -f "%a, %d %b"'';
+    };
+  };
   ezaAliases = {
     inherit (config.programs.bash.shellAliases) eza tree;
     l = "eza";
@@ -69,6 +74,7 @@ in
   programs.atuin.settings.auto_sync = false;
   programs.micro.settings.truecolor = pkgs.lib.mkForce false;
   xdg.desktopEntries = pkgs.lib.mkForce { };
+  xdg.configFile."bmrc-hpc/aliases".text = aliasInit;
   xdg.configFile."bmrc-hpc/bash-init".text = ''
     [[ $- == *i* ]] || return 0
     [[ ''${BMRC_HPC_INITIALIZED:-} != yes ]] || return 0
@@ -77,14 +83,14 @@ in
     eval "$(fzf --bash)"
     eval "$(zoxide init bash)"
     eval "$(atuin init bash --disable-up-arrow)"
-    ${aliasInit}
+    source "''${XDG_CONFIG_HOME:-$HOME/.config}/bmrc-hpc/aliases"
   '';
   xdg.configFile."bmrc-hpc/zsh-init".text = ''
     [[ -o interactive ]] || return 0
     eval "$(starship init zsh)"
     eval "$(zoxide init zsh)"
     eval "$(atuin init zsh --disable-up-arrow)"
-    ${aliasInit}
+    source "''${XDG_CONFIG_HOME:-$HOME/.config}/bmrc-hpc/aliases"
   '';
   # Native tmux reads this explicitly; do not install tmux or replace ~/.tmux.conf.
   xdg.configFile."bmrc-hpc/tmux.conf".text = builtins.readFile ../terminal/tmux-bindings.conf + ''

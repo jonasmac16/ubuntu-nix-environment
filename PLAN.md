@@ -59,5 +59,7 @@ activate a live host, change native startup files, or update dependency pins.
 - Aliases work in managed interactive Bash and explicitly sourced Zsh
   without modifying native shell startup files or adding HPC packages.
 - Existing tests, all host builds, formatting and HPC closure-size gate pass.
+  Catppuccin v2.1.3 preserves already-set theme colour options; switching
+  desktop flavour requires a fresh server after existing sessions finish.
   Live terminal key interception, native tmux 2.7 reload and cluster
   interoperability require operator verification; CI is not live acceptance.

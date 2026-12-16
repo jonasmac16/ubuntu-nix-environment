@@ -11,7 +11,8 @@ assert '-L*|-S*|-f*)' in script
 assert ' -f "$conf" "${global[@]}" "$@"' in script
 assert 'reload-config)' in script
 assert 'bind r run-shell -b ' in script
-assert '[[ $1 != reload-config ]] || exit 0' in script
+assert 'if [[ $1 == reload-config ]]; then' in script
+assert 'source-file "$conf"\n  exit 0' in script
 bindings = (repo / "home/terminal/tmux-bindings.conf").read_text()
 for binding in (
     "unbind C-b", "set -g prefix C-a", "bind C-a send-prefix",
