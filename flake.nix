@@ -174,6 +174,34 @@
           ) (hosts ++ [ "bmrc-hpc" ])
         )
         ++ map (host: {
+          name = "tmux-${host}";
+          value =
+            let
+              cfg = self.homeConfigurations.${host}.config;
+              hpc = host == "bmrc-hpc";
+              conf = cfg.xdg.configFile.${if hpc then "bmrc-hpc/tmux.conf" else "tmux/tmux.conf"}.source;
+            in
+            assert cfg.programs.tmux.enable == !hpc;
+            assert !hpc || !(builtins.any (p: p.pname or "" == "tmux") cfg.home.packages);
+            pkgs.runCommand "tmux-${host}-config" { nativeBuildInputs = [ pkgs.tmux ]; } ''
+              export HOME="$TMPDIR/home" TMUX_TMPDIR="$TMPDIR" TERM=screen-256color
+              mkdir -p "$HOME"
+              trap 'tmux -L config-test kill-server 2>/dev/null || true' EXIT
+              tmux -L config-test -f "${conf}" new-session -d -s config-test
+              test "$(tmux -L config-test show-options -gv prefix)" = C-a
+              test "$(tmux -L config-test show-options -gv mouse)" = on
+              test "$(tmux -L config-test show-options -gv history-limit)" = 10000
+              test "$(tmux -L config-test show-options -gwv automatic-rename)" = off
+              tmux -L config-test list-keys -T prefix | grep -F 'split-window -h'
+              tmux -L config-test list-keys -T prefix | grep -F 'split-window -v'
+              tmux -L config-test list-keys -T root | grep -F 'M-Left' | grep -F 'select-pane -L'
+              ${nixpkgs.lib.optionalString (!hpc) ''
+                test "$(tmux -L config-test show-options -gv @catppuccin_flavor)" = "${cfg.desktop.theme.catppuccin.flavor}"
+              ''}
+              touch "$out"
+            '';
+        }) (hosts ++ [ "bmrc-hpc" ])
+        ++ map (host: {
           name = "navigation-${host}";
           value =
             let

@@ -7,7 +7,7 @@ _bmrc_tmux_query() {
 _bmrc_tmux_complete() {
   local cur prev command='' canonical='' line name alias usage flags='' item i
   local alias_re='^[[:space:]]*\(([^)]*)\)'
-  local -a commands=() options=()
+  local -a commands=(reload-config) options=()
   COMPREPLY=()
   cur=${COMP_WORDS[COMP_CWORD]}
   prev=${COMP_WORDS[COMP_CWORD-1]}

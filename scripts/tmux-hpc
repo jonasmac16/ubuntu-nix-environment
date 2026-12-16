@@ -23,6 +23,10 @@ fi
 # Existing-server control commands must work without entering the Nix runtime.
 # Refresh configuration on entry/session creation; other commands pass through.
 case $1 in
+  reload-config)
+    [[ $# == 1 ]] || die "reload-config takes no arguments"
+    /usr/bin/tmux -L bmrc-hpc has-session 2>/dev/null || die "No managed tmux server"
+    ;;
   new-session|new|attach-session|attach|a|at|new-window|neww|split-window|splitw) ;;
   *) exec /usr/bin/tmux -L bmrc-hpc "${global[@]}" "$@" ;;
 esac
@@ -34,12 +38,17 @@ trap 'rm -f -- "$conf"' EXIT
 "$repo/scripts/enter-hpc" -c 'cat "${XDG_CONFIG_HOME:-$HOME/.config}/bmrc-hpc/tmux.conf"' > "$conf"
 # tmux default-command runs in native panes, each with its own shared lock.
 # Quote for the shell and for tmux's configuration parser.
-python3 - "$repo/scripts/enter-hpc" >> "$conf" <<'PY'
+python3 - "$repo/scripts/enter-hpc" "$repo/scripts/tmux-hpc" >> "$conf" <<'PY'
 import shlex
 import sys
-command = "exec " + shlex.quote(sys.argv[1])
+def tmux_quote(command):
+    return '"' + command.replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$') + '"'
+
 print('set -g default-shell /bin/bash')
-print('set -g default-command "' + command.replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$') + '"')
+print('set -g default-command ' + tmux_quote("exec " + shlex.quote(sys.argv[1])))
+# The native server cannot read the virtual-store config symlink directly.
+# Run asynchronously so the server can service the wrapper's source-file.
+print('bind r run-shell -b ' + tmux_quote("exec " + shlex.quote(sys.argv[2]) + " reload-config"))
 PY
 # Separate socket from existing native tmux servers. No lock held by server.
 # Skip auto-entry in tmux's outer login shell; explicit default-command enters.
@@ -47,4 +56,5 @@ export BMRC_HPC_SKIP=1
 if /usr/bin/tmux -L bmrc-hpc has-session 2>/dev/null; then
   /usr/bin/tmux -L bmrc-hpc source-file "$conf"
 fi
+[[ $1 != reload-config ]] || exit 0
 /usr/bin/tmux -L bmrc-hpc -f "$conf" "${global[@]}" "$@"

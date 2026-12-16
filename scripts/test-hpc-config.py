@@ -19,6 +19,12 @@ packages = profile.split("home.packages = with pkgs; [", 1)[1].split("];", 1)[0]
 assert set(packages) == {"fd", "bat", "delta"}
 assert "bmrc-hpc/tmux.conf" in profile
 assert "../terminal/git.nix" not in profile
+assert "programs.tmux" not in profile
+assert "import ../terminal/aliases.nix" in profile
+assert profile.count("${aliasInit}") == 2
+assert "command -v" in profile
+assert "programs.bash.enable = true" not in profile
+assert "programs.zsh.enable = true" not in profile
 runtime = (repo / "scripts/hpc-runtime").read_text()
 assert "BMRC_NIX_STORAGE:-$HOME" in runtime
 assert "lustre.lov" in runtime

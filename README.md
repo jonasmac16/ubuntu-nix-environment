@@ -136,5 +136,13 @@ The flake checks also evaluate each host with all four Catppuccin flavours. Thes
 
 The historical terminal tooling is restored under `home/terminal/`, with Bash and Zsh integrations and shared Catppuccin colours. The `rsync-mirror` alias retains its historical `--delete` behavior; review destinations before use.
 
+All three desktop hosts install Home Manager tmux with the pinned Catppuccin
+plugin and shared theme flavour. BMRC retains native tmux with palette-based
+colours and the dedicated `tmux-hpc` wrapper. All four managed configurations
+use Ctrl+A (twice to send a literal Ctrl+A), prefix then `|` or `-` for
+splits, Alt-arrow for pane navigation, prefix then `r` to reload, mouse mode
+and a 10,000-line history. BMRC's managed shell aliases and native reload
+procedure are documented in [the HPC runbook](docs/bmrc-hpc.md).
+
 
 For the detailed Catppuccin palette, audited application coverage, Stylus import and remaining desktop/SDDM verification, see docs/catppuccin-theming.md.

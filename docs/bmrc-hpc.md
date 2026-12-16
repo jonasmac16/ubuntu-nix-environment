@@ -50,7 +50,7 @@ account identity or secrets belong in Git.
 
 ## Minimal CLI scope
 
-Native Git and tmux are retained. Use `tmux -f ~/.config/bmrc-hpc/tmux.conf` for the optional declarative configuration (new server only). No jq, duf, dua, btop, scientific runtimes or transfer utilities are explicitly installed. Shared Conda environments are untouched. GPFS bootstrap and activation have been tested.
+Native Git and tmux are retained. Use `scripts/tmux-hpc` from the native shell for the managed configuration; the native server cannot read the virtual-store config symlink directly. No jq, duf, dua, btop, scientific runtimes or transfer utilities are explicitly installed. Shared Conda environments are untouched. GPFS bootstrap and activation have been tested.
 
 Yazi retains navigation and text helpers but omits multimedia preview tools. Home Manager manuals and systemd user integration are disabled. Native Git is explicitly selected. Tmux colours follow the shared palette. The quota threshold is a minimum, not a guarantee of peak usage.
 
@@ -152,7 +152,25 @@ restarted.
 Do not start tmux-hpc from inside enter-hpc. Detaching retains pane locks;
 exit all managed panes before maintenance. Do not start a detached tmux
 server inside Bubblewrap or kill supervisors to bypass locks.
-Native tmux 2.7 workspace and completion were reported working; optional hook acceptance is not recorded.
+Native tmux 2.7 workspace and completion were reported working; optional hook acceptance is not recorded. The new shared bindings and reload action require live verification on that version.
+
+Managed tmux uses Ctrl+A as the prefix (Ctrl+A twice sends a literal Ctrl+A),
+prefix then `|` or `-` for left/right or top/bottom splits, Alt-arrow for
+pane navigation, and prefix then `r` to reload. Mouse interaction is enabled;
+automatic renaming is disabled. The reload action re-materializes the active
+generation's config through the native wrapper without restarting panes.
+From the native shell it is also available as `tmux-hpc reload-config`.
+Ordinary native tmux remains untouched.
+
+Managed interactive Bash and explicitly initialized Zsh provide eza aliases
+(`l`, `ls`, `ll`, `la`, `lt`, `lla`, `tree`) and conditional aliases
+for available native commands: `grep`, `egrep`, `fgrep`, `ip`,
+`rsync-copy`, `rsync-mirror`, `glow`, `hr` and `banner`.
+No additional Nix packages are installed for these aliases. Optional aliases
+are omitted if their command is unavailable; hardware and network benchmark
+aliases and daemon-management aliases are excluded. `rsync-mirror` retains
+`--delete`: review the destination before use. Native shell startup files
+and native Git configuration remain user-owned.
 
 Use ordinary tmux commands through the wrapper, for example:
 
