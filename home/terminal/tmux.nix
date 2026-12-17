@@ -22,7 +22,9 @@ in
       set -g @catppuccin_pane_active_border_style "fg=${palette.peach}"
       source-file "${pkgs.tmuxPlugins.catppuccin}/share/tmux-plugins/catppuccin/catppuccin_options_tmux.conf"
       source-file "${pkgs.tmuxPlugins.catppuccin}/share/tmux-plugins/catppuccin/catppuccin_tmux.conf"
-    '' + builtins.readFile ./tmux-bindings.conf + ''
+    ''
+    + builtins.readFile ./tmux-bindings.conf
+    + ''
       bind r source-file "${config.xdg.configHome}/tmux/tmux.conf"
       set -g status-left ""
       set -g status-right-length 100
