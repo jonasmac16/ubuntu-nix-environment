@@ -184,18 +184,23 @@
             in
             assert cfg.programs.tmux.enable == !hpc;
             assert !hpc || !(builtins.any (p: (p.pname or "") == "tmux") cfg.home.packages);
+            # BMRC stays on native tmux 2.7 and must never load the
+            # Catppuccin plugin (which requires a newer tmux runtime).
+            assert !hpc || !(nixpkgs.lib.hasInfix "catppuccin" (builtins.readFile conf));
             pkgs.runCommand "tmux-${host}-config" { nativeBuildInputs = [ pkgs.tmux ]; } ''
               export HOME="$TMPDIR/home" TMUX_TMPDIR="$TMPDIR" TERM=screen-256color
               mkdir -p "$HOME"
               trap 'tmux -L config-test kill-server 2>/dev/null || true' EXIT
               tmux -L config-test -f "${conf}" new-session -d -s config-test "sleep 60"
-              # Home Manager starts plugins through run-shell while loading
-              # the config. If Catppuccin's child has not published its
-              # palette yet, run the same entry point synchronously so this
-              # smoke check does not race plugin startup.
-              if [[ -z "$(tmux -L config-test show-options -gqv @thm_bg 2>/dev/null || true)" ]]; then
-                tmux -L config-test run-shell "${pkgs.tmuxPlugins.catppuccin.rtp}"
-              fi
+              ${nixpkgs.lib.optionalString (!hpc) ''
+                # Home Manager starts plugins through run-shell while loading
+                # the config. If Catppuccin's child has not published its
+                # palette yet, run the same entry point synchronously so this
+                # smoke check does not race plugin startup.
+                if [[ -z "$(tmux -L config-test show-options -gqv @thm_bg 2>/dev/null || true)" ]]; then
+                  tmux -L config-test run-shell "${pkgs.tmuxPlugins.catppuccin.rtp}"
+                fi
+              ''}
               test "$(tmux -L config-test show-options -gv prefix)" = C-a
               test "$(tmux -L config-test show-options -gv mouse)" = on
               test "$(tmux -L config-test show-options -gv history-limit)" = 10000
