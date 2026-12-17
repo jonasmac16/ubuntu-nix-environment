@@ -189,6 +189,13 @@
               mkdir -p "$HOME"
               trap 'tmux -L config-test kill-server 2>/dev/null || true' EXIT
               tmux -L config-test -f "${conf}" new-session -d -s config-test "sleep 60"
+              # Home Manager starts plugins through run-shell while loading
+              # the config. If Catppuccin's child has not published its
+              # palette yet, run the same entry point synchronously so this
+              # smoke check does not race plugin startup.
+              if [[ -z "$(tmux -L config-test show-options -gqv @thm_bg 2>/dev/null || true)" ]]; then
+                tmux -L config-test run-shell "${pkgs.tmuxPlugins.catppuccin.rtp}"
+              fi
               test "$(tmux -L config-test show-options -gv prefix)" = C-a
               test "$(tmux -L config-test show-options -gv mouse)" = on
               test "$(tmux -L config-test show-options -gv history-limit)" = 10000
