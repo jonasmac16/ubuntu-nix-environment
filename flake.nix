@@ -192,15 +192,6 @@
               mkdir -p "$HOME"
               trap 'tmux -L config-test kill-server 2>/dev/null || true' EXIT
               tmux -L config-test -f "${conf}" new-session -d -s config-test "sleep 60"
-              ${nixpkgs.lib.optionalString (!hpc) ''
-                # Home Manager starts plugins through run-shell while loading
-                # the config. If Catppuccin's child has not published its
-                # palette yet, run the same entry point synchronously so this
-                # smoke check does not race plugin startup.
-                if [[ -z "$(tmux -L config-test show-options -gqv @thm_bg 2>/dev/null || true)" ]]; then
-                  tmux -L config-test run-shell "${pkgs.tmuxPlugins.catppuccin.rtp}"
-                fi
-              ''}
               test "$(tmux -L config-test show-options -gv prefix)" = C-a
               test "$(tmux -L config-test show-options -gv mouse)" = on
               test "$(tmux -L config-test show-options -gv history-limit)" = 10000
@@ -210,8 +201,8 @@
               tmux -L config-test list-keys -T root | grep -F 'M-Left' | grep -F 'select-pane -L'
               ${nixpkgs.lib.optionalString (!hpc) ''
                 test "$(tmux -L config-test show-options -gv @catppuccin_flavor)" = "${cfg.desktop.theme.catppuccin.flavor}"
-                # Catppuccin loads its palette through run-shell during server startup.
-                # Wait for the plugin to publish its theme options before asserting them.
+                # Catppuccin is sourced synchronously from its pinned Nix
+                # package during config parsing; its palette must be present.
                 for attempt in {1..50}; do
                   thm_bg="$(tmux -L config-test show-options -gqv @thm_bg 2>/dev/null || true)"
                   [[ "$thm_bg" == "${palette.base}" ]] && break
