@@ -174,6 +174,74 @@
           ) (hosts ++ [ "bmrc-hpc" ])
         )
         ++ map (host: {
+          name = "tmux-${host}";
+          value =
+            let
+              cfg = self.homeConfigurations.${host}.config;
+              hpc = host == "bmrc-hpc";
+              conf = cfg.xdg.configFile.${if hpc then "bmrc-hpc/tmux.conf" else "tmux/tmux.conf"}.source;
+              palette = (import ./home/desktop/catppuccin-palette.nix).${cfg.desktop.theme.catppuccin.flavor};
+            in
+            assert cfg.programs.tmux.enable == !hpc;
+            assert !hpc || !(builtins.any (p: (p.pname or "") == "tmux") cfg.home.packages);
+            # BMRC stays on native tmux 2.7 and must never load the
+            # Catppuccin plugin (which requires a newer tmux runtime).
+            assert !hpc || !(nixpkgs.lib.hasInfix "catppuccin" (builtins.readFile conf));
+            pkgs.runCommand "tmux-${host}-config" { nativeBuildInputs = [ pkgs.tmux ]; } ''
+              export HOME="$TMPDIR/home" TMUX_TMPDIR="$TMPDIR" TERM=screen-256color
+              mkdir -p "$HOME"
+              trap 'tmux -L config-test kill-server 2>/dev/null || true' EXIT
+              tmux -L config-test -f "${conf}" new-session -d -s config-test "sleep 60"
+              test "$(tmux -L config-test show-options -gv prefix)" = C-a
+              test "$(tmux -L config-test show-options -gv mouse)" = on
+              test "$(tmux -L config-test show-options -gv history-limit)" = 10000
+              test "$(tmux -L config-test show-options -gwv automatic-rename)" = off
+              tmux -L config-test list-keys -T prefix | grep -F 'split-window -h'
+              tmux -L config-test list-keys -T prefix | grep -F 'split-window -v'
+              tmux -L config-test list-keys -T root | grep -F 'M-Left' | grep -F 'select-pane -L'
+              ${nixpkgs.lib.optionalString (!hpc) ''
+                test "$(tmux -L config-test show-options -gv @catppuccin_flavor)" = "${cfg.desktop.theme.catppuccin.flavor}"
+                # Catppuccin is sourced synchronously from its pinned Nix
+                # package during config parsing; its palette must be present.
+                for attempt in {1..50}; do
+                  thm_bg="$(tmux -L config-test show-options -gqv @thm_bg 2>/dev/null || true)"
+                  [[ "$thm_bg" == "${palette.base}" ]] && break
+                  sleep 0.1
+                done
+                test "$thm_bg" = "${palette.base}"
+              ''}
+              touch "$out"
+            '';
+        }) (hosts ++ [ "bmrc-hpc" ])
+        ++ [
+          {
+            name = "bmrc-hpc-aliases";
+            value =
+              let
+                cfg = self.homeConfigurations.bmrc-hpc.config;
+                aliases = cfg.xdg.configFile."bmrc-hpc/aliases".source;
+              in
+              pkgs.runCommand "bmrc-hpc-aliases"
+                {
+                  nativeBuildInputs = [
+                    pkgs.bash
+                    pkgs.zsh
+                    pkgs.gnugrep
+                  ];
+                }
+                ''
+                  for shell in bash zsh; do
+                    "$shell" -n "${aliases}"
+                    "$shell" -c 'set -e; source "$1"; alias l; alias ll; alias tree; alias egrep; alias fgrep' "$shell" "${aliases}" > "$TMPDIR/aliases"
+                    grep -F 'eza' "$TMPDIR/aliases"
+                    grep -F 'grep -E --color=auto' "$TMPDIR/aliases"
+                    grep -F 'grep -F --color=auto' "$TMPDIR/aliases"
+                  done
+                  touch "$out"
+                '';
+          }
+        ]
+        ++ map (host: {
           name = "navigation-${host}";
           value =
             let

@@ -11,6 +11,7 @@
     ./rclone.nix
     ./ripgrep.nix
     ./tldr.nix
+    ./tmux.nix
     ./yazi.nix
     ./zoxide.nix
   ];

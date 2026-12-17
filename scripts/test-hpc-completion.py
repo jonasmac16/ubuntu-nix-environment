@@ -16,6 +16,9 @@ _bmrc_tmux_query() {
 COMP_WORDS=(tmux-hpc att); COMP_CWORD=1
 _bmrc_tmux_complete
 [[ " ${COMPREPLY[*]} " == *" attach-session "* ]] || exit 1
+COMP_WORDS=(tmux-hpc reload); COMP_CWORD=1
+_bmrc_tmux_complete
+[[ ${COMPREPLY[*]} == reload-config ]] || exit 6
 COMP_WORDS=(tmux-hpc attach -); COMP_CWORD=2
 _bmrc_tmux_complete
 [[ " ${COMPREPLY[*]} " == *" -t "* ]] || exit 2
