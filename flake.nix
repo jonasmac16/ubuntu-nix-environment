@@ -198,7 +198,14 @@
               tmux -L config-test list-keys -T root | grep -F 'M-Left' | grep -F 'select-pane -L'
               ${nixpkgs.lib.optionalString (!hpc) ''
                 test "$(tmux -L config-test show-options -gv @catppuccin_flavor)" = "${cfg.desktop.theme.catppuccin.flavor}"
-                test "$(tmux -L config-test show-options -gv @thm_bg)" = "${palette.base}"
+                # Catppuccin loads its palette through run-shell during server startup.
+                # Wait for the plugin to publish its theme options before asserting them.
+                for attempt in {1..50}; do
+                  thm_bg="$(tmux -L config-test show-options -gqv @thm_bg 2>/dev/null || true)"
+                  [[ "$thm_bg" == "${palette.base}" ]] && break
+                  sleep 0.1
+                done
+                test "$thm_bg" = "${palette.base}"
               ''}
               touch "$out"
             '';
