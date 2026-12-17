@@ -21,22 +21,21 @@ let
     lt = "eza --tree";
     lla = "eza -la";
   };
-  aliasInit =
-    lib.concatStringsSep "\n" (
-      lib.mapAttrsToList (
-        name: spec:
-        let
-          command = spec.nativeCommand or spec.command;
-          args = spec.nativeArgs or spec.args;
-        in
-        ''
-          if command -v ${lib.escapeShellArg command} >/dev/null 2>&1; then
-            alias ${name}=${lib.escapeShellArg (command + args)}
-          fi
-        ''
-      ) nativeAliases
-      ++ lib.mapAttrsToList (name: value: "alias ${name}=${lib.escapeShellArg value}") ezaAliases
-    );
+  aliasInit = lib.concatStringsSep "\n" (
+    lib.mapAttrsToList (
+      name: spec:
+      let
+        command = spec.nativeCommand or spec.command;
+        args = spec.nativeArgs or spec.args;
+      in
+      ''
+        if command -v ${lib.escapeShellArg command} >/dev/null 2>&1; then
+          alias ${name}=${lib.escapeShellArg (command + args)}
+        fi
+      ''
+    ) nativeAliases
+    ++ lib.mapAttrsToList (name: value: "alias ${name}=${lib.escapeShellArg value}") ezaAliases
+  );
 in
 {
   imports = [

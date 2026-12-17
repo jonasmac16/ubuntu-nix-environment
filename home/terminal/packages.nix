@@ -1,8 +1,8 @@
 { lib, pkgs, ... }:
 let
-  shellAliases = lib.mapAttrs (
-    _: spec: "${pkgs.${spec.package}}/bin/${spec.command}${spec.args}"
-  ) (import ./aliases.nix);
+  shellAliases = lib.mapAttrs (_: spec: "${pkgs.${spec.package}}/bin/${spec.command}${spec.args}") (
+    import ./aliases.nix
+  );
 in
 {
   home.packages = with pkgs; [
