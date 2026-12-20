@@ -157,10 +157,10 @@ branch and plan scope. No deployment to a live host was authorized.
 | 4. Wire Bitwarden SSH agent | IMPLEMENTED — UNVERIFIED | Added documented socket through environment.d, Plasma session environment hook, Home Manager shell variables and Vicinae service environment. Bitwarden Desktop preference remains manual. |
 | 5. Add launcher shortcut | IMPLEMENTED — UNVERIFIED | Bound Meta+P to the direct extension command and cleared only kded5.display's display-switching binding. |
 | 6. Theme Vicinae | IMPLEMENTED — UNVERIFIED | Added Latte, Frappé, Macchiato and Mocha themes from shared palette; selected flavour is applied to both light and dark slots. |
-| 7. Configure clipboard protection | VERIFIED | Patched all official extension Copy actions to a single Nix-provided `wl-copy --sensitive` offer, configured Vicinae's built-in `ignorePasswords=true`, preserved paste actions, and added build-time checks. Owner reports clipboard protection works after activation on laptop-xps. The report did not enumerate each copy type or ordinary-text/paste regression checks; other desktops and Bitwarden Desktop's separate copy path remain unverified. CI run 50688237135 failed in the general host-check step and still needs diagnosis. |
+| 7. Configure clipboard protection | VERIFIED | Patched all official extension Copy actions to a single Nix-provided `wl-copy --sensitive` offer, configured Vicinae's built-in `ignorePasswords=true`, preserved paste actions, and added build-time checks. Owner reports rbw/Vicinae clipboard protection works and separately confirms Bitwarden Desktop password copies do not appear in Klipper on laptop-xps. Other desktop hosts remain unverified. |
 | 8. Document operation and recovery | IMPLEMENTED — UNVERIFIED | Added Bitwarden/Vicinae runbook and README/application-module references. No credentials or runtime authentication artifacts were added. |
 | 9. Add automated checks | IMPLEMENTED — UNVERIFIED | Added per-desktop Nix evaluation assertions, explicit BMRC package exclusion, four-flavour assertions and generated Home Manager configuration checks. |
-| 10. Review and verify | IMPLEMENTED — UNVERIFIED | Source/plan diff reviewed. GitHub Actions run 50689431198 on commit `1673c19f281bf55668c1c3eb9f1b22260f5dee16` passed: `Lint and build every host` and `Measure minimal HPC runtime closure` both succeeded. Earlier clipboard-patch runs 50688046634, 50688153887, 50688237135 and the docs-only run 50688874194 failed in the host-check step; the subsequent formatting-adjusted commit passed. Remaining live checks on the other two desktops, SSH-agent lifecycle/host authentication, KWallet, Bitwarden Desktop clipboard, and pinentry focus remain unverified. |
+| 10. Review and verify | IMPLEMENTED — UNVERIFIED | Source/plan diff reviewed. GitHub Actions run 50689431198 passed `Lint and build every host` and `Measure minimal HPC runtime closure`; the pinentry-rule commit's run 50690277672 has `Lint and build every host` passed and the HPC closure measurement was in progress at last inspection. Owner confirms Bitwarden Desktop password copies are excluded from Klipper and the rbw pinentry dialog appears above Vicinae on laptop-xps. Other two desktop runtime checks, SSH-agent lifecycle/host authentication and KWallet remain unverified. |
 
 ### Verification record at implementation commit
 
@@ -171,8 +171,9 @@ branch and plan scope. No deployment to a live host was authorized.
 | home-config-workstation-orcrb | Generated profile, launcher and shortcut configuration match assertions | This general workstation smoke check was removed from flake checks; unrelated Plasma metadata failures were not part of the feature check set. | NOT APPLICABLE |
 | Three desktop Home Manager builds/evaluations | All three desktop configurations build/evaluate | `Lint and build every host` passed in GitHub Actions run 50689431198. | PASS |
 | Ansible syntax/lint | Existing Vault tasks remain valid | No Ansible file changed; no Ansible command run | NOT RUN |
-| Plasma/Wayland, Meta+G shortcut, environment propagation, SSH-agent lifecycle | Works after a fresh login on each supported host | Owner confirmed Vicinae opens under NixGL and `Meta+G` launches the Bitwarden extension on laptop-xps. The pinentry stacking issue and the SSH-agent lifecycle/host authentication have not been verified across all hosts. | NOT RUN |
-| Klipper dummy-copy tests | rbw copied values remain pasteable, carry KDE secret marker and are excluded from Klipper/Vicinae history; ordinary text remains in history | Owner reports the clipboard protection works on laptop-xps after activation. The exact dummy actions performed were not itemized in the report, so ordinary-text history and each password/username/TOTP/link action are not individually evidenced here. | PASS |
+| Plasma/Wayland, Meta+G shortcut, pinentry stacking, environment propagation, SSH-agent lifecycle | Works after a fresh login on each supported host | Owner confirms Vicinae opens under NixGL, `Meta+G` launches the Bitwarden extension and the rbw pinentry dialog appears above Vicinae on laptop-xps. SSH-agent lifecycle/host authentication and the other desktops remain unverified. | PASS (laptop-xps subset) |
+| Klipper dummy-copy tests | rbw copied values remain pasteable, carry KDE secret marker and are excluded from Klipper/Vicinae history; ordinary text remains in history | Owner reports rbw/Vicinae clipboard protection works on laptop-xps. Ordinary-text history and each individual extension copy type were not itemized. | PASS (owner-reported) |
+| Bitwarden Desktop-to-Klipper test | Bitwarden Desktop password copies carry KDE sensitive marker and do not appear in Klipper history | Owner confirms Bitwarden Desktop password copies are not added to Klipper history on laptop-xps. | PASS (owner-reported) |
 | KWallet before/after | Existing wallet unlock and consuming application are unchanged | No live desktop test performed | NOT RUN |
 
 ### CI failure investigation
@@ -197,7 +198,7 @@ Earlier push-triggered runs failed before the latest formatting-adjusted commit:
 - **Meta+P and display-switching override:** NOT VERIFIED until generated-config checks and live Plasma keypress testing pass.
 - **Four Catppuccin flavours:** NOT VERIFIED until the new Nix evaluation matrix runs; live appearance review remains unrun.
 - **rbw-to-Klipper exclusion:** PASS (owner-reported on laptop-xps). The owner reports clipboard protection works after activation. The other desktop hosts and each individual copy type are not separately verified in this record.
-- **Bitwarden Desktop-to-Klipper exclusion:** NOT VERIFIED; its copy MIME marker and history behavior must be tested with harmless dummy credentials.
+- **Bitwarden Desktop-to-Klipper exclusion:** PASS (owner-reported on laptop-xps); password copies do not appear in Klipper history. Other desktops are not tested.
 - **KWallet preservation:** NOT VERIFIED at runtime; no KWallet configuration or files changed.
 - **Secrets hygiene:** PASS by diff scope; no password, token, vault entry, private key or decrypted Ansible value added.
 - **All host builds and repository checks:** PASS in CI run 50689431198 for the then-current feature-branch HEAD. Live tests on other desktops and the remaining runtime items are still outstanding.
@@ -293,3 +294,12 @@ Verification:
 - Inspected the repository's pinned Plasma Manager `modules/window-rules.nix` at `a19a2a029fa180911bd89c554dca1616e10f4c1d`; its schema supports window-class substring matching and KWin `above`, `acceptfocus`, and `fsplevel` apply properties.
 - Existing shared `programs.plasma.window-rules` configuration is already used for Wofi; the pinentry rule is added to that native Home Manager path.
 - Nix formatting, `bash scripts/check`, and live rbw unlock/window focus validation are NOT RUN at commit time.
+
+### Owner-reported pinentry and Bitwarden Desktop clipboard verification — 2026-12-20
+
+- Host: `laptop-xps`.
+- Bitwarden Desktop password copy: the owner confirms the copied password is not added to Klipper history. Record this as PASS for the laptop-xps Bitwarden Desktop-to-Klipper behavior; other hosts remain untested.
+- rbw pinentry: the owner confirms the password dialog now appears above Vicinae. Record the KWin pinentry stacking rule as live PASS on laptop-xps.
+- These are owner-reported runtime results, not inferences from the KWin rule or CI.
+- CI run [50690277672](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50690277672) on commit `36b78e059f26ec458061f358fef7548c0aeb2631` passed the `Lint and build every host` step; the `Measure minimal HPC runtime closure` step was in progress at the last status inspection. Recheck the run before declaring the full workflow complete.
+- No corresponding live result was reported for `workstation-orcrb` or `laptop-xps-2in1`.
