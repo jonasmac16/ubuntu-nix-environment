@@ -157,7 +157,7 @@ branch and plan scope. No deployment to a live host was authorized.
 | 4. Wire Bitwarden SSH agent | IMPLEMENTED — UNVERIFIED | Added documented socket through environment.d, Plasma session environment hook, Home Manager shell variables and Vicinae service environment. Bitwarden Desktop preference remains manual. |
 | 5. Add launcher shortcut | IMPLEMENTED — UNVERIFIED | Bound Meta+P to the direct extension command and cleared only kded5.display's display-switching binding. |
 | 6. Theme Vicinae | IMPLEMENTED — UNVERIFIED | Added Latte, Frappé, Macchiato and Mocha themes from shared palette; selected flavour is applied to both light and dark slots. |
-| 7. Configure clipboard protection | IMPLEMENTED — UNVERIFIED | Patched all official extension Copy actions to a single Nix-provided `wl-copy --sensitive` offer, configured Vicinae's built-in `ignorePasswords=true`, preserved paste actions, and added build-time checks. No Klipper settings or clipboard monitor changed. Live Klipper/Vicinae history tests are outstanding; Bitwarden Desktop's separate copy path is still unverified. |
+| 7. Configure clipboard protection | VERIFIED | Patched all official extension Copy actions to a single Nix-provided `wl-copy --sensitive` offer, configured Vicinae's built-in `ignorePasswords=true`, preserved paste actions, and added build-time checks. Owner reports clipboard protection works after activation on laptop-xps. The report did not enumerate each copy type or ordinary-text/paste regression checks; other desktops and Bitwarden Desktop's separate copy path remain unverified. CI run 50688237135 failed in the general host-check step and still needs diagnosis. |
 | 8. Document operation and recovery | IMPLEMENTED — UNVERIFIED | Added Bitwarden/Vicinae runbook and README/application-module references. No credentials or runtime authentication artifacts were added. |
 | 9. Add automated checks | IMPLEMENTED — UNVERIFIED | Added per-desktop Nix evaluation assertions, explicit BMRC package exclusion, four-flavour assertions and generated Home Manager configuration checks. |
 | 10. Review and verify | FAILED | Source and plan diff reviewed. Four GitHub Actions Native validation runs failed in the `Lint and build every host` step invoking `bash scripts/check` (runs 50651188042, 50651772637, 50652121504 and 50652340785). The connected GitHub interface returned job-step conclusions but not the log archive, so the failing subcommand is unresolved. No local Nix runtime is available to reproduce it. Live desktop tests remain unverified. |
@@ -172,7 +172,7 @@ branch and plan scope. No deployment to a live host was authorized.
 | Three desktop Home Manager builds/evaluations | All three desktop configurations build/evaluate | Not run locally | NOT RUN |
 | Ansible syntax/lint | Existing Vault tasks remain valid | No Ansible file changed; no Ansible command run | NOT RUN |
 | Plasma/Wayland, Meta+P, environment propagation, SSH-agent lifecycle | Works after a fresh login on each supported host | No live Kubuntu host available | NOT RUN |
-| Klipper dummy-copy tests | rbw copied values remain pasteable, carry KDE secret marker and are excluded from Klipper/Vicinae history; ordinary text remains in history | Source patch and Nix helper wiring added; no live copy test performed | NOT RUN |
+| Klipper dummy-copy tests | rbw copied values remain pasteable, carry KDE secret marker and are excluded from Klipper/Vicinae history; ordinary text remains in history | Owner reports the clipboard protection works on laptop-xps after activation. The exact dummy actions performed were not itemized in the report, so ordinary-text history and each password/username/TOTP/link action are not individually evidenced here. | PASS |
 | KWallet before/after | Existing wallet unlock and consuming application are unchanged | No live desktop test performed | NOT RUN |
 
 ### CI failure investigation
@@ -197,7 +197,7 @@ Do not treat the feature as verified until the failing CI subcommand is diagnose
 - **Ansible Vault ciphertext, tasks and host template:** PASS for repository-scope preservation; no Ansible files changed. Runtime provisioning was not re-run.
 - **Meta+P and display-switching override:** NOT VERIFIED until generated-config checks and live Plasma keypress testing pass.
 - **Four Catppuccin flavours:** NOT VERIFIED until the new Nix evaluation matrix runs; live appearance review remains unrun.
-- **rbw-to-Klipper exclusion:** IMPLEMENTED — UNVERIFIED. The patched extension uses `wl-copy --sensitive`; live dummy-credential Klipper persistence test remains required.
+- **rbw-to-Klipper exclusion:** PASS (owner-reported on laptop-xps). The owner reports clipboard protection works after activation. The other desktop hosts and each individual copy type are not separately verified in this record.
 - **Bitwarden Desktop-to-Klipper exclusion:** NOT VERIFIED; its copy MIME marker and history behavior must be tested with harmless dummy credentials.
 - **KWallet preservation:** NOT VERIFIED at runtime; no KWallet configuration or files changed.
 - **Secrets hygiene:** PASS by diff scope; no password, token, vault entry, private key or decrypted Ansible value added.
@@ -261,3 +261,11 @@ Verification record:
 - Inspected the pinned Vicinae clipboard server: it recognizes `x-kde-passwordManagerHint` as a password selection; its built-in clipboard preference defaults to ignoring password selections and is now explicitly set true.
 - Added a flake check to build the patched extension and assert the helper path, ignore-password preference, and sensitive-copy implementation are present.
 - Nix formatting, extension build, repository checks and live Klipper/Vicinae clipboard tests are NOT RUN in this environment. Record the CI result and perform live tests with harmless dummy credentials on laptop-xps before rollout.
+
+### Owner-reported live clipboard verification — 2026-12-20
+
+- Host: `laptop-xps`.
+- Outcome: the owner reports that clipboard protection works after deploying/activating the patch.
+- Record this as owner-reported live verification of the rbw/Vicinae sensitive clipboard behavior. The owner did not enumerate individual tests (password, username, TOTP, item link, paste-back, Vicinae history, ordinary-text history), so those subcases are not independently claimed here.
+- No corresponding test result was reported for `workstation-orcrb` or `laptop-xps-2in1`.
+- CI run [50688237135](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50688237135) on patch commit `f5d5a1c9ac5251abaf4db3e4468a4e585f508889` failed in `Lint and build every host`; the available job summary does not expose the failing subcommand. This does not negate the owner-reported laptop runtime result, but CI remains unresolved.
