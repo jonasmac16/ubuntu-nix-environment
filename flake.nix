@@ -111,15 +111,13 @@
       # Patch the pinned official Bitwarden extension at build time. Its copies
       # are sent through wl-copy --sensitive so KDE receives the password MIME
       # marker. Keep the upstream source revision and npm dependency lock.
-      vicinaeExtensions =
-        vicinae-extensions.packages.${system}
-        // {
-          bitwarden = vicinae-extensions.packages.${system}.bitwarden.overrideAttrs (old: {
-            postPatch = (old.postPatch or "") + ''
-              patch -p1 < ${./patches/vicinae-bitwarden-sensitive-clipboard.patch}
-            '';
-          });
-        };
+      vicinaeExtensions = vicinae-extensions.packages.${system} // {
+        bitwarden = vicinae-extensions.packages.${system}.bitwarden.overrideAttrs (old: {
+          postPatch = (old.postPatch or "") + ''
+            patch -p1 < ${./patches/vicinae-bitwarden-sensitive-clipboard.patch}
+          '';
+        });
+      };
       hosts = [
         "workstation-orcrb"
         "laptop-xps"
@@ -468,7 +466,8 @@
             assert
               cfg.xdg.configFile."environment.d/10-bitwarden-ssh-agent.conf".text == "SSH_AUTH_SOCK=${socket}\n";
             assert cfg.programs.plasma.hotkeys.commands.launch-bitwarden.key == "Meta+G";
-            assert cfg.programs.plasma.shortcuts."services/plasma-manager-commands.desktop".launch-bitwarden
+            assert
+              cfg.programs.plasma.shortcuts."services/plasma-manager-commands.desktop".launch-bitwarden
               == "Meta+G";
             assert nixpkgs.lib.hasSuffix (
               "/bin/vicinae cmd launch @bl4zee1g/"
