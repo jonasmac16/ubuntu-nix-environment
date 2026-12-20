@@ -60,10 +60,10 @@ Vicinae starts as a Home Manager systemd user service in graphical-session.targe
 The pinned official Bitwarden extension is installed under its generated Nix
 package directory. For the current pinned package that directory ID is
 vicinae-extension-bitwarden-0, so its command ID is
-@bl4zee1g/vicinae-extension-bitwarden-0:browse-vault. The Meta+P command
+@bl4zee1g/vicinae-extension-bitwarden-0:browse-vault. The Meta+G command
 derives the directory ID from the selected extension package name, rather than
 guessing from its manifest display name. It invokes that command directly
-through the configured Home Manager Vicinae executable.
+through the configured Home Manager Vicinae executable. The KDE Meta+P display-switching shortcut is left at its Kubuntu default.
 The extension supports vault search, username/password/TOTP copy, paste to
 the frontmost app, vault unlock and sync.
 

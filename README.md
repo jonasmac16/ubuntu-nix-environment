@@ -87,7 +87,7 @@ Catppuccin is the shared desktop palette. The default is **Mocha** with Peach ac
 | Meta+Ctrl+1 through 9, 0 (active desktops only) | Move window without following |
 | Meta+Tab / Meta+Shift+Tab | Next / previous desktop |
 | Meta+Z | Toggle last-used desktop |
-| Meta+P | Open the Bitwarden vault in Vicinae |
+| Meta+G | Open the Bitwarden vault in Vicinae |
 | Meta+Print / Meta+Shift+Print | Full / region screenshot |
 
 See [architecture](docs/architecture.md#desktop-and-workspaces) for workspace templates and configuration locations.

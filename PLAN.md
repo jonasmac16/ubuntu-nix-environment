@@ -207,3 +207,18 @@ Kubuntu package, PAM/SDDM/system service, or BMRC profile file was modified.
 No host deployment, branch merge, pull request or auto-merge was performed.
 The only external trust addition is the published Vicinae binary-cache key
 and substituter, with CI configured to accept the repository's flake config.
+
+## Owner shortcut amendment — 2026-12-20
+
+The owner requested that the Vicinae Bitwarden/rbw deeplink move from `Meta+P` to `Meta+G`, and that `Meta+P` return to Kubuntu's default KDE Switch Display behavior.
+
+Implementation details:
+- Change `launch-bitwarden.key` to `Meta+G`.
+- Remove the explicit `kded5.display = [ ];` override so KDE's built-in `Meta+P` display-switching binding is no longer cleared.
+- Update the generated flake assertion and operator documentation to expect `Meta+G`.
+- Do not add a replacement binding for Switch Display; rely on Kubuntu's default.
+
+Verification:
+- Source diff confirms the Bitwarden shortcut is `Meta+G` and `keybindings.nix` no longer overrides `kded5.display`.
+- Flake evaluation assertion expects `Meta+G` and no longer asserts an empty KDED display binding.
+- Live Plasma keypress test is NOT RUN in this environment; verify `Meta+G` opens the Bitwarden command and `Meta+P` invokes Switch Display after activation.
