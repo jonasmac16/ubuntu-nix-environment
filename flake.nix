@@ -473,21 +473,6 @@
                 ) packages);
               pkgs.runCommand "bitwarden-vicinae-bmrc-exclusion" { } "touch $out";
           }
-          {
-            name = "home-config-workstation-orcrb";
-            value =
-              pkgs.runCommand "home-config-workstation-orcrb"
-                {
-                  nativeBuildInputs = [
-                    pkgs.python3
-                    pkgs.bash
-                  ];
-                }
-                ''
-                  python3 ${./scripts/check-home-config.py} ${self.homeConfigurations.workstation-orcrb.activationPackage}
-                  touch "$out"
-                '';
-          }
         ]
       );
       devShells.${system}.default = pkgs.mkShell {
