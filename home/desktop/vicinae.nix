@@ -3,6 +3,7 @@ let
   palette = import ./catppuccin-palette.nix;
   flavor = config.desktop.theme.catppuccin.flavor;
   selectedTheme = "catppuccin-${flavor}";
+  extensionProvider = "@bl4zee1g/${vicinaeExtensions.bitwarden.name}";
   socket = "/home/jonas/.bitwarden-ssh-agent.sock";
   mkTheme = name: colors: {
     meta = {
@@ -57,7 +58,7 @@ in
       theme.dark = { name = selectedTheme; icon_theme = "default"; };
       font.normal = { family = "FiraCode Nerd Font Mono"; size = 12; };
       launcher_window.opacity = 0.98;
-      providers."@bl4zee1g/bitwarden".preferences.rbwPath = "${pkgs.rbw}/bin/rbw";
+      providers."${extensionProvider}".preferences.rbwPath = "${pkgs.rbw}/bin/rbw";
     };
   };
 

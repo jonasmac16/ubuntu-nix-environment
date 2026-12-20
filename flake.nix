@@ -441,7 +441,7 @@
               (builtins.attrNames palette);
             assert cfg.programs.vicinae.settings.theme.light.name == "catppuccin-" + flavor;
             assert cfg.programs.vicinae.settings.theme.dark.name == "catppuccin-" + flavor;
-            assert cfg.programs.vicinae.settings.providers."@bl4zee1g/bitwarden".preferences.rbwPath
+            assert cfg.programs.vicinae.settings.providers."@bl4zee1g/${vicinaeExtensions.bitwarden.name}".preferences.rbwPath
               == "${pkgs.rbw}/bin/rbw";
             assert cfg.home.sessionVariables.SSH_AUTH_SOCK == socket;
             assert cfg.xdg.configFile."environment.d/10-bitwarden-ssh-agent.conf".text
