@@ -441,7 +441,7 @@
               (builtins.attrNames palette);
             assert cfg.programs.vicinae.settings.theme.light.name == "catppuccin-" + flavor;
             assert cfg.programs.vicinae.settings.theme.dark.name == "catppuccin-" + flavor;
-            assert cfg.programs.vicinae.settings.providers."@bl4zee1g/${vicinaeExtensions.bitwarden.name}".preferences.rbwPath
+            assert cfg.programs.vicinae.settings.providers."@bl4zee1g/${vicinae-extensions.packages.${system}.bitwarden.name}".preferences.rbwPath
               == "${pkgs.rbw}/bin/rbw";
             assert cfg.home.sessionVariables.SSH_AUTH_SOCK == socket;
             assert cfg.xdg.configFile."environment.d/10-bitwarden-ssh-agent.conf".text
@@ -449,7 +449,7 @@
             assert cfg.programs.plasma.shortcuts.kded5.display == [ ];
             assert cfg.programs.plasma.hotkeys.commands.launch-bitwarden.key == "Meta+P";
             assert nixpkgs.lib.hasSuffix
-              ("/bin/vicinae cmd launch @bl4zee1g:" + vicinaeExtensions.bitwarden.name + ":browse-vault")
+              ("/bin/vicinae cmd launch @bl4zee1g:" + vicinae-extensions.packages.${system}.bitwarden.name + ":browse-vault")
               cfg.programs.plasma.hotkeys.commands.launch-bitwarden.command;
             pkgs.runCommand "bitwarden-vicinae-${host}" { } "touch $out";
         }) hosts
