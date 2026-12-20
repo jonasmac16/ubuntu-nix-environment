@@ -87,6 +87,7 @@ Catppuccin is the shared desktop palette. The default is **Mocha** with Peach ac
 | Meta+Ctrl+1 through 9, 0 (active desktops only) | Move window without following |
 | Meta+Tab / Meta+Shift+Tab | Next / previous desktop |
 | Meta+Z | Toggle last-used desktop |
+| Meta+P | Open the Bitwarden vault in Vicinae |
 | Meta+Print / Meta+Shift+Print | Full / region screenshot |
 
 See [architecture](docs/architecture.md#desktop-and-workspaces) for workspace templates and configuration locations.
@@ -127,6 +128,7 @@ Passing CI does not certify a live Plasma session or physical hardware.
 | [Architecture and workings](docs/architecture.md) | Design, modules, runtime integration, hardware and detailed operational notes |
 | [Migration runbook](docs/kubuntu-migration.md) | Clean installation, legacy migration and rollback |
 | [Application modules](docs/application-modules.md) | Applications and host selection |
+| [Bitwarden, Vicinae and SSH agent](docs/bitwarden-vicinae.md) | Password quick access, SSH-agent setup, clipboard boundaries and recovery |
 | [Dependency updates](docs/flake-updates.md) | CI, lock updates and caching |
 | [Validation](docs/validation.md) | Evidence, upstream references and test boundaries |
 | [Vault usage](docs/vault.md) / [migration](docs/vault-migration.md) | Secret provisioning |

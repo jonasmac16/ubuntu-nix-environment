@@ -24,6 +24,8 @@ jobs:
         # session, extension and hardware verification runs on the real
         # machines and VMs per docs/kubuntu-migration.md; no live-desktop
         # integration job is claimed here.
+        env:
+          NIX_CONFIG: accept-flake-config = true
         run: bash scripts/check
 
       - name: Measure minimal HPC runtime closure

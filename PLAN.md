@@ -12,7 +12,11 @@ The owner approved this feature plan after repository investigation and confirme
 - Assign `Meta+P` to the Vicinae Bitwarden/rbw command, overriding any conflicting Plasma display-switching shortcut.
 - Replace the existing `PLAN.md` on this feature branch. The `kubuntu` branch remains unchanged.
 
-This is a plan only. Do not implement application/configuration changes, deploy to a host, modify native Kubuntu/PAM/KWallet setup, or change dependency pins until implementation is separately authorized.
+The owner separately authorized implementation on 2026-12-20. Implementation
+remains on this feature branch. Do not deploy to a live host or modify native
+Kubuntu/PAM/KWallet setup. The owner also confirmed rbw-to-Klipper exclusion
+is not a mandatory acceptance criterion; preserve the upstream concealed
+clipboard behavior and document its actual boundary.
 
 ## Goal
 
@@ -75,7 +79,8 @@ Install and configure Vicinae, rbw and the Bitwarden agent integration on all th
 
 - Preserve ordinary Klipper use and history; the requirement is to exclude password-manager material, not to disable clipboard history globally.
 - KDE's relevant interoperability marker is the clipboard MIME format `x-kde-passwordManagerHint` with value `secret`. Applications must attach it when copying sensitive values; Klipper's history implementation is expected to skip entries carrying the marker on versions where this behavior is present.
-- The rbw Vicinae extension uses Vicinae's concealed clipboard-copy option. Verify on the installed release that it actually places the KDE MIME marker on the clipboard. Verify Bitwarden Desktop's password-copy path separately; do not assume all copy paths use the marker.
+- Preserve the rbw extension's concealed clipboard-copy call. Upstream documents this as exclusion from Vicinae's own clipboard history, not as a KDE MIME marker for Klipper. The owner explicitly waived rbw-to-Klipper exclusion as mandatory. Do not claim that concealed copies are hidden from Klipper or add a clipboard-monitoring workaround.
+- Verify Bitwarden Desktop's password-copy path separately on the installed Kubuntu build; do not assume it sends the KDE MIME marker.
 - Inspect the exact Klipper/Plasma version shipped by supported Kubuntu 26.04 and its source/configuration before adding any `klipperrc` option. The Klipper KConfig schema does not expose a generic password-manager blacklist toggle. Do not add a made-up setting or claim that a setting enables the MIME hint.
 - If the distro Klipper does not honor the MIME hint, determine whether the target runtime has a supported upstream fix or package update. Do not patch/replace Kubuntu's desktop binaries or inject a Nix Plasma runtime. Report a blocker or propose a separately approved distro-owned remediation.
 - Test with harmless dummy credentials: sensitive copies must remain pasteable by the intended foreground application but must not appear in Klipper history or persist after logout/restart; ordinary text must still appear in and persist according to the existing Klipper preferences. Check both password-manager applications and both primary clipboard paths (Wayland clipboard and any supported selection behavior).
@@ -95,7 +100,7 @@ Install and configure Vicinae, rbw and the Bitwarden agent integration on all th
 4. **Wire Bitwarden SSH agent.** Document the required Bitwarden Desktop setting and add the user-session socket environment through a mechanism that reaches Plasma-launched GUI apps and shells. Inspect and test actual socket creation, startup ordering, vault lock behavior and effective SSH configuration while retaining the Ansible-managed keys.
 5. **Add launcher deeplink shortcut.** Create the direct extension deeplink and bind it to `Meta+P`; clear the conflicting display-switching assignment only. Keep other shortcuts intact.
 6. **Theme Vicinae.** Map the existing palette and active flavour into the supported Vicinae theme schema. Provide all flavour variants or clearly report any unsupported capability. Verify light/dark selection and visual consistency.
-7. **Configure clipboard protection.** Inspect the supported Kubuntu Klipper implementation and config schema; add only verified user preference changes. Ensure both the Bitwarden app and rbw extension produce a supported sensitive marker. If one does not, address it only through a supported upstream application setting or stop and report the gap; do not use an unsafe clipboard-monitoring workaround.
+7. **Configure clipboard protection.** Inspect the supported Kubuntu Klipper implementation and config schema; add only verified user preference changes. Preserve rbw's Vicinae-concealed copy behavior; the owner waived rbw-to-Klipper exclusion as mandatory. Test Bitwarden Desktop's own copy path separately. If it does not emit the supported KDE marker, report that gap; do not use an unsafe clipboard-monitoring workaround.
 8. **Document operation and recovery.** Update README and relevant vault/desktop documentation with installation, one-time setup, SSH-agent selection, key-coexistence caveats, rbw unlock/sync, Meta+P, clipboard tests, logout/restart behavior, recovery path and KWallet preservation.
 9. **Add automated checks.** Add evaluation assertions or focused tests for desktop-only package presence, rbw/Vicinae extension wiring, SSH_AUTH_SOCK path, Meta+P command, display-shortcut clearance, theme variants and exclusion of Vicinae/rbw from BMRC. Validate no secrets enter generated files.
 10. **Review and verify.** Inspect the complete diff and lock changes. Run `nix fmt -- --ci`, repository `scripts/check` (or its documented equivalent), all three desktop Home Manager builds/evaluations and relevant CI checks. Run any Ansible syntax/lint checks only if Ansible files changed; the legacy Ansible Vault behavior must remain unchanged. Mark all graphical/runtime tests unverified unless actually performed on supported Kubuntu hosts.
@@ -108,7 +113,8 @@ Install and configure Vicinae, rbw and the Bitwarden agent integration on all th
 - Existing Ansible Vault ciphertext, password handling, provisioning tasks, key restore semantics and SSH host template remain operational and unchanged in behavior.
 - Meta+P launches the direct Vicinae Bitwarden/rbw command. Any built-in display-switching conflict is explicitly cleared, with no unrelated shortcut regressions.
 - Vicinae's appearance follows the shared Catppuccin flavour and accent as far as supported by its documented theme API.
-- Sensitive credentials copied by both Bitwarden Desktop and Vicinae/rbw are excluded from Klipper history while remaining pasteable. Ordinary clipboard history continues to function.
+- rbw/Vicinae concealed copies are excluded from Vicinae's own clipboard history. The owner waived rbw-to-Klipper exclusion as a mandatory criterion; no external Klipper exclusion is claimed for that path.
+- Bitwarden Desktop's password-copy path is tested separately for the KDE x-kde-passwordManagerHint=secret marker. Until verified on supported hosts, Bitwarden Desktop-to-Klipper exclusion is NOT VERIFIED. Ordinary Klipper history remains enabled and unchanged.
 - KWallet setup and behavior remain unchanged.
 - No secrets or decrypted credentials are committed or placed in the Nix store, generated configuration, logs or CI artifacts.
 - All three desktop configurations evaluate/build and repository checks pass. BMRC remains CLI-only and free of the new desktop packages.
@@ -123,3 +129,67 @@ Install and configure Vicinae, rbw and the Bitwarden agent integration on all th
 - **Clipboard implementation:** The KDE secret marker is an application-provided MIME hint. Klipper source and reported runtime behavior differ across Plasma versions; inspect the supported Kubuntu build and test actual persistence. Do not claim protection based solely on a source snippet or a GUI setting.
 - **KWallet:** The current repository does not declaratively manage the existing KWallet setup. Preserve it in place and verify before/after, rather than attempting to reconstruct or normalize it.
 - **Secrets hygiene:** Never request or print a Bitwarden master password, rbw session token, private key or decrypted Ansible Vault value. Use disposable test entries and non-production credentials for acceptance tests.
+
+## Owner amendment and execution record
+
+### Explicit owner amendment
+
+On 2026-12-20 the owner confirmed that **rbw-to-Klipper exclusion is not a
+mandatory acceptance criterion**. The official extension's concealed copy
+call remains enabled because it excludes copied values from Vicinae's own
+clipboard history. It is not described as an external KDE/Klipper marker.
+Klipper is left unchanged. Bitwarden Desktop's separate copy path remains
+subject to live verification.
+
+Implementation was separately authorized for this repository, feature
+branch and plan scope. No deployment to a live host was authorized.
+
+### Implementation checklist
+
+| Step | Status | Implementation/evidence |
+| --- | --- | --- |
+| 1. Pin and validate dependencies | IMPLEMENTED — UNVERIFIED | Added revision-pinned Vicinae and extensions inputs and their lock graph. Used Vicinae's independent Nixpkgs pin to preserve compatibility with its official binary cache. Verified pinned rbw 1.15.0 source supports the extension's CLI calls. |
+| 2. Add launcher and extension | IMPLEMENTED — UNVERIFIED | Added upstream Vicinae Home Manager module and pinned official Bitwarden extension to shared desktop composition. Browser native-messaging integrations are disabled. |
+| 3. Configure rbw bootstrap and operation | IMPLEMENTED — UNVERIFIED | Installed rbw and documented account/login/unlock/sync setup. Only the non-secret rbw executable path is in declarative settings. |
+| 4. Wire Bitwarden SSH agent | IMPLEMENTED — UNVERIFIED | Added documented socket through environment.d, Plasma session environment hook, Home Manager shell variables and Vicinae service environment. Bitwarden Desktop preference remains manual. |
+| 5. Add launcher shortcut | IMPLEMENTED — UNVERIFIED | Bound Meta+P to the direct extension command and cleared only kded5.display's display-switching binding. |
+| 6. Theme Vicinae | IMPLEMENTED — UNVERIFIED | Added Latte, Frappé, Macchiato and Mocha themes from shared palette; selected flavour is applied to both light and dark slots. |
+| 7. Configure clipboard protection | IMPLEMENTED — UNVERIFIED | Preserved official concealed copy behavior for Vicinae history. rbw-to-Klipper exclusion is waived. Klipper settings unchanged; Bitwarden Desktop-to-Klipper remains a live verification item. |
+| 8. Document operation and recovery | IMPLEMENTED — UNVERIFIED | Added Bitwarden/Vicinae runbook and README/application-module references. No credentials or runtime authentication artifacts were added. |
+| 9. Add automated checks | IMPLEMENTED — UNVERIFIED | Added per-desktop Nix evaluation assertions, explicit BMRC package exclusion, four-flavour assertions and generated Home Manager configuration checks. |
+| 10. Review and verify | IMPLEMENTED — UNVERIFIED | Source and plan diff reviewed. Local Nix commands/builds unavailable. Push triggers repository CI; results must be recorded separately. All live desktop tests remain unverified. |
+
+### Verification record at implementation commit
+
+| Check | Expected result | Actual result | Status |
+| --- | --- | --- | --- |
+| nix fmt -- --ci | All tracked Nix files formatted | Not run locally; no Nix executable/runtime available | NOT RUN |
+| bash scripts/check | Static validation, flake checks and all host builds pass without changing flake.lock | Not run locally; push-triggered CI result recorded separately | NOT RUN |
+| home-config-workstation-orcrb | Generated profile, launcher and shortcut configuration match assertions | Added to flake checks; not run locally | NOT RUN |
+| Three desktop Home Manager builds/evaluations | All three desktop configurations build/evaluate | Not run locally | NOT RUN |
+| Ansible syntax/lint | Existing Vault tasks remain valid | No Ansible file changed; no Ansible command run | NOT RUN |
+| Plasma/Wayland, Meta+P, environment propagation, SSH-agent lifecycle | Works after a fresh login on each supported host | No live Kubuntu host available | NOT RUN |
+| Klipper dummy-copy tests | Ordinary history remains; Bitwarden Desktop marker behavior observed; rbw-to-Klipper waived | Klipper config unchanged; no live copy test performed | NOT RUN |
+| KWallet before/after | Existing wallet unlock and consuming application are unchanged | No live desktop test performed | NOT RUN |
+
+### Acceptance verification record
+
+- **Desktop-only install and BMRC exclusion:** NOT VERIFIED until new flake checks/builds run.
+- **Bitwarden socket and GUI/shell environment:** NOT VERIFIED until Bitwarden Desktop is configured and a fresh Plasma login is tested on each host.
+- **OpenSSH operation and Ansible-restored key coexistence:** NOT VERIFIED; no host aliases or authentication were exercised.
+- **Ansible Vault ciphertext, tasks and host template:** PASS for repository-scope preservation; no Ansible files changed. Runtime provisioning was not re-run.
+- **Meta+P and display-switching override:** NOT VERIFIED until generated-config checks and live Plasma keypress testing pass.
+- **Four Catppuccin flavours:** NOT VERIFIED until the new Nix evaluation matrix runs; live appearance review remains unrun.
+- **rbw-to-Klipper exclusion:** WAIVED by explicit owner decision. No Klipper behavior is claimed for the rbw path.
+- **Bitwarden Desktop-to-Klipper exclusion:** NOT VERIFIED; its copy MIME marker and history behavior must be tested with harmless dummy credentials.
+- **KWallet preservation:** NOT VERIFIED at runtime; no KWallet configuration or files changed.
+- **Secrets hygiene:** PASS by diff scope; no password, token, vault entry, private key or decrypted Ansible value added.
+- **All host builds, repository checks and live tests:** NOT VERIFIED until their respective checks have actually run.
+
+### Scope and runtime boundary
+
+No Ansible task, SSH template, encrypted Vault file, KWallet configuration,
+Kubuntu package, PAM/SDDM/system service, or BMRC profile file was modified.
+No host deployment, branch merge, pull request or auto-merge was performed.
+The only external trust addition is the published Vicinae binary-cache key
+and substituter, with CI configured to accept the repository's flake config.

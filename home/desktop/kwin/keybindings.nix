@@ -44,6 +44,11 @@ in
         logs.enabled = false;
         command = "/usr/bin/krunner --runner baloosearch";
       };
+      launch-bitwarden = {
+        key = "Meta+P";
+        logs.enabled = false;
+        command = "${config.home.profileDirectory}/bin/vicinae cmd launch @bl4zee1g/bitwarden:browse-vault";
+      };
       launch-browser = {
         key = "Meta+B";
         logs.enabled = false;
@@ -71,6 +76,9 @@ in
       };
     };
     shortcuts = {
+      # Kubuntu's display-mode command is kded5.display (Switch Display).
+      # Clear only its Meta+P default; leave all other KDED/KWin bindings intact.
+      kded5.display = [ ];
       "org.kde.spectacle.desktop" = {
         FullScreenScreenShot = "Meta+Print";
         RectangularRegionScreenShot = [

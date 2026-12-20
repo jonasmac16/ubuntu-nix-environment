@@ -8,6 +8,27 @@ Firefox installs signed AMO extensions and updates them independently of Nix.
 Zotero retains its existing version-pinned policy. Consent-O-Matic and I Still
 Don't Care About Cookies may overlap; disable one if a site misbehaves.
 
+## Vicinae and Bitwarden
+
+All three desktop hosts install Vicinae, the official Bitwarden (rbw) extension
+and rbw through the shared Home Manager desktop composition. BMRC remains a
+separate CLI-only profile and receives none of these packages. Bitwarden
+Desktop remains installed by the productivity module and owns the SSH-agent
+socket. The SSH-agent environment is scoped to the user session; no native
+Kubuntu SSH-agent, PAM or system service is replaced.
+
+Configure the Bitwarden SSH-agent preference and complete one-time rbw account
+setup manually. Credentials and rbw authentication state stay in user-managed
+runtime/home state, never in Nix settings or Git. Meta+P opens the extension's
+browse-vault command directly. See the [Bitwarden/Vicinae runbook](bitwarden-vicinae.md).
+
+The rbw extension's upstream concealed clipboard option excludes those copies
+from Vicinae's own clipboard history; it does not promise exclusion from Klipper.
+The owner waived rbw-to-Klipper exclusion as a mandatory acceptance criterion.
+Klipper remains enabled and unchanged. Bitwarden Desktop's own password-copy
+path must still be checked on each live desktop before claiming it carries the
+KDE password-manager MIME hint.
+
 The six FirefoxPWA entries use stable identifiers and manifest-less website
 mode so authenticated portals need not publish a public manifest. Sign in with
 the Oxford account. Verify the SharePoint tenant and redirect destinations;

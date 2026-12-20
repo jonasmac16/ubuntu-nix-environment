@@ -5,8 +5,8 @@ package: the profile contains no Nix KDE application/session/runtime beyond
 the one owner-approved Nix-managed native extension (Panel Colorizer),
 session variables inject no Qt/QML/KDE or portal paths, the Plasma session
 environment script only adds the extension's QML import path, generated
-startup scripts invoke only distro commands, the pinned KConfig writer is
-idempotent and produces the intended
+startup scripts invoke only distro commands, the Bitwarden agent environment is session-scoped, Vicinae and its
+Bitwarden extension are installed declaratively, the pinned KConfig writer is idempotent and produces the intended
 kwinrc/kwinrulesrc/kglobalshortcutrc/kdeglobals/konsolerc/katerc settings,
 and the Bash autostart runner preserves failed-application retries. No
 activation, systemd calls, real user files, or live desktop are involved.
@@ -92,6 +92,13 @@ user_units = profile / "share/systemd/user"
 if user_units.exists():
     assert not list(user_units.glob("plasma*")), "Nix profile ships Plasma systemd user units"
 
+assert (profile / "bin/rbw").is_file(), "rbw must be installed in the desktop profile"
+assert (profile / "bin/vicinae").is_file(), "Vicinae must be installed in the desktop profile"
+extension_root = data / "vicinae/extensions"
+assert extension_root.is_dir(), "the Vicinae extension directory is missing"
+bitwarden_extensions = [p for p in extension_root.iterdir() if "bitwarden" in p.name]
+assert len(bitwarden_extensions) == 1, bitwarden_extensions
+
 # The session variables keep only the generic Linux integration that
 # independent Nix applications need; no Qt/QML/KDE or portal injection.
 session_vars = (profile / "etc/profile.d/hm-session-vars.sh").read_text()
@@ -111,6 +118,22 @@ for forbidden in [
 ]:
     assert forbidden not in session_vars, f"session variables export {forbidden}"
 assert 'XDG_DATA_DIRS' in session_vars, "generic Linux XDG_DATA_DIRS integration must stay for Nix applications"
+assert "SSH_AUTH_SOCK" in session_vars
+assert "/home/jonas/.bitwarden-ssh-agent.sock" in session_vars
+
+# SSH agent environment is user-session data, not a KDE runtime injection.
+agent_envd = files / ".config/environment.d/10-bitwarden-ssh-agent.conf"
+assert agent_envd.is_file()
+assert agent_envd.read_text() == "SSH_AUTH_SOCK=/home/jonas/.bitwarden-ssh-agent.sock\n"
+agent_env = files / ".config/plasma-workspace/env/bitwarden-ssh-agent.sh"
+assert agent_env.is_file() and os.access(agent_env, os.X_OK)
+agent_env_text = agent_env.read_text()
+assert 'export SSH_AUTH_SOCK="/home/jonas/.bitwarden-ssh-agent.sock"' in agent_env_text
+assert "dbus-update-activation-environment --systemd SSH_AUTH_SOCK" in agent_env_text
+assert "systemctl --user import-environment SSH_AUTH_SOCK" in agent_env_text
+for forbidden in ["QT_PLUGIN_PATH", "QML_IMPORT_PATH", "QML2_IMPORT_PATH", "LD_LIBRARY_PATH", "export PATH"]:
+    assert forbidden not in agent_env_text, f"Bitwarden environment script exports {forbidden}"
+
 
 # The Nix-managed extensions' session environment goes through Plasma's own
 # plasma-workspace/env mechanism (sourced by startplasma), not the global
@@ -291,6 +314,7 @@ assert "Exec=/usr/bin/alacritty" in commands_entry
 assert "wofi --show drun" not in commands_entry
 assert "Exec=/usr/bin/krunner --runner baloosearch" in commands_entry
 assert "systemd-cat" not in commands_entry
+assert "Exec=/home/jonas/.nix-profile/bin/vicinae cmd launch @bl4zee1g/bitwarden:browse-vault" in commands_entry
 
 with tempfile.TemporaryDirectory() as temp:
     home = Path(temp)
@@ -347,6 +371,8 @@ with tempfile.TemporaryDirectory() as temp:
 
     shortcuts = read_ini(home / ".config/kglobalshortcutsrc")
     assert shortcuts["plasma-manager-commands.desktop"]["launch-wofi"] == "none,,"
+    assert shortcuts["plasma-manager-commands.desktop"]["launch-bitwarden"].startswith("Meta+P,")
+    assert "Meta+P" not in shortcuts["kded5"].get("display", "")
     assert shortcuts["kwin"]["Toggle Last Used Desktop"] == "Meta+Z,,"
     assert kwin["Plugins"]["move-windows-to-desktopsEnabled"] == "true"
     assert kwin["Desktops"]["Number"] == "6"

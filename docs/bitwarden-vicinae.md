@@ -1,0 +1,135 @@
+# Bitwarden, Vicinae and SSH agent
+
+This integration is deployed through the shared Home Manager desktop composition
+on workstation-orcrb, laptop-xps and laptop-xps-2in1. bmrc-hpc is intentionally
+excluded. Kubuntu continues to own Plasma, KWin, Qt/KDE Frameworks, PAM, SDDM
+and system services. No Nix-built KDE plugin or Plasma runtime is added.
+
+## Bitwarden Desktop SSH agent
+
+Bitwarden Desktop remains the SSH-agent provider. Its application preference
+is user-managed and is not provisioned by Home Manager:
+
+1. Open Bitwarden Desktop, unlock the vault and enable its SSH-agent feature
+   in the application's SSH-agent/security settings.
+2. Authorize the SSH keys that should be available to the agent. Do not weaken
+   vault lock or authorization settings to make unattended SSH work.
+3. Keep Bitwarden Desktop running when using the agent. The socket is created
+   by the application; the configured path can exist in the session before
+   the application creates the socket.
+
+The managed session variable is:
+
+```sh
+SSH_AUTH_SOCK=/home/jonas/.bitwarden-ssh-agent.sock
+```
+
+Home Manager publishes it through XDG environment.d, the Plasma
+plasma-workspace/env hook (including D-Bus/systemd user-environment import),
+Home Manager login-shell session variables, and Vicinae's systemd service.
+These mechanisms do not start Bitwarden from its own socket and do not stop,
+replace or reconfigure Kubuntu's native SSH-agent/PAM integration. Changing
+the variable requires a fresh Plasma login for all already-running apps.
+
+After a fresh login, check without exposing private key material:
+
+```sh
+printf '%s\n' "$SSH_AUTH_SOCK"
+test "$SSH_AUTH_SOCK" = /home/jonas/.bitwarden-ssh-agent.sock
+ssh-add -L
+```
+
+Only public keys are returned by ssh-add -L; avoid pasting them into logs.
+Review effective OpenSSH settings for each existing Ansible-restored alias:
+
+```sh
+ssh -G <existing-alias> |
+  grep -E '^(identityagent|identityfile|identitiesonly|forwardagent) '
+```
+
+Use a disposable test host/key to verify signing, SSH authentication and
+Git-over-SSH. Test Bitwarden unlocked, locked and logged-out states. The
+Ansible Vault-restored ~/.ssh/id_ed25519, public key, host aliases,
+IdentityFile directives and provisioning behavior are deliberately retained.
+Bitwarden's agent does not provide ssh-add key management or per-request
+identity selection; test aliases with multiple possible identities.
+
+## rbw and the Vicinae Bitwarden extension
+
+Vicinae starts as a Home Manager systemd user service in graphical-session.target.
+The pinned official Bitwarden extension command is
+@bl4zee1g/bitwarden:browse-vault; Meta+P invokes it directly through the
+configured Home Manager Vicinae executable, rather than a generic search.
+The extension supports vault search, username/password/TOTP copy, paste to
+the frontmost app, vault unlock and sync.
+
+Complete rbw account setup interactively. For an existing Bitwarden account:
+
+```sh
+rbw config set email <account-email>
+rbw login
+rbw sync
+rbw unlocked
+```
+
+Unlock the vault when prompted, and ensure a suitable pinentry program is
+available on the user PATH. The extension is configured with the absolute
+Nix-profile path to the pinned rbw executable, so its availability does not
+depend on a shell-only PATH inherited by Plasma. The pinned Nixpkgs provides
+rbw 1.15.0, which supports the extension's list --raw, search --raw and
+get --list-fields operations.
+
+The rbw agent, account session, pinentry state and Bitwarden credentials are
+user-managed runtime state. Never add a master password, session token,
+client secret, vault export, item data or private key to this repository,
+Nix evaluation, generated settings, the Nix store or CI.
+
+To inspect or recover the launcher:
+
+```sh
+systemctl --user status vicinae.service
+systemctl --user restart vicinae.service
+```
+
+Open Bitwarden Desktop separately when the SSH-agent socket is unavailable;
+restarting Vicinae does not start or unlock Bitwarden.
+
+## Themes and clipboard behavior
+
+Vicinae writes four custom themes from the shared
+home/desktop/catppuccin-palette.nix source: Latte, Frappé, Macchiato and Mocha.
+The selected desktop flavour is used for both Vicinae light and dark theme
+slots, Peach is the accent, and the repository's FiraCode Nerd Font Mono
+setting is reused. Changing flavour requires Home Manager rebuild/activation
+and a fresh launcher session.
+
+The official rbw extension's concealed clipboard-copy option is preserved.
+Upstream describes concealed as excluding the selection from Vicinae's own
+clipboard history. It does not establish that the KDE MIME offer
+x-kde-passwordManagerHint=secret is sent to external clipboard managers.
+The owner explicitly waived rbw-to-Klipper exclusion as mandatory; no
+clipboard monitor, auto-clear, history deletion or Klipper setting is added.
+
+Klipper remains enabled with its existing ordinary history behavior. Plasma
+6.6 Klipper source checks x-kde-passwordManagerHint with value secret, but
+Bitwarden Desktop's password-copy path must be tested separately on the
+installed Kubuntu build. Do not assume it sends the marker based on another
+application's behavior. Use harmless dummy credentials to verify the
+Bitwarden Desktop copy remains pasteable and is (or is not) absent from
+Klipper history after a fresh session and restart. Until tested, Bitwarden
+Desktop-to-Klipper exclusion is unverified. Ordinary text history is not
+disabled.
+
+## KWallet and rollback
+
+No KWallet binary, backend, wallet file, PAM integration, unlock-on-login
+behavior, service or preference is configured by this change. Before/after
+live checks are still required: confirm the same wallet unlock behavior and
+that an existing KWallet-using application can access the wallet.
+
+If a Home Manager activation causes a user-session regression, use
+home-manager generations and reactivate the previous generation. This
+reverts managed environment, launcher, shortcut and themes, but does not
+change Bitwarden Desktop's own application preference or remove rbw's
+user-managed authentication state. Do not edit native Kubuntu/PAM files
+or delete Ansible-restored SSH keys as a recovery measure.
