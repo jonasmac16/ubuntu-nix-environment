@@ -20,7 +20,7 @@ Kubuntu SSH-agent, PAM or system service is replaced.
 Configure the Bitwarden SSH-agent preference and complete one-time rbw account
 setup manually. Credentials and rbw authentication state stay in user-managed
 runtime/home state, never in Nix settings or Git. Meta+P opens the extension's
-browse-vault command directly. See the [Bitwarden/Vicinae runbook](bitwarden-vicinae.md).
+browse-vault command directly using the pinned extension package's generated directory ID. See the [Bitwarden/Vicinae runbook](bitwarden-vicinae.md).
 
 The rbw extension's upstream concealed clipboard option excludes those copies
 from Vicinae's own clipboard history; it does not promise exclusion from Klipper.

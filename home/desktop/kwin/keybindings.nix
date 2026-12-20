@@ -7,6 +7,9 @@ let
   # Explicitly clear shortcuts above the active desktop count when changing
   # profiles; overrideConfig=false otherwise preserves old KConfig entries.
   desktopCount = builtins.length config.programs.plasma.kwin.virtualDesktops.names;
+  # The extension directory ID is the pinned Nix package name (the HM module
+  # links each extension at vicinae/extensions/<package.name>).
+  bitwardenExtension = builtins.head config.programs.vicinae.extensions;
   desktops = lib.range 1 10;
   key = n: if n == 10 then "0" else toString n;
   bindings =
@@ -47,7 +50,7 @@ in
       launch-bitwarden = {
         key = "Meta+P";
         logs.enabled = false;
-        command = "${config.home.profileDirectory}/bin/vicinae cmd launch @bl4zee1g/bitwarden:browse-vault";
+        command = "${config.home.profileDirectory}/bin/vicinae cmd launch @bl4zee1g:${bitwardenExtension.name}:browse-vault";
       };
       launch-browser = {
         key = "Meta+B";

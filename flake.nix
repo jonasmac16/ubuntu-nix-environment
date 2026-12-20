@@ -449,7 +449,7 @@
             assert cfg.programs.plasma.shortcuts.kded5.display == [ ];
             assert cfg.programs.plasma.hotkeys.commands.launch-bitwarden.key == "Meta+P";
             assert nixpkgs.lib.hasSuffix
-              "/bin/vicinae cmd launch @bl4zee1g/bitwarden:browse-vault"
+              ("/bin/vicinae cmd launch @bl4zee1g:" + vicinaeExtensions.bitwarden.name + ":browse-vault")
               cfg.programs.plasma.hotkeys.commands.launch-bitwarden.command;
             pkgs.runCommand "bitwarden-vicinae-${host}" { } "touch $out";
         }) hosts

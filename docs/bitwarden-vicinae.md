@@ -57,9 +57,13 @@ identity selection; test aliases with multiple possible identities.
 ## rbw and the Vicinae Bitwarden extension
 
 Vicinae starts as a Home Manager systemd user service in graphical-session.target.
-The pinned official Bitwarden extension command is
-@bl4zee1g/bitwarden:browse-vault; Meta+P invokes it directly through the
-configured Home Manager Vicinae executable, rather than a generic search.
+The pinned official Bitwarden extension is installed under its generated Nix
+package directory. For the current pinned package that directory ID is
+vicinae-extension-bitwarden-0, so its command ID is
+@bl4zee1g/vicinae-extension-bitwarden-0:browse-vault. The Meta+P command
+derives the directory ID from the selected extension package name, rather than
+guessing from its manifest display name. It invokes that command directly
+through the configured Home Manager Vicinae executable.
 The extension supports vault search, username/password/TOTP copy, paste to
 the frontmost app, vault unlock and sync.
 

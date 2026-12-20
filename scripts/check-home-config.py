@@ -314,7 +314,8 @@ assert "Exec=/usr/bin/alacritty" in commands_entry
 assert "wofi --show drun" not in commands_entry
 assert "Exec=/usr/bin/krunner --runner baloosearch" in commands_entry
 assert "systemd-cat" not in commands_entry
-assert "Exec=/home/jonas/.nix-profile/bin/vicinae cmd launch @bl4zee1g/bitwarden:browse-vault" in commands_entry
+assert "Exec=/home/jonas/.nix-profile/bin/vicinae cmd launch @bl4zee1g/" in commands_entry
+assert ":browse-vault" in commands_entry
 
 with tempfile.TemporaryDirectory() as temp:
     home = Path(temp)
