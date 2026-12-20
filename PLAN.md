@@ -157,20 +157,32 @@ branch and plan scope. No deployment to a live host was authorized.
 | 7. Configure clipboard protection | IMPLEMENTED — UNVERIFIED | Preserved official concealed copy behavior for Vicinae history. rbw-to-Klipper exclusion is waived. Klipper settings unchanged; Bitwarden Desktop-to-Klipper remains a live verification item. |
 | 8. Document operation and recovery | IMPLEMENTED — UNVERIFIED | Added Bitwarden/Vicinae runbook and README/application-module references. No credentials or runtime authentication artifacts were added. |
 | 9. Add automated checks | IMPLEMENTED — UNVERIFIED | Added per-desktop Nix evaluation assertions, explicit BMRC package exclusion, four-flavour assertions and generated Home Manager configuration checks. |
-| 10. Review and verify | IMPLEMENTED — UNVERIFIED | Source and plan diff reviewed. Local Nix commands/builds unavailable. Push triggers repository CI; results must be recorded separately. All live desktop tests remain unverified. |
+| 10. Review and verify | FAILED | Source and plan diff reviewed. Two GitHub Actions Native validation runs both failed in the `Lint and build every host` step invoking `bash scripts/check` (run 50651188042 on 8a2d800; run 50651772637 on 966f4d9). The connected GitHub interface returned job-step conclusions but not the log archive, so the failing subcommand is unresolved. No local Nix runtime is available to reproduce it. Live desktop tests remain unverified. |
 
 ### Verification record at implementation commit
 
 | Check | Expected result | Actual result | Status |
 | --- | --- | --- | --- |
 | nix fmt -- --ci | All tracked Nix files formatted | Not run locally; no Nix executable/runtime available | NOT RUN |
-| bash scripts/check | Static validation, flake checks and all host builds pass without changing flake.lock | Not run locally; push-triggered CI result recorded separately | NOT RUN |
+| bash scripts/check | Static validation, flake checks and all host builds pass without changing flake.lock | GitHub Actions step `Lint and build every host` failed in run [50651188042](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50651188042) for commit `8a2d800affde7d4f6c85d4b10fa92645425ca109` and run [50651772637](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50651772637) for commit `966f4d9e370eeebca7fa8ea4d2f9222f3b09affd`. The job summary confirms failure; step logs are not exposed by the available GitHub connection, so the failing subcommand cannot be identified. | FAIL |
 | home-config-workstation-orcrb | Generated profile, launcher and shortcut configuration match assertions | Added to flake checks; not run locally | NOT RUN |
 | Three desktop Home Manager builds/evaluations | All three desktop configurations build/evaluate | Not run locally | NOT RUN |
 | Ansible syntax/lint | Existing Vault tasks remain valid | No Ansible file changed; no Ansible command run | NOT RUN |
 | Plasma/Wayland, Meta+P, environment propagation, SSH-agent lifecycle | Works after a fresh login on each supported host | No live Kubuntu host available | NOT RUN |
 | Klipper dummy-copy tests | Ordinary history remains; Bitwarden Desktop marker behavior observed; rbw-to-Klipper waived | Klipper config unchanged; no live copy test performed | NOT RUN |
 | KWallet before/after | Existing wallet unlock and consuming application are unchanged | No live desktop test performed | NOT RUN |
+
+### CI failure investigation
+
+Two push-triggered GitHub Actions runs were inspected:
+
+- Run 50651188042 on commit `8a2d800affde7d4f6c85d4b10fa92645425ca109`: `Native validation` failed; the `Lint and build every host` step (which invokes `bash scripts/check`) concluded failure.
+- Run 50651772637 on commit `966f4d9e370eeebca7fa8ea4d2f9222f3b09affd`: the same workflow step concluded failure.
+- Nix installation and Cachix configuration steps succeeded in both runs. Later workflow steps were skipped.
+- The available GitHub connection exposes run/job metadata but not the log archive or step annotations. The specific failing command inside `bash scripts/check` therefore remains unknown; no speculative diagnosis is recorded.
+- No local Nix runtime is available in this implementation environment to reproduce the failure.
+
+Do not treat the feature as verified until the failing CI subcommand is diagnosed, corrected, and a fresh run of `bash scripts/check` succeeds.
 
 ### Acceptance verification record
 
