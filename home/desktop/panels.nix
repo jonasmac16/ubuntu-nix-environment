@@ -7,6 +7,7 @@
       floating = false;
       opacity = "translucent";
       widgets = [
+        "org.kde.plasma.kickoff"
         "plasmusic-toolbar"
         {
           name = "org.kde.windowtitle";
