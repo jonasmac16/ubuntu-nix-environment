@@ -13,7 +13,7 @@ diff --git a/src/browse-vault.tsx b/src/browse-vault.tsx
  const execFileAsync = promisify(execFile);
 +
 +// Use one clipboard offer that carries KDE's sensitive-password MIME hint.
-+// Do not first call Vicinae Clipboard.copy(): that would create an unmarked
++// Do not first make an ordinary Vicinae clipboard offer: that could create an unmarked
 +// selection which Klipper could record before wl-copy replaces it.
 +async function copySensitiveToClipboard(value: string): Promise<void> {
 +  const wlCopyPath = process.env.VICINAE_WL_COPY;
