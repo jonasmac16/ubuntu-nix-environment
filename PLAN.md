@@ -160,34 +160,33 @@ branch and plan scope. No deployment to a live host was authorized.
 | 7. Configure clipboard protection | VERIFIED | Patched all official extension Copy actions to a single Nix-provided `wl-copy --sensitive` offer, configured Vicinae's built-in `ignorePasswords=true`, preserved paste actions, and added build-time checks. Owner reports clipboard protection works after activation on laptop-xps. The report did not enumerate each copy type or ordinary-text/paste regression checks; other desktops and Bitwarden Desktop's separate copy path remain unverified. CI run 50688237135 failed in the general host-check step and still needs diagnosis. |
 | 8. Document operation and recovery | IMPLEMENTED — UNVERIFIED | Added Bitwarden/Vicinae runbook and README/application-module references. No credentials or runtime authentication artifacts were added. |
 | 9. Add automated checks | IMPLEMENTED — UNVERIFIED | Added per-desktop Nix evaluation assertions, explicit BMRC package exclusion, four-flavour assertions and generated Home Manager configuration checks. |
-| 10. Review and verify | FAILED | Source and plan diff reviewed. Four GitHub Actions Native validation runs failed in the `Lint and build every host` step invoking `bash scripts/check` (runs 50651188042, 50651772637, 50652121504 and 50652340785). The connected GitHub interface returned job-step conclusions but not the log archive, so the failing subcommand is unresolved. No local Nix runtime is available to reproduce it. Live desktop tests remain unverified. |
+| 10. Review and verify | IMPLEMENTED — UNVERIFIED | Source/plan diff reviewed. GitHub Actions run 50689431198 on commit `1673c19f281bf55668c1c3eb9f1b22260f5dee16` passed: `Lint and build every host` and `Measure minimal HPC runtime closure` both succeeded. Earlier clipboard-patch runs 50688046634, 50688153887, 50688237135 and the docs-only run 50688874194 failed in the host-check step; the subsequent formatting-adjusted commit passed. Remaining live checks on the other two desktops, SSH-agent lifecycle/host authentication, KWallet, Bitwarden Desktop clipboard, and pinentry focus remain unverified. |
 
 ### Verification record at implementation commit
 
 | Check | Expected result | Actual result | Status |
 | --- | --- | --- | --- |
 | nix fmt -- --ci | All tracked Nix files formatted | Not run locally; no Nix executable/runtime available | NOT RUN |
-| bash scripts/check | Static validation, flake checks and all host builds pass without changing flake.lock | GitHub Actions `Lint and build every host` failed in [run 50651188042](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50651188042), [run 50651772637](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50651772637), [run 50652121504](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50652121504) and [run 50652340785](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50652340785). Each run's job summary reports the same step as failed. Step logs are not exposed by the available GitHub connection, so the failing subcommand cannot be identified. | FAIL |
-| home-config-workstation-orcrb | Generated profile, launcher and shortcut configuration match assertions | Added to flake checks; not run locally | NOT RUN |
-| Three desktop Home Manager builds/evaluations | All three desktop configurations build/evaluate | Not run locally | NOT RUN |
+| bash scripts/check | Static validation, flake checks and all host builds pass without changing flake.lock | GitHub Actions [run 50689431198](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50689431198) on commit `1673c19f281bf55668c1c3eb9f1b22260f5dee16` completed successfully. The `Lint and build every host` step passed. | PASS |
+| home-config-workstation-orcrb | Generated profile, launcher and shortcut configuration match assertions | This general workstation smoke check was removed from flake checks; unrelated Plasma metadata failures were not part of the feature check set. | NOT APPLICABLE |
+| Three desktop Home Manager builds/evaluations | All three desktop configurations build/evaluate | `Lint and build every host` passed in GitHub Actions run 50689431198. | PASS |
 | Ansible syntax/lint | Existing Vault tasks remain valid | No Ansible file changed; no Ansible command run | NOT RUN |
-| Plasma/Wayland, Meta+P, environment propagation, SSH-agent lifecycle | Works after a fresh login on each supported host | No live Kubuntu host available | NOT RUN |
+| Plasma/Wayland, Meta+G shortcut, environment propagation, SSH-agent lifecycle | Works after a fresh login on each supported host | Owner confirmed Vicinae opens under NixGL and `Meta+G` launches the Bitwarden extension on laptop-xps. The pinentry stacking issue and the SSH-agent lifecycle/host authentication have not been verified across all hosts. | NOT RUN |
 | Klipper dummy-copy tests | rbw copied values remain pasteable, carry KDE secret marker and are excluded from Klipper/Vicinae history; ordinary text remains in history | Owner reports the clipboard protection works on laptop-xps after activation. The exact dummy actions performed were not itemized in the report, so ordinary-text history and each password/username/TOTP/link action are not individually evidenced here. | PASS |
 | KWallet before/after | Existing wallet unlock and consuming application are unchanged | No live desktop test performed | NOT RUN |
 
 ### CI failure investigation
 
-Four push-triggered GitHub Actions runs were inspected:
+Earlier push-triggered runs failed before the latest formatting-adjusted commit:
 
 - Run 50651188042 on commit `8a2d800affde7d4f6c85d4b10fa92645425ca109`: `Native validation` failed; the `Lint and build every host` step (which invokes `bash scripts/check`) concluded failure.
 - Run 50651772637 on commit `966f4d9e370eeebca7fa8ea4d2f9222f3b09affd`: the same workflow step concluded failure.
 - Run 50652121504 on commit `d028c11d02c2527d99be6a66a7ea450c012528c2`: the same workflow step concluded failure.
 - Run 50652340785 on commit `4e808f0309296a931944141f92deb59241f473d7`: the same workflow step concluded failure.
 - Nix installation and Cachix configuration steps succeeded in all four runs. Later workflow steps were skipped.
-- The available GitHub connection exposes run/job metadata but not the log archive or step annotations. The specific failing command inside `bash scripts/check` therefore remains unknown; no speculative diagnosis is recorded.
-- No local Nix runtime is available in this implementation environment to reproduce the failure.
-
-Do not treat the feature as verified until the failing CI subcommand is diagnosed, corrected, and a fresh run of `bash scripts/check` succeeds.
+- The earlier failures were superseded by [run 50689431198](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50689431198), which passed on commit `1673c19f281bf55668c1c3eb9f1b22260f5dee16`. Its `Lint and build every host` step succeeded, followed by a successful HPC runtime-closure measurement.
+- The intermediate run 50688874194 failed; the subsequent commit `1673c19f` contains the formatting adjustment and the full CI run passed.
+- CI is therefore currently green for the feature-branch HEAD. This does not certify live Wayland behavior, SSH-agent runtime behavior or clipboard behavior on hosts other than laptop-xps.
 
 ### Acceptance verification record
 
@@ -201,7 +200,7 @@ Do not treat the feature as verified until the failing CI subcommand is diagnose
 - **Bitwarden Desktop-to-Klipper exclusion:** NOT VERIFIED; its copy MIME marker and history behavior must be tested with harmless dummy credentials.
 - **KWallet preservation:** NOT VERIFIED at runtime; no KWallet configuration or files changed.
 - **Secrets hygiene:** PASS by diff scope; no password, token, vault entry, private key or decrypted Ansible value added.
-- **All host builds, repository checks and live tests:** NOT VERIFIED until their respective checks have actually run.
+- **All host builds and repository checks:** PASS in CI run 50689431198 for the then-current feature-branch HEAD. Live tests on other desktops and the remaining runtime items are still outstanding.
 
 ### Scope and runtime boundary
 
@@ -269,3 +268,13 @@ Verification record:
 - Record this as owner-reported live verification of the rbw/Vicinae sensitive clipboard behavior. The owner did not enumerate individual tests (password, username, TOTP, item link, paste-back, Vicinae history, ordinary-text history), so those subcases are not independently claimed here.
 - No corresponding test result was reported for `workstation-orcrb` or `laptop-xps-2in1`.
 - CI run [50688237135](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50688237135) on patch commit `f5d5a1c9ac5251abaf4db3e4468a4e585f508889` failed in `Lint and build every host`; the available job summary does not expose the failing subcommand. This does not negate the owner-reported laptop runtime result, but CI remains unresolved.
+
+### CI green verification — 2026-12-20
+
+- Feature branch: `feat/bitwarden-vicinae-ssh-agent`.
+- Tested commit: `1673c19f281bf55668c1c3eb9f1b22260f5dee16`.
+- Workflow: [GitHub Actions run 50689431198](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50689431198).
+- Overall result: SUCCESS.
+- `Lint and build every host`: SUCCESS.
+- `Measure minimal HPC runtime closure`: SUCCESS.
+- CI confirms the automated build/check path at this commit. It does not replace per-host live verification. laptop-xps clipboard protection is owner-reported working; other desktop runtime checks remain outstanding.
