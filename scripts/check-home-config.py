@@ -213,8 +213,13 @@ assert metadata["KPlugin"]["Id"] == "krohnkite"
 assert metadata["X-Plasma-API"] == "declarativescript"
 assert (kwin_script / "contents/code/script.js").is_file()
 assert not list(kwin_script.glob("**/*.so")), "the KWin script must not ship native plugins"
-assert (data / "color-schemes/Dracula.colors").is_file()
-assert (data / "konsole/Dracula.colorscheme").is_file()
+# The current desktop theme is Catppuccin, not the retired Dracula setup.
+color_scheme_assets = list((data / "color-schemes").glob("Catppuccin*Peach.colors"))
+assert len(color_scheme_assets) == 1, color_scheme_assets
+konsole_scheme_assets = list((data / "konsole").glob("catppuccin-*.colorscheme"))
+assert len(konsole_scheme_assets) == 1, konsole_scheme_assets
+flavor = konsole_scheme_assets[0].stem.removeprefix("catppuccin-")
+assert color_scheme_assets[0].stem == f"Catppuccin{flavor.title()}Peach", color_scheme_assets
 assert (data / "konsole/Workstation.profile").is_file()
 
 # The qdbus wrapper targets the distro Qt6 tool.
@@ -247,10 +252,11 @@ for script in scripts:
     assert "/nix/store" not in text, f"{script.name} references a Nix store path"
 apply_themes = (data / "plasma-manager/scripts/1_script_apply_themes.sh").read_text()
 assert "plasma-apply-desktoptheme breeze-dark" in apply_themes
-assert "plasma-apply-cursortheme Dracula-cursors" in apply_themes
-assert "plasma-apply-colorscheme Dracula" in apply_themes
+assert f"plasma-apply-cursortheme catppuccin-{flavor}-peach-cursors" in apply_themes
+assert f"plasma-apply-colorscheme Catppuccin{flavor.title()}Peach" in apply_themes
 apply_icons = (data / "plasma-manager/scripts/2_script_apply-icons.sh").read_text()
-assert "/usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons Tela-dracula-dark" in apply_icons
+icon_theme = "Papirus-Light" if flavor == "latte" else "Papirus-Dark"
+assert f"/usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons {icon_theme}" in apply_icons
 assert "plasma-changeicons" not in apply_themes, "the icon theme must not apply through a Nix store path"
 panels = (data / "plasma-manager/scripts/2_desktop_script_panels.sh").read_text()
 assert "qdbus org.kde.plasmashell" in panels
@@ -415,11 +421,11 @@ with tempfile.TemporaryDirectory() as temp:
     ]:
         assert shortcuts["kwin"][key] == binding, key
 
-    assert read_ini(home / ".config/kdeglobals")["Icons"]["Theme"] == "Tela-dracula-dark"
+    assert read_ini(home / ".config/kdeglobals")["Icons"]["Theme"] == icon_theme
     assert read_ini(home / ".config/konsolerc")["Desktop Entry"]["DefaultProfile"] == "Workstation.profile"
     katerc = read_ini(home / ".config/katerc")
-    assert katerc["KTextEditor Renderer"]["Text Font"].startswith("Noto Sans Mono,")
-    assert katerc["KTextEditor Renderer"]["Color Theme"] == "Dracula"
+    assert katerc["KTextEditor Renderer"]["Text Font"].startswith("FiraCode Nerd Font Mono,")
+    assert katerc["KTextEditor Renderer"]["Color Theme"] == f"Catppuccin {flavor.title()}"
     assert katerc["KTextEditor Renderer"]["Auto Color Theme Selection"] == "false"
 
     # The real autostart runner must use Bash for generated /bin/sh children.
