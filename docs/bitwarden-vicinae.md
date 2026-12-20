@@ -186,3 +186,20 @@ journalctl --user -u vicinae.service -b --no-pager
 
 Live graphics validation is specific to the laptop-xps Kubuntu/Intel Mesa
 stack and must be completed before treating this workaround as verified.
+
+## rbw pinentry window stacking
+
+rbw uses the system `pinentry` alternative. On the tested Kubuntu laptop-xps
+setup, that alternative resolves to `/usr/bin/pinentry-qt`. The shared Plasma
+configuration includes a narrowly matched KWin rule for windows whose class
+contains `pinentry` (including `pinentry-qt`). It keeps that prompt above
+other windows, allows it to accept focus, and disables focus-stealing
+prevention for that explicitly user-requested credential dialog. It does not
+change the system pinentry alternative or apply to other Qt dialogs.
+
+After Home Manager activation, test by locking rbw and invoking the Bitwarden
+extension unlock action while Vicinae is open. The Qt pinentry dialog should
+appear above Vicinae and accept keyboard input immediately. If it still opens
+behind the launcher, inspect the live window class using KWin's window-info
+tool and adjust the class matcher to the observed Wayland app ID/WM_CLASS.
+CI can verify the generated KWin rule but cannot verify live stacking/focus.

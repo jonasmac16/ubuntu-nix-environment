@@ -278,3 +278,18 @@ Verification record:
 - `Lint and build every host`: SUCCESS.
 - `Measure minimal HPC runtime closure`: SUCCESS.
 - CI confirms the automated build/check path at this commit. It does not replace per-host live verification. laptop-xps clipboard protection is owner-reported working; other desktop runtime checks remain outstanding.
+
+## Owner-authorized pinentry stacking fix — 2026-12-20
+
+The owner requested a fix for the rbw Qt pinentry dialog appearing behind Vicinae. The active system alternative was observed by the owner as `/usr/bin/pinentry-qt`; the system alternative itself is already correct and is left unchanged.
+
+Implementation:
+- Add a shared plasma-manager KWin window rule matching window classes containing `pinentry` (so `pinentry-qt` and `pinentry` are covered).
+- Force the matched prompt above other windows, allow it to accept focus, and set focus-stealing prevention to none for this explicitly user-triggered credential prompt only.
+- Do not modify the system pinentry alternative, global focus policy, Vicinae stacking, or other Qt dialogs.
+- Add a flake assertion for the generated rule and document live verification.
+
+Verification:
+- Inspected the repository's pinned Plasma Manager `modules/window-rules.nix` at `a19a2a029fa180911bd89c554dca1616e10f4c1d`; its schema supports window-class substring matching and KWin `above`, `acceptfocus`, and `fsplevel` apply properties.
+- Existing shared `programs.plasma.window-rules` configuration is already used for Wofi; the pinentry rule is added to that native Home Manager path.
+- Nix formatting, `bash scripts/check`, and live rbw unlock/window focus validation are NOT RUN at commit time.

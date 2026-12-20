@@ -448,6 +448,16 @@
             assert cfg.programs.vicinae.enable;
             assert cfg.programs.vicinae.systemd.enable;
             assert cfg.programs.vicinae.systemd.autoStart;
+            assert builtins.any (
+              rule:
+              rule.description == "rbw pinentry dialog"
+              && rule.match.window-class.value == "pinentry"
+              && rule.match.window-class.type == "substring"
+              && rule.apply.above.value
+              && rule.apply.above.apply == "force"
+              && rule.apply.acceptfocus.value
+              && rule.apply.fsplevel.value == 0
+            ) cfg.programs.plasma.window-rules;
             assert cfg.programs.vicinae.package.drvPath == vicinaeWrapped.drvPath;
             assert extensionInstalled;
             assert rbwInstalled;
