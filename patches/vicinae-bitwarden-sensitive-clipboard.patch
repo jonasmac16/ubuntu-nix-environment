@@ -1,5 +1,4 @@
 diff --git a/src/browse-vault.tsx b/src/browse-vault.tsx
-index 8a11111..9b22222 100644
 --- a/src/browse-vault.tsx
 +++ b/src/browse-vault.tsx
 @@ -1,5 +1,5 @@
@@ -9,7 +8,7 @@ index 8a11111..9b22222 100644
  import { promisify } from "node:util";
  import { basename, dirname } from "node:path";
  
-@@ -29,6 +29,41 @@ import {
+@@ -31,5 +31,44 @@ import {
  
  const execFileAsync = promisify(execFile);
 +
@@ -54,7 +53,7 @@ index 8a11111..9b22222 100644
  const vicinaeCliPath =
    process.platform === "darwin"
      ? "/Applications/Vicinae.app/Contents/MacOS/vicinae-cli"
-@@ -74,7 +109,7 @@ async function performAction(
+@@ -74,6 +113,6 @@ async function performAction(
  ): Promise<void> {
    if (actionType === "copy") {
 -    await Clipboard.copy(value, { concealed: true });
@@ -62,7 +61,7 @@ index 8a11111..9b22222 100644
      await showToast(Toast.Style.Success, `Copied ${title}`);
    } else {
      await Clipboard.paste(value);
-@@ -436,7 +471,7 @@ function CopyLinkAction({ entry }: { entry: VaultEntry }) {
+@@ -436,7 +475,7 @@ function CopyLinkAction({ entry }: { entry: VaultEntry }) {
          title="Copy Link"
          icon={Icon.Link}
          onAction={async () => {
@@ -71,7 +70,7 @@ index 8a11111..9b22222 100644
            showToast(Toast.Style.Success, "Copied link");
          }}
        />
-@@ -450,7 +485,7 @@ function CopyLinkAction({ entry }: { entry: VaultEntry }) {
+@@ -450,8 +489,8 @@ function CopyLinkAction({ entry }: { entry: VaultEntry }) {
          <Action
            key={index}
            title={uri}
@@ -81,7 +80,7 @@ index 8a11111..9b22222 100644
              showToast(Toast.Style.Success, "Copied link");
            }}
          />
-@@ -603,7 +638,7 @@ function CopyPasswordAction({ entry }: { entry: VaultEntry }) {
+@@ -603,7 +642,7 @@ function CopyPasswordAction({ entry }: { entry: VaultEntry }) {
              title="Copy Password"
              icon={Icon.CopyClipboard}
              onAction={async () => {
@@ -90,7 +89,7 @@ index 8a11111..9b22222 100644
                showToast(Toast.Style.Success, "Copied password");
              }}
            />
-@@ -612,7 +647,7 @@ function CopyPasswordAction({ entry }: { entry: VaultEntry }) {
+@@ -612,8 +651,8 @@ function CopyPasswordAction({ entry }: { entry: VaultEntry }) {
              <Action
                title="Copy Username"
                icon={Icon.Person}
