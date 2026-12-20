@@ -186,11 +186,14 @@
                   ];
                   generation = builtins.unsafeDiscardStringContext alternate.activationPackage.drvPath;
                 in
-                assert hostname == "bmrc-hpc"
+                assert
+                  hostname == "bmrc-hpc"
                   || builtins.hasAttr "catppuccin-${flavor}" alternate.config.programs.vicinae.themes;
-                assert hostname == "bmrc-hpc"
+                assert
+                  hostname == "bmrc-hpc"
                   || alternate.config.programs.vicinae.settings.theme.light.name == "catppuccin-${flavor}";
-                assert hostname == "bmrc-hpc"
+                assert
+                  hostname == "bmrc-hpc"
                   || alternate.config.programs.vicinae.settings.theme.dark.name == "catppuccin-${flavor}";
                 pkgs.runCommand "theme-${hostname}-${flavor}-evaluation" { inherit generation; } ''
                   printf '%s\n' "$generation" > "$out"
@@ -425,9 +428,9 @@
               socket = "/home/jonas/.bitwarden-ssh-agent.sock";
               palette = import ./home/desktop/catppuccin-palette.nix;
               flavor = cfg.desktop.theme.catppuccin.flavor;
-              extensionInstalled = builtins.any
-                (p: nixpkgs.lib.hasPrefix "vicinae-extension-bitwarden-" (p.name or ""))
-                cfg.programs.vicinae.extensions;
+              extensionInstalled = builtins.any (
+                p: nixpkgs.lib.hasPrefix "vicinae-extension-bitwarden-" (p.name or "")
+              ) cfg.programs.vicinae.extensions;
               rbwInstalled = builtins.any (p: p.name == pkgs.rbw.name) cfg.home.packages;
             in
             assert cfg.programs.vicinae.enable;
@@ -436,42 +439,54 @@
             assert cfg.programs.vicinae.package.drvPath == vicinae.packages.${system}.default.drvPath;
             assert extensionInstalled;
             assert rbwInstalled;
-            assert builtins.all
-              (name: builtins.hasAttr ("catppuccin-" + name) cfg.programs.vicinae.themes)
-              (builtins.attrNames palette);
+            assert builtins.all (name: builtins.hasAttr ("catppuccin-" + name) cfg.programs.vicinae.themes) (
+              builtins.attrNames palette
+            );
             assert cfg.programs.vicinae.settings.theme.light.name == "catppuccin-" + flavor;
             assert cfg.programs.vicinae.settings.theme.dark.name == "catppuccin-" + flavor;
-            assert cfg.programs.vicinae.settings.providers."@bl4zee1g/${vicinae-extensions.packages.${system}.bitwarden.name}".preferences.rbwPath
-              == "${pkgs.rbw}/bin/rbw";
+            assert
+              cfg.programs.vicinae.settings.providers."@bl4zee1g/${
+                vicinae-extensions.packages.${system}.bitwarden.name
+              }".preferences.rbwPath == "${pkgs.rbw}/bin/rbw";
             assert cfg.home.sessionVariables.SSH_AUTH_SOCK == socket;
-            assert cfg.xdg.configFile."environment.d/10-bitwarden-ssh-agent.conf".text
-              == "SSH_AUTH_SOCK=${socket}\n";
+            assert
+              cfg.xdg.configFile."environment.d/10-bitwarden-ssh-agent.conf".text == "SSH_AUTH_SOCK=${socket}\n";
             assert cfg.programs.plasma.shortcuts.kded5.display == [ ];
             assert cfg.programs.plasma.hotkeys.commands.launch-bitwarden.key == "Meta+P";
-            assert nixpkgs.lib.hasSuffix
-              ("/bin/vicinae cmd launch @bl4zee1g:" + vicinae-extensions.packages.${system}.bitwarden.name + ":browse-vault")
-              cfg.programs.plasma.hotkeys.commands.launch-bitwarden.command;
+            assert nixpkgs.lib.hasSuffix (
+              "/bin/vicinae cmd launch @bl4zee1g:"
+              + vicinae-extensions.packages.${system}.bitwarden.name
+              + ":browse-vault"
+            ) cfg.programs.plasma.hotkeys.commands.launch-bitwarden.command;
             pkgs.runCommand "bitwarden-vicinae-${host}" { } "touch $out";
         }) hosts
         ++ [
           {
             name = "bitwarden-vicinae-bmrc-exclusion";
             value =
-              let packages = self.homeConfigurations.bmrc-hpc.config.home.packages;
+              let
+                packages = self.homeConfigurations.bmrc-hpc.config.home.packages;
               in
-              assert !(builtins.any
-                (p: p.name == pkgs.rbw.name || nixpkgs.lib.hasPrefix "vicinae-" (p.name or ""))
-                packages);
+              assert
+                !(builtins.any (
+                  p: p.name == pkgs.rbw.name || nixpkgs.lib.hasPrefix "vicinae-" (p.name or "")
+                ) packages);
               pkgs.runCommand "bitwarden-vicinae-bmrc-exclusion" { } "touch $out";
           }
           {
             name = "home-config-workstation-orcrb";
-            value = pkgs.runCommand "home-config-workstation-orcrb"
-              { nativeBuildInputs = [ pkgs.python3 pkgs.bash ]; }
-              ''
-                python3 ${./scripts/check-home-config.py} ${self.homeConfigurations.workstation-orcrb.activationPackage}
-                touch "$out"
-              '';
+            value =
+              pkgs.runCommand "home-config-workstation-orcrb"
+                {
+                  nativeBuildInputs = [
+                    pkgs.python3
+                    pkgs.bash
+                  ];
+                }
+                ''
+                  python3 ${./scripts/check-home-config.py} ${self.homeConfigurations.workstation-orcrb.activationPackage}
+                  touch "$out"
+                '';
           }
         ]
       );

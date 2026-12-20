@@ -1,4 +1,11 @@
-{ config, lib, pkgs, vicinaePackage, vicinaeExtensions, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  vicinaePackage,
+  vicinaeExtensions,
+  ...
+}:
 let
   palette = import ./catppuccin-palette.nix;
   flavor = config.desktop.theme.catppuccin.flavor;
@@ -50,21 +57,29 @@ in
       environment.SSH_AUTH_SOCK = socket;
     };
     extensions = [ vicinaeExtensions.bitwarden ];
-    themes = lib.mapAttrs' (name: colors:
-      lib.nameValuePair ("catppuccin-" + name) (mkTheme name colors)
+    themes = lib.mapAttrs' (
+      name: colors: lib.nameValuePair ("catppuccin-" + name) (mkTheme name colors)
     ) palette;
     settings = {
-      theme.light = { name = selectedTheme; icon_theme = "default"; };
-      theme.dark = { name = selectedTheme; icon_theme = "default"; };
-      font.normal = { family = "FiraCode Nerd Font Mono"; size = 12; };
+      theme.light = {
+        name = selectedTheme;
+        icon_theme = "default";
+      };
+      theme.dark = {
+        name = selectedTheme;
+        icon_theme = "default";
+      };
+      font.normal = {
+        family = "FiraCode Nerd Font Mono";
+        size = 12;
+      };
       launcher_window.opacity = 0.98;
       providers."${extensionProvider}".preferences.rbwPath = "${pkgs.rbw}/bin/rbw";
     };
   };
 
   # environment.d feeds systemd --user and login sessions.
-  xdg.configFile."environment.d/10-bitwarden-ssh-agent.conf".text =
-    "SSH_AUTH_SOCK=${socket}\n";
+  xdg.configFile."environment.d/10-bitwarden-ssh-agent.conf".text = "SSH_AUTH_SOCK=${socket}\n";
 
   # Plasma sources ~/.config/plasma-workspace/env/*.sh at login. Import the
   # value into D-Bus and systemd user activation without starting Bitwarden
