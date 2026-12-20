@@ -20,7 +20,7 @@ clipboard behavior and document its actual boundary.
 
 ## Goal
 
-Use Bitwarden Desktop as the primary SSH agent, while retaining the existing encrypted Ansible Vault provisioning as a compatibility layer for the time being. Add Vicinae as the coherent, keyboard-driven password quick-access interface, backed by the official Vicinae Bitwarden extension and `rbw`. Protect password-manager clipboard copies from Klipper history while preserving normal clipboard behavior and the existing KWallet setup.
+Use Bitwarden Desktop as the primary SSH agent, while retaining the existing encrypted Ansible Vault provisioning as a compatibility layer for the time being. Add Vicinae as the coherent, keyboard-driven password quick-access interface, backed by the official Vicinae Bitwarden extension and `rbw`. Preserve rbw's concealed copies in Vicinae's own history. Separately verify Bitwarden Desktop's KDE password-manager hint and Klipper behavior; rbw-to-Klipper exclusion is waived. Preserve ordinary clipboard behavior and the existing KWallet setup.
 
 ## Repository findings
 
@@ -77,14 +77,14 @@ Install and configure Vicinae, rbw and the Bitwarden agent integration on all th
 
 ### Klipper and sensitive clipboard
 
-- Preserve ordinary Klipper use and history; the requirement is to exclude password-manager material, not to disable clipboard history globally.
+- Preserve ordinary Klipper use and history. The remaining Klipper exclusion requirement is specifically Bitwarden Desktop password copies when its supported KDE password-manager hint is supplied. rbw-to-Klipper exclusion is waived; rbw's concealed copies remain excluded from Vicinae's own history.
 - KDE's relevant interoperability marker is the clipboard MIME format `x-kde-passwordManagerHint` with value `secret`. Applications must attach it when copying sensitive values; Klipper's history implementation is expected to skip entries carrying the marker on versions where this behavior is present.
 - Preserve the rbw extension's concealed clipboard-copy call. Upstream documents this as exclusion from Vicinae's own clipboard history, not as a KDE MIME marker for Klipper. The owner explicitly waived rbw-to-Klipper exclusion as mandatory. Do not claim that concealed copies are hidden from Klipper or add a clipboard-monitoring workaround.
 - Verify Bitwarden Desktop's password-copy path separately on the installed Kubuntu build; do not assume it sends the KDE MIME marker.
 - Inspect the exact Klipper/Plasma version shipped by supported Kubuntu 26.04 and its source/configuration before adding any `klipperrc` option. The Klipper KConfig schema does not expose a generic password-manager blacklist toggle. Do not add a made-up setting or claim that a setting enables the MIME hint.
 - If the distro Klipper does not honor the MIME hint, determine whether the target runtime has a supported upstream fix or package update. Do not patch/replace Kubuntu's desktop binaries or inject a Nix Plasma runtime. Report a blocker or propose a separately approved distro-owned remediation.
-- Test with harmless dummy credentials: sensitive copies must remain pasteable by the intended foreground application but must not appear in Klipper history or persist after logout/restart; ordinary text must still appear in and persist according to the existing Klipper preferences. Check both password-manager applications and both primary clipboard paths (Wayland clipboard and any supported selection behavior).
-- Do not add clipboard auto-clear or clipboard-history deletion behavior unless separately approved. The requested behavior is history exclusion for password-manager copies.
+- Test Bitwarden Desktop's copy path separately with harmless dummy credentials: copied values must remain pasteable and, when its supported KDE marker is present, must not appear in Klipper history after logout/restart. Confirm ordinary text still appears and persists according to existing Klipper preferences. rbw-to-Klipper exclusion is waived; do not make that test an acceptance gate.
+- Do not add clipboard auto-clear or clipboard-history deletion behavior unless separately approved. The remaining requested external history-exclusion test applies to Bitwarden Desktop; rbw-to-Klipper exclusion is waived.
 
 ### KWallet preservation
 
@@ -180,7 +180,7 @@ Four push-triggered GitHub Actions runs were inspected:
 - Run 50651772637 on commit `966f4d9e370eeebca7fa8ea4d2f9222f3b09affd`: the same workflow step concluded failure.
 - Run 50652121504 on commit `d028c11d02c2527d99be6a66a7ea450c012528c2`: the same workflow step concluded failure.
 - Run 50652340785 on commit `4e808f0309296a931944141f92deb59241f473d7`: the same workflow step concluded failure.
-- Nix installation and Cachix configuration steps succeeded in both runs. Later workflow steps were skipped.
+- Nix installation and Cachix configuration steps succeeded in all four runs. Later workflow steps were skipped.
 - The available GitHub connection exposes run/job metadata but not the log archive or step annotations. The specific failing command inside `bash scripts/check` therefore remains unknown; no speculative diagnosis is recorded.
 - No local Nix runtime is available in this implementation environment to reproduce the failure.
 
