@@ -137,3 +137,35 @@ reverts managed environment, launcher, shortcut and themes, but does not
 change Bitwarden Desktop's own application preference or remove rbw's
 user-managed authentication state. Do not edit native Kubuntu/PAM files
 or delete Ansible-restored SSH keys as a recovery measure.
+
+## Vicinae graphics backend on Kubuntu
+
+Vicinae is wrapped per application with `config.lib.nixGL.wrap` and the
+repository's existing `targets.genericLinux.nixGL.defaultWrapper = "mesa"`
+configuration. This lets Vicinae use Kubuntu's host Mesa/OpenGL driver stack
+without injecting Nix Qt/KDE libraries or changing the Plasma session's
+graphics environment. Other desktop applications are not changed by this
+Vicinae-specific wrapper.
+
+On laptop-xps, test hardware rendering after pulling the feature branch and
+activating the `laptop-xps` Home Manager configuration. First stop any
+existing Vicinae process and restart its user service:
+
+```sh
+systemctl --user stop vicinae.service
+systemctl --user reset-failed 'app-vicinae@*' 2>/dev/null || true
+systemctl --user start vicinae.service
+systemctl --user status vicinae.service
+```
+
+Then open Vicinae with `Meta+G` or run `vicinae server --open`. Do not set
+`QT_QUICK_BACKEND=software` for this test: success means the NixGL-wrapped
+application can initialize its normal hardware-accelerated OpenGL backend.
+Inspect the service journal if it still fails:
+
+```sh
+journalctl --user -u vicinae.service -b --no-pager
+```
+
+Live graphics validation is specific to the laptop-xps Kubuntu/Intel Mesa
+stack and must be completed before treating this workaround as verified.

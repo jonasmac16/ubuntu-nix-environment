@@ -432,11 +432,12 @@
                 p: nixpkgs.lib.hasPrefix "vicinae-extension-bitwarden-" (p.name or "")
               ) cfg.programs.vicinae.extensions;
               rbwInstalled = builtins.any (p: p.name == pkgs.rbw.name) cfg.home.packages;
+              vicinaeWrapped = cfg.lib.nixGL.wrap vicinae.packages.${system}.default;
             in
             assert cfg.programs.vicinae.enable;
             assert cfg.programs.vicinae.systemd.enable;
             assert cfg.programs.vicinae.systemd.autoStart;
-            assert cfg.programs.vicinae.package.drvPath == vicinae.packages.${system}.default.drvPath;
+            assert cfg.programs.vicinae.package.drvPath == vicinaeWrapped.drvPath;
             assert extensionInstalled;
             assert rbwInstalled;
             assert builtins.all (name: builtins.hasAttr ("catppuccin-" + name) cfg.programs.vicinae.themes) (
@@ -457,7 +458,11 @@
               + vicinae-extensions.packages.${system}.bitwarden.name
               + ":browse-vault"
             ) cfg.programs.plasma.hotkeys.commands.launch-bitwarden.command;
-            pkgs.runCommand "bitwarden-vicinae-${host}" { } "touch $out";
+            pkgs.runCommand "bitwarden-vicinae-${host}" { } ''
+              test -x ${vicinaeWrapped}/bin/vicinae
+              grep -q nixGLCombinedWrapper-Intel ${vicinaeWrapped}/bin/vicinae
+              touch "$out"
+            '';
         }) hosts
         ++ [
           {

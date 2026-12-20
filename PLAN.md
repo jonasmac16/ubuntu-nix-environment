@@ -222,3 +222,21 @@ Verification:
 - Source diff confirms the Bitwarden shortcut is `Meta+G` and `keybindings.nix` no longer overrides `kded5.display`.
 - Flake evaluation assertion expects `Meta+G` and no longer asserts an empty KDED display binding.
 - Live Plasma keypress test is NOT RUN in this environment; verify `Meta+G` opens the Bitwarden command and `Meta+P` invokes Switch Display after activation.
+
+## Owner-approved graphics workaround — 2026-12-20
+
+The owner authorized wrapping Vicinae with the repository's existing
+application-local NixGL Mesa integration so that laptop-xps can be tested
+with the host Intel/Mesa graphics stack. This does not alter Plasma's Qt/KDE
+runtime, set global Qt rendering variables, or deploy the configuration.
+
+Implementation:
+- Set `programs.vicinae.package = config.lib.nixGL.wrap vicinaePackage` in the shared desktop module.
+- Keep `targets.genericLinux.nixGL.defaultWrapper = "mesa"` as the existing common NixGL policy.
+- Add flake assertions that the configured Vicinae package is the wrapped derivation and its executable uses `nixGLCombinedWrapper-Intel`.
+- Document laptop-xps-only live testing before rollout/activation on other desktops.
+
+Verification:
+- Source review confirms the repository already uses `config.lib.nixGL.wrap` for selected GUI applications and passes `nixGLPackages` into the shared desktop configuration.
+- Flake evaluation/build and live laptop-xps OpenGL startup test are NOT RUN in this environment.
+- Do not add a software-rendering override unless the NixGL hardware-rendering test fails and the owner approves that fallback.

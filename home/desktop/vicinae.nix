@@ -47,7 +47,9 @@ in
   # Kubuntu's Plasma processes.
   programs.vicinae = {
     enable = true;
-    package = vicinaePackage;
+    # Use Kubuntu's host Mesa/OpenGL stack through the repository's existing
+    # application-local NixGL wrapper; do not change Plasma's graphics runtime.
+    package = config.lib.nixGL.wrap vicinaePackage;
     enableFirefoxIntegration = false;
     enableChromeIntegration = false;
     systemd = {
