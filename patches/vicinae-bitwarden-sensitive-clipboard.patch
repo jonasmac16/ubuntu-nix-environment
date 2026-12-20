@@ -1,0 +1,102 @@
+diff --git a/src/browse-vault.tsx b/src/browse-vault.tsx
+index 8a11111..9b22222 100644
+--- a/src/browse-vault.tsx
++++ b/src/browse-vault.tsx
+@@ -1,5 +1,5 @@
+ import { useState, useEffect, useCallback } from "react";
+-import { execFile } from "node:child_process";
++import { execFile, spawn } from "node:child_process";
+ import { promisify } from "node:util";
+ import { basename, dirname } from "node:path";
+ 
+@@ -29,6 +29,41 @@ import {
+ 
+ const execFileAsync = promisify(execFile);
++
++// Use one clipboard offer that carries KDE's sensitive-password MIME hint.
++// Do not first call Vicinae Clipboard.copy(): that would create an unmarked
++// selection which Klipper could record before wl-copy replaces it.
++async function copySensitiveToClipboard(value: string): Promise<void> {
++  const wlCopyPath = process.env.VICINAE_WL_COPY;
++  if (!wlCopyPath) {
++    throw new Error(
++      "VICINAE_WL_COPY is not configured; refusing to copy without the KDE sensitive marker.",
++    );
++  }
++
++  await new Promise<void>((resolve, reject) => {
++    const child = spawn(wlCopyPath, ["--sensitive"], {
++      stdio: ["pipe", "ignore", "pipe"],
++    });
++    let stderr = "";
++    child.stderr.setEncoding("utf8");
++    child.stderr.on("data", (chunk: string) => {
++      stderr += chunk;
++    });
++    child.stdin.on("error", (error: Error) => {
++      reject(new Error(`Unable to write to sensitive clipboard helper: ${error.message}`));
++    });
++    child.once("error", (error: Error) => {
++      reject(new Error(`Unable to start sensitive clipboard helper: ${error.message}`));
++    });
++    child.once("close", (code: number | null) => {
++      if (code === 0) {
++        resolve();
++        return;
++      }
++      reject(new Error(stderr.trim() || `Sensitive clipboard helper exited with status ${code}`));
++    });
++    // Credentials travel over stdin, never in the helper's argument list.
++    child.stdin.end(value, "utf8");
++  });
++}
++
+ const vicinaeCliPath =
+   process.platform === "darwin"
+     ? "/Applications/Vicinae.app/Contents/MacOS/vicinae-cli"
+@@ -74,7 +109,7 @@ async function performAction(
+ ): Promise<void> {
+   if (actionType === "copy") {
+-    await Clipboard.copy(value, { concealed: true });
++    await copySensitiveToClipboard(value);
+     await showToast(Toast.Style.Success, `Copied ${title}`);
+   } else {
+     await Clipboard.paste(value);
+@@ -436,7 +471,7 @@ function CopyLinkAction({ entry }: { entry: VaultEntry }) {
+         title="Copy Link"
+         icon={Icon.Link}
+         onAction={async () => {
+-          await Clipboard.copy(uris[0], { concealed: true });
++          await copySensitiveToClipboard(uris[0]);
+           showToast(Toast.Style.Success, "Copied link");
+         }}
+       />
+@@ -450,7 +485,7 @@ function CopyLinkAction({ entry }: { entry: VaultEntry }) {
+         <Action
+           key={index}
+           title={uri}
+           onAction={async () => {
+-            await Clipboard.copy(uri, { concealed: true });
++            await copySensitiveToClipboard(uri);
+             showToast(Toast.Style.Success, "Copied link");
+           }}
+         />
+@@ -603,7 +638,7 @@ function CopyPasswordAction({ entry }: { entry: VaultEntry }) {
+             title="Copy Password"
+             icon={Icon.CopyClipboard}
+             onAction={async () => {
+-              await Clipboard.copy(detail.password, { concealed: true });
++              await copySensitiveToClipboard(detail.password);
+               showToast(Toast.Style.Success, "Copied password");
+             }}
+           />
+@@ -612,7 +647,7 @@ function CopyPasswordAction({ entry }: { entry: VaultEntry }) {
+             <Action
+               title="Copy Username"
+               icon={Icon.Person}
+               onAction={async () => {
+-                await Clipboard.copy(detail.user!, { concealed: true });
++                await copySensitiveToClipboard(detail.user!);
+                 showToast(Toast.Style.Success, "Copied username");
+               }}
+             />

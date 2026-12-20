@@ -108,6 +108,18 @@
           })
         ];
       };
+      # Patch the pinned official Bitwarden extension at build time. Its copies
+      # are sent through wl-copy --sensitive so KDE receives the password MIME
+      # marker. Keep the upstream source revision and npm dependency lock.
+      vicinaeExtensions =
+        vicinae-extensions.packages.${system}
+        // {
+          bitwarden = vicinae-extensions.packages.${system}.bitwarden.overrideAttrs (old: {
+            postPatch = (old.postPatch or "") + ''
+              patch -p1 < ${./patches/vicinae-bitwarden-sensitive-clipboard.patch}
+            '';
+          });
+        };
       hosts = [
         "workstation-orcrb"
         "laptop-xps"
@@ -132,7 +144,7 @@
             desktopAutoBackAndForthSource = desktop-auto-back-and-forth;
             nokaraSource = nokara-source;
             vicinaePackage = vicinae.packages.${system}.default;
-            vicinaeExtensions = vicinae-extensions.packages.${system};
+            vicinaeExtensions = vicinaeExtensions;
           };
           modules = [
             vicinae.homeManagerModules.default
@@ -429,8 +441,9 @@
               palette = import ./home/desktop/catppuccin-palette.nix;
               flavor = cfg.desktop.theme.catppuccin.flavor;
               extensionInstalled = builtins.any (
-                p: nixpkgs.lib.hasPrefix "vicinae-extension-bitwarden-" (p.name or "")
+                p: p.drvPath == vicinaeExtensions.bitwarden.drvPath
               ) cfg.programs.vicinae.extensions;
+              wlCopyPath = "${pkgs.wl-clipboard}/bin/wl-copy";
               rbwInstalled = builtins.any (p: p.name == pkgs.rbw.name) cfg.home.packages;
               vicinaeWrapped = cfg.lib.nixGL.wrap vicinae.packages.${system}.default;
             in
@@ -440,6 +453,8 @@
             assert cfg.programs.vicinae.package.drvPath == vicinaeWrapped.drvPath;
             assert extensionInstalled;
             assert rbwInstalled;
+            assert cfg.programs.vicinae.systemd.environment.VICINAE_WL_COPY == wlCopyPath;
+            assert cfg.programs.vicinae.settings.providers.clipboard.preferences.ignorePasswords;
             assert builtins.all (name: builtins.hasAttr ("catppuccin-" + name) cfg.programs.vicinae.themes) (
               builtins.attrNames palette
             );
@@ -463,6 +478,13 @@
             pkgs.runCommand "bitwarden-vicinae-${host}" { } ''
               test -x ${vicinaeWrapped}/bin/vicinae
               grep -q nixGLCombinedWrapper-Intel ${vicinaeWrapped}/bin/vicinae
+              test -x ${wlCopyPath}
+              grep -R -F -- 'VICINAE_WL_COPY' ${vicinaeExtensions.bitwarden}
+              grep -R -F -- '--sensitive' ${vicinaeExtensions.bitwarden}
+              if grep -R -F -- 'Clipboard.copy(' ${vicinaeExtensions.bitwarden}; then
+                echo "unmarked Bitwarden clipboard copy path remains" >&2
+                exit 1
+              fi
               touch "$out"
             '';
         }) hosts

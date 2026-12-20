@@ -107,22 +107,39 @@ slots, Peach is the accent, and the repository's FiraCode Nerd Font Mono
 setting is reused. Changing flavour requires Home Manager rebuild/activation
 and a fresh launcher session.
 
-The official rbw extension's concealed clipboard-copy option is preserved.
-Upstream describes concealed as excluding the selection from Vicinae's own
-clipboard history. It does not establish that the KDE MIME offer
-x-kde-passwordManagerHint=secret is sent to external clipboard managers.
-The owner explicitly waived rbw-to-Klipper exclusion as mandatory; no
-clipboard monitor, auto-clear, history deletion or Klipper setting is added.
+The pinned official Bitwarden extension is patched at Nix build time. All
+extension Copy actions (passwords, usernames, TOTP codes and item links) use
+the Nix-provided wl-copy 2.3.0 executable with --sensitive. This creates a
+single clipboard offer containing normal text plus the KDE MIME marker
+x-kde-passwordManagerHint with value secret. It does not first create an
+unmarked Vicinae clipboard offer, so Klipper cannot record an intermediate
+unprotected copy. Credential values are written to wl-copy through stdin,
+not passed in process arguments.
 
-Klipper remains enabled with its existing ordinary history behavior. Plasma
-6.6 Klipper source checks x-kde-passwordManagerHint with value secret, but
-Bitwarden Desktop's password-copy path must be tested separately on the
-installed Kubuntu build. Do not assume it sends the marker based on another
-application's behavior. Use harmless dummy credentials to verify the
-Bitwarden Desktop copy remains pasteable and is (or is not) absent from
-Klipper history after a fresh session and restart. Until tested, Bitwarden
-Desktop-to-Klipper exclusion is unverified. Ordinary text history is not
-disabled.
+Vicinae's built-in clipboard provider is explicitly configured with
+ignorePasswords=true. Its Wayland clipboard server recognizes the same KDE
+password marker and excludes the selection from Vicinae's own clipboard
+history. Existing Clipboard.paste actions remain unchanged, so paste-to-frontmost
+application continues to work normally.
+
+The helper executable is provided through the Vicinae systemd user service
+environment as VICINAE_WL_COPY. If it is absent or fails, the extension
+reports a copy error instead of falling back to an unmarked clipboard offer.
+No clipboard monitor, auto-clear, history deletion, Klipper preference or
+KWallet configuration is added. Ordinary text clipboard history remains
+enabled and unchanged.
+
+Test with harmless dummy vault entries on a live Kubuntu Wayland session:
+copy a password, username and TOTP value; confirm each remains pasteable in
+another application and does not appear in Klipper history or Vicinae history.
+Then copy ordinary text and confirm it continues to appear in both histories.
+rbw-to-Klipper protection is now an approved requirement under the latest
+owner amendment, but live host verification remains outstanding.
+
+Bitwarden Desktop's separate password-copy path is still tested independently
+for the KDE x-kde-passwordManagerHint=secret marker. Do not assume its behavior
+from the rbw extension test. Until that separate test is done,
+Bitwarden Desktop-to-Klipper exclusion remains unverified.
 
 ## KWallet and rollback
 

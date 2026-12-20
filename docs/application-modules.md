@@ -22,12 +22,14 @@ setup manually. Credentials and rbw authentication state stay in user-managed
 runtime/home state, never in Nix settings or Git. Meta+G opens the extension's
 browse-vault command directly using the pinned extension package's generated directory ID. See the [Bitwarden/Vicinae runbook](bitwarden-vicinae.md).
 
-The rbw extension's upstream concealed clipboard option excludes those copies
-from Vicinae's own clipboard history; it does not promise exclusion from Klipper.
-The owner waived rbw-to-Klipper exclusion as a mandatory acceptance criterion.
-Klipper remains enabled and unchanged. Bitwarden Desktop's own password-copy
-path must still be checked on each live desktop before claiming it carries the
-KDE password-manager MIME hint.
+The pinned Bitwarden extension is patched at build time to use the Nix-provided
+wl-copy --sensitive helper for every Copy action. This supplies KDE's
+x-kde-passwordManagerHint=secret marker in the same clipboard offer as the
+pasteable text. Vicinae's built-in clipboard provider is explicitly configured
+to ignore password-marked selections as well. If the helper is missing or fails,
+the extension fails closed instead of copying without the marker. Ordinary
+Klipper history remains enabled and unchanged. Bitwarden Desktop's separate
+password-copy path still requires its own live MIME-marker verification.
 
 The six FirefoxPWA entries use stable identifiers and manifest-less website
 mode so authenticated portals need not publish a public manifest. Sign in with

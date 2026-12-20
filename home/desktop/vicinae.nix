@@ -56,7 +56,10 @@ in
       enable = true;
       autoStart = true;
       target = "graphical-session.target";
-      environment.SSH_AUTH_SOCK = socket;
+      environment = {
+        SSH_AUTH_SOCK = socket;
+        VICINAE_WL_COPY = "${pkgs.wl-clipboard}/bin/wl-copy";
+      };
     };
     extensions = [ vicinaeExtensions.bitwarden ];
     themes = lib.mapAttrs' (
@@ -77,6 +80,9 @@ in
       };
       launcher_window.opacity = 0.98;
       providers."${extensionProvider}".preferences.rbwPath = "${pkgs.rbw}/bin/rbw";
+      # The Wayland sensitive MIME hint is also recognized by Vicinae's own
+      # clipboard service, which should not retain password-marked selections.
+      providers.clipboard.preferences.ignorePasswords = true;
     };
   };
 
