@@ -178,7 +178,8 @@ nokara = data / "plasma/plasmoids/com.n3thshan.nokara"
 nokara_metadata = json.loads((nokara / "metadata.json").read_text())
 assert nokara_metadata["KPlugin"]["Id"] == "com.n3thshan.nokara", nokara_metadata
 assert nokara_metadata["X-Plasma-API-Minimum-Version"] == "6.6", nokara_metadata
-assert "Plasma/Applet" in nokara_metadata["KPlugin"]["ServiceTypes"], nokara_metadata
+assert nokara_metadata["KPackageStructure"] == "Plasma/Applet", nokara_metadata
+assert "ServiceTypes" not in nokara_metadata["KPlugin"], nokara_metadata
 nokara_config = ET.parse(nokara / "contents/config/main.xml").getroot()
 # The kcfg schema declares a default namespace; strip it so the entry
 # names can be matched directly.
