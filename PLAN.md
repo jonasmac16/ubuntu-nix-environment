@@ -1,65 +1,125 @@
-# PLAN.md — tmux, Catppuccin and BMRC shell aliases
+# PLAN.md — Bitwarden SSH agent, Vicinae and sensitive clipboard
 
-## Goal and scope
+## Status and scope
 
-Base: `kubuntu` at `c304894770fa4d187a53d8112819d6c9a1340f74`. Feature branch: `feat/tmux-catppuccin-all-hosts`.
-The owner approved proceeding with implementation after repository investigation.
-Replace the inherited FirefoxPWA plan on this feature branch only. Do not merge,
-activate a live host, change native startup files, or update dependency pins.
+Base branch: `kubuntu`  
+Base commit: `dd3bbdee9d222e03db34635583ac4e8a36fbd12f`  
+Feature branch: `feat/bitwarden-vicinae-ssh-agent`
 
-## Findings and decisions
+The owner approved this feature plan after repository investigation and confirmed:
+- Keep the existing Ansible Vault SSH-key and host provisioning in place for now.
+- Deploy the desktop integrations to all three desktop hosts; exclude the separate BMRC HPC profile.
+- Assign `Meta+P` to the Vicinae Bitwarden/rbw command, overriding any conflicting Plasma display-switching shortcut.
+- Replace the existing `PLAN.md` on this feature branch. The `kubuntu` branch remains unchanged.
 
-- Three desktop hosts import `home/common.nix` and its terminal bundle;
-  BMRC uses a separate CLI-only profile.
-- Home Manager at b477e688fdb29844e805cc87dd2417875fbdb853 exposes
-  programs.tmux, its XDG config, plugins and extraConfig. Nixpkgs at
-  0239e8531fa85b5e6c75eb4bac462c20a9aae230 packages Catppuccin tmux v2.1.3.
-- BMRC's native tmux 2.7 is authoritative. Keep its palette-based theme,
-  native server, dedicated socket, supervised pane entry, temporary config
-  materialization and shared-lock boundary. Do not install the plugin or
-  Nix tmux there. Its config symlink cannot be read directly by native tmux.
-- Follow [Ham Vocke's guide](https://hamvocke.com/blog/a-guide-to-customizing-your-tmux-conf/)
-  for Ctrl+A, literal prefix, | and - splits, Alt-arrow pane switching,
-  reload, mouse and suppression of automatic renaming. Retain 10,000 lines
-  of history. Desktop reload uses the generated XDG config; BMRC reload
-  re-materializes the config outside the runtime via the native wrapper.
-- Adapt shell aliases in managed BMRC Bash/Zsh, including eza navigation and
-  available native equivalents of desktop aliases. Do not grow the HPC
-  closure for optional utilities. Skip hardware, network benchmarking and
-  service-management aliases; guard optional commands by availability.
-  Preserve rsync-mirror's existing explicit --delete semantics; document it.
+This is a plan only. Do not implement application/configuration changes, deploy to a host, modify native Kubuntu/PAM/KWallet setup, or change dependency pins until implementation is separately authorized.
 
-## Implementation
+## Goal
 
-1. Add a shared tmux bindings file compatible with native tmux 2.7.
-   Import it in a desktop Home Manager tmux module and BMRC's generated config.
-2. Use the pinned Catppuccin plugin on desktops, set flavour from the shared
-   theme option, and configure a simple status line. Preserve native palette
-   colours on BMRC. No new flake inputs or runtime plugin downloads.
-3. Extend tmux-hpc with a reload-config action and bind Ctrl+A r to it via
-   a native asynchronous run-shell command. Keep wrapper checks and locks,
-   no server in the Nix namespace, no user dotfile overwrite.
-4. Factor desktop command aliases into a shared specification. Generate
-   guarded native equivalents and eza aliases in the BMRC interactive
-   fragments without enabling Home Manager's shell startup-file management.
-5. Extend existing static tests and add generated-config smoke checks.
-   Update README and BMRC runbook, including keybindings and alias limitations.
-6. Review the feature branch diff; run scripts/check and the existing CI
-   closure gate (2 GiB). Record any unexecuted checks. Verify live on the
-   three desktop hosts and on BMRC native tmux 2.7 separately.
+Use Bitwarden Desktop as the primary SSH agent, while retaining the existing encrypted Ansible Vault provisioning as a compatibility layer for the time being. Add Vicinae as the coherent, keyboard-driven password quick-access interface, backed by the official Vicinae Bitwarden extension and `rbw`. Protect password-manager clipboard copies from Klipper history while preserving normal clipboard behavior and the existing KWallet setup.
 
-## Acceptance
+## Repository findings
 
-- All three desktop Home Manager configurations install tmux and load the
-  pinned Catppuccin plugin with the selected flavour.
-- All four managed configurations implement the same keybindings and history
-  policy. Reload works without killing existing sessions.
-- BMRC keeps native tmux, ordinary native dotfiles and socket untouched;
-  managed panes still hold shared locks and use the approved runtime.
-- Aliases work in managed interactive Bash and explicitly sourced Zsh
-  without modifying native shell startup files or adding HPC packages.
-- Existing tests, all host builds, formatting and HPC closure-size gate pass.
-  Catppuccin v2.1.3 preserves already-set theme colour options; switching
-  desktop flavour requires a fresh server after existing sessions finish.
-  Live terminal key interception, native tmux 2.7 reload and cluster
-  interoperability require operator verification; CI is not live acceptance.
+- The flake builds three desktop Home Manager configurations: `workstation-orcrb`, `laptop-xps` and `laptop-xps-2in1`. All import `home/common.nix`; `bmrc-hpc` is a separate CLI-only composition.
+- `home/applications/productivity.nix` already installs `bitwarden-desktop` and `bitwarden-cli`. Bitwarden Desktop must remain the desktop application and own its SSH-agent lifecycle.
+- `ansible/tasks/vault-ssh.yml` restores `~/.ssh/id_ed25519` and public key material without replacing existing keys, and deploys vault-backed SSH host aliases. Keep this task, its template, encrypted vault ciphertext and documentation operational and unchanged in behavior.
+- `home/desktop/theme.nix` declares the shared Catppuccin flavour (Mocha default; Latte, Frappé and Macchiato alternatives). `home/desktop/catppuccin-palette.nix` supplies shared palette values. Reuse this source of truth; do not introduce a second independent flavour selector.
+- `home/desktop/kwin/keybindings.nix` owns declarative Plasma global shortcuts. `Meta+P` is not currently assigned in the managed shortcut definitions; the target's built-in display-switching binding must nevertheless be inspected and explicitly cleared when the new binding is installed.
+- There is no existing Vicinae, rbw, explicit Klipper, or KWallet configuration module in the tracked tree. Do not infer the absence of a user/system runtime setting from that fact.
+- The repository's ownership boundary is strict: Kubuntu owns Plasma, KWin, Qt/KDE Frameworks, PAM, SDDM and system services; Home Manager owns user applications and declarative user preferences. Do not inject a Nix Qt/KDE runtime into the distro Plasma session.
+- The root `PLAN.md` on `kubuntu` described an earlier tmux feature. This branch intentionally replaces that plan only; it does not rewrite `kubuntu`.
+
+## Approved architectural decisions
+
+### Desktop scope
+
+Install and configure Vicinae, rbw and the Bitwarden agent integration on all three desktop hosts through their shared Home Manager composition. Do not install or configure them in `home/hosts/bmrc-hpc.nix` or the HPC profile. Keep the existing separation between independent applications and Kubuntu-owned KDE binaries.
+
+### Bitwarden SSH agent and legacy Ansible Vault
+
+- Keep `bitwarden-desktop` as the application that exposes the SSH-agent socket.
+- Enable the SSH agent in Bitwarden Desktop through its supported application setting. This is a user application preference and may require a one-time manual vault setup; do not claim the GUI preference is reliably provisionable until the installed app exposes a supported declarative mechanism.
+- For the official Linux desktop package, configure `SSH_AUTH_SOCK` to the documented socket path `/home/jonas/.bitwarden-ssh-agent.sock`. Prefer the Home Manager-managed XDG `environment.d` mechanism (or another mechanism proven to reach both Plasma-launched GUI applications and login shells) over setting the variable only in an interactive shell.
+- Validate environment propagation after a fresh Plasma login, not merely in a terminal opened from an already-running session. Ensure the Bitwarden application itself starts without depending on its own not-yet-created socket.
+- Do not install a competing native agent or silently replace Kubuntu's SSH-agent/PAM integration. Identify whether another agent is currently active and define the minimal user-session precedence needed for Bitwarden to be the primary agent.
+- Preserve the Vault-restored `id_ed25519`, public key, host aliases, and all existing Ansible task behavior. Do not migrate, delete, decrypt, rewrite, or re-encrypt the existing Vault. Never materialize decrypted Vault values in Nix evaluation, the store, Git, or logs.
+- Inspect effective OpenSSH configuration (`ssh -G`) for agent path, `IdentityFile`, `IdentitiesOnly`, host-specific overrides and forwarding. Bitwarden documents no `ssh-add` management and no per-request identity selection; it tries available vault keys, while an explicit `IdentityFile` can constrain a host. Do not impose a global identity policy that breaks the existing legacy key path. Resolve any host-specific conflict deliberately and document it.
+- Test `ssh-add -L`, a controlled signing/authentication operation, Git-over-SSH where available, and the locked/unlocked/logged-out Bitwarden states. Test host aliases restored by Ansible without exposing private keys or credentials.
+- Configure agent authorization according to the least-permissive practical Bitwarden setting. Do not weaken vault lock or authorization requirements to make unattended SSH work.
+
+### rbw and Vicinae password quick access
+
+- Add Vicinae using its official Home Manager integration, if compatible with the repository's pinned Home Manager and Kubuntu 26.04 runtime. Prefer the upstream Home Manager module over hand-written service and launcher wiring.
+- Add the official `vicinaehq/extensions` flake input and its existing `bitwarden` extension package, subject to pinning a specific revision in `flake.lock` and checking the package build against this repository's `x86_64-linux` configuration. Do not reimplement the extension or install it imperatively from a mutable store.
+- Install `rbw` as a user-space dependency and configure the extension's `rbwPath` preference only if the generated executable path needs to be explicit. Confirm that the installed extension release is compatible with the pinned Vicinae API before enabling it.
+- The existing extension provides vault search, username/password/TOTP copy and paste-to-frontmost-app actions, vault unlock and sync. Use these upstream capabilities instead of adding a second custom credential browser.
+- Treat rbw authentication, its agent, pinentry and Bitwarden account setup as user-managed runtime state. No master password, session token, client secret, vault export, item data or private key may enter the repository, Nix store, Home Manager generated settings, or CI.
+- Preserve the rbw extension's concealed clipboard-copy call. Verify the extension's exact command/identifier and deeplink against the pinned extension and Vicinae revisions; do not guess an identifier from a mutable upstream branch.
+
+### Meta+P deeplink
+
+- Bind `Meta+P` in the shared Plasma shortcut module to a direct Vicinae deeplink that launches the pinned Bitwarden `browse-vault` command, rather than opening a generic launcher search.
+- Use Vicinae's documented deeplink interface and the command identifier generated by the installed extension. Prefer calling the registered `vicinae://` scheme through the supported desktop URL handler or the installed Vicinae CLI, whichever is verified on Kubuntu.
+- Explicitly clear any conflicting built-in Plasma display-switching shortcut and document that override. Keep all other existing shortcuts unchanged.
+- Verify that the command opens the Bitwarden extension directly while Vicinae is already running, closed, and after a fresh login. Check repeated key presses and launcher focus behavior.
+
+### Visual coherence
+
+- Use `desktop.theme.catppuccin.flavor` and `home/desktop/catppuccin-palette.nix` as the sole palette source.
+- Configure Vicinae's supported theme mechanism so its light/dark theme behavior matches the active desktop flavour (including Latte versus dark flavours), Peach accent, surfaces, text and borders. Do not invent unsupported Vicinae theme keys or assume that a custom theme JSON can dynamically interpolate Nix values without verifying its schema.
+- Reuse the repository typography choices where Vicinae supports them. Match launcher dimensions/opacity and interaction styling to the current desktop without adding an unrelated global theming framework.
+- If upstream Vicinae does not expose a compatible declarative custom-theme API, document the limitation and implement the closest supported native theme rather than modifying Vicinae internals or adding fragile post-startup patches.
+- Confirm the result for all four configured Catppuccin flavours, at least at generated-config/evaluation level; perform live visual review on a desktop session.
+
+### Klipper and sensitive clipboard
+
+- Preserve ordinary Klipper use and history; the requirement is to exclude password-manager material, not to disable clipboard history globally.
+- KDE's relevant interoperability marker is the clipboard MIME format `x-kde-passwordManagerHint` with value `secret`. Applications must attach it when copying sensitive values; Klipper's history implementation is expected to skip entries carrying the marker on versions where this behavior is present.
+- The rbw Vicinae extension uses Vicinae's concealed clipboard-copy option. Verify on the installed release that it actually places the KDE MIME marker on the clipboard. Verify Bitwarden Desktop's password-copy path separately; do not assume all copy paths use the marker.
+- Inspect the exact Klipper/Plasma version shipped by supported Kubuntu 26.04 and its source/configuration before adding any `klipperrc` option. The Klipper KConfig schema does not expose a generic password-manager blacklist toggle. Do not add a made-up setting or claim that a setting enables the MIME hint.
+- If the distro Klipper does not honor the MIME hint, determine whether the target runtime has a supported upstream fix or package update. Do not patch/replace Kubuntu's desktop binaries or inject a Nix Plasma runtime. Report a blocker or propose a separately approved distro-owned remediation.
+- Test with harmless dummy credentials: sensitive copies must remain pasteable by the intended foreground application but must not appear in Klipper history or persist after logout/restart; ordinary text must still appear in and persist according to the existing Klipper preferences. Check both password-manager applications and both primary clipboard paths (Wayland clipboard and any supported selection behavior).
+- Do not add clipboard auto-clear or clipboard-history deletion behavior unless separately approved. The requested behavior is history exclusion for password-manager copies.
+
+### KWallet preservation
+
+- Leave KWallet binaries, wallet backend, PAM integration, unlock-on-login behavior, wallet files, services and user preferences untouched.
+- Do not add a second secret-store integration through KWallet or move Bitwarden/rbw credentials into it.
+- Include a before/after verification that the current wallet unlock and an application using KWallet still behave as before.
+
+## Implementation sequence
+
+1. **Pin and validate dependencies.** Inspect the current pinned Nixpkgs/Home Manager revisions and supported package options. Select compatible pinned Vicinae and Vicinae extensions revisions; add their flake inputs and update `flake.lock` only for those explicitly approved dependencies. Check the upstream Cachix configuration and trust implications; add cache configuration only if justified and consistent with repository policy. Verify the `rbw` package exists for `x86_64-linux`.
+2. **Add the launcher and extension.** Import the upstream Vicinae Home Manager module in the shared desktop application composition. Install/configure Vicinae and the official Bitwarden extension. Configure only non-secret preferences declaratively. Ensure the independent user-space dependency closure is correct and does not add native Qt/KDE plugins to Plasma.
+3. **Configure rbw bootstrap and operation.** Document one-time `rbw` account/configuration/unlock/sync setup. Keep authentication artifacts out of managed files. Verify the extension can locate `rbw` when Vicinae is launched by Plasma without a shell-derived PATH.
+4. **Wire Bitwarden SSH agent.** Document the required Bitwarden Desktop setting and add the user-session socket environment through a mechanism that reaches Plasma-launched GUI apps and shells. Inspect and test actual socket creation, startup ordering, vault lock behavior and effective SSH configuration while retaining the Ansible-managed keys.
+5. **Add launcher deeplink shortcut.** Create the direct extension deeplink and bind it to `Meta+P`; clear the conflicting display-switching assignment only. Keep other shortcuts intact.
+6. **Theme Vicinae.** Map the existing palette and active flavour into the supported Vicinae theme schema. Provide all flavour variants or clearly report any unsupported capability. Verify light/dark selection and visual consistency.
+7. **Configure clipboard protection.** Inspect the supported Kubuntu Klipper implementation and config schema; add only verified user preference changes. Ensure both the Bitwarden app and rbw extension produce a supported sensitive marker. If one does not, address it only through a supported upstream application setting or stop and report the gap; do not use an unsafe clipboard-monitoring workaround.
+8. **Document operation and recovery.** Update README and relevant vault/desktop documentation with installation, one-time setup, SSH-agent selection, key-coexistence caveats, rbw unlock/sync, Meta+P, clipboard tests, logout/restart behavior, recovery path and KWallet preservation.
+9. **Add automated checks.** Add evaluation assertions or focused tests for desktop-only package presence, rbw/Vicinae extension wiring, SSH_AUTH_SOCK path, Meta+P command, display-shortcut clearance, theme variants and exclusion of Vicinae/rbw from BMRC. Validate no secrets enter generated files.
+10. **Review and verify.** Inspect the complete diff and lock changes. Run `nix fmt -- --ci`, repository `scripts/check` (or its documented equivalent), all three desktop Home Manager builds/evaluations and relevant CI checks. Run any Ansible syntax/lint checks only if Ansible files changed; the legacy Ansible Vault behavior must remain unchanged. Mark all graphical/runtime tests unverified unless actually performed on supported Kubuntu hosts.
+
+## Acceptance criteria
+
+- The feature exists on all three desktop Home Manager configurations and nowhere in the BMRC HPC profile.
+- Bitwarden Desktop exposes its SSH agent at the documented Linux socket, and desktop-launched GUI applications and shells inherit the correct `SSH_AUTH_SOCK` after login.
+- OpenSSH uses the Bitwarden agent for agent operations without deleting or silently changing the existing Ansible-restored key material and host aliases. Effective host configuration and authentication have been tested.
+- Existing Ansible Vault ciphertext, password handling, provisioning tasks, key restore semantics and SSH host template remain operational and unchanged in behavior.
+- Meta+P launches the direct Vicinae Bitwarden/rbw command. Any built-in display-switching conflict is explicitly cleared, with no unrelated shortcut regressions.
+- Vicinae's appearance follows the shared Catppuccin flavour and accent as far as supported by its documented theme API.
+- Sensitive credentials copied by both Bitwarden Desktop and Vicinae/rbw are excluded from Klipper history while remaining pasteable. Ordinary clipboard history continues to function.
+- KWallet setup and behavior remain unchanged.
+- No secrets or decrypted credentials are committed or placed in the Nix store, generated configuration, logs or CI artifacts.
+- All three desktop configurations evaluate/build and repository checks pass. BMRC remains CLI-only and free of the new desktop packages.
+- Live Wayland, shortcut, SSH-agent, Klipper history-persistence, and KWallet tests are explicitly recorded per host; CI must not be presented as proof of live desktop behavior.
+
+## Risks and verification notes
+
+- **Agent coexistence:** Bitwarden does not support `ssh-add`-style key management or per-request key selection. Its agent may try multiple vault keys. Existing filesystem keys and host-specific `IdentityFile` directives can affect which key OpenSSH offers. Test each real alias with controlled credentials before declaring the migration successful.
+- **Session environment:** A shell-only export may not reach graphical Git clients, editors or other GUI apps. Verify environment inheritance from the actual Plasma login session. A stale environment after changing the setting requires a new login.
+- **Agent lifecycle:** Bitwarden's socket is created by the desktop application and may not exist before it starts. Avoid circular autostart dependencies and confirm recovery after logout, lock, crash and relaunch.
+- **Vicinae compatibility:** The upstream extension and application API evolve. Pin both revisions and build/test them together; do not follow a mutable `main` branch in the final configuration.
+- **Clipboard implementation:** The KDE secret marker is an application-provided MIME hint. Klipper source and reported runtime behavior differ across Plasma versions; inspect the supported Kubuntu build and test actual persistence. Do not claim protection based solely on a source snippet or a GUI setting.
+- **KWallet:** The current repository does not declaratively manage the existing KWallet setup. Preserve it in place and verify before/after, rather than attempting to reconstruct or normalize it.
+- **Secrets hygiene:** Never request or print a Bitwarden master password, rbw session token, private key or decrypted Ansible Vault value. Use disposable test entries and non-production credentials for acceptance tests.
