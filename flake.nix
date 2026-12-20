@@ -456,7 +456,7 @@
             assert cfg.programs.plasma.shortcuts."services/plasma-manager-commands.desktop".launch-bitwarden
               == "Meta+G";
             assert nixpkgs.lib.hasSuffix (
-              "/bin/vicinae cmd launch @bl4zee1g:"
+              "/bin/vicinae cmd launch @bl4zee1g/"
               + vicinae-extensions.packages.${system}.bitwarden.name
               + ":browse-vault"
             ) cfg.programs.plasma.hotkeys.commands.launch-bitwarden.command;

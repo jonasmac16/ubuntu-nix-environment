@@ -50,7 +50,7 @@ in
       launch-bitwarden = {
         key = "Meta+G";
         logs.enabled = false;
-        command = "${config.home.profileDirectory}/bin/vicinae cmd launch @bl4zee1g:${bitwardenExtension.name}:browse-vault";
+        command = "${config.home.profileDirectory}/bin/vicinae cmd launch @bl4zee1g/${bitwardenExtension.name}:browse-vault";
       };
       launch-browser = {
         key = "Meta+B";
