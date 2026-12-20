@@ -79,6 +79,10 @@ in
       };
     };
     shortcuts = {
+      # Plasma Manager creates this command desktop-entry group. Bind the
+      # service action explicitly as well as declaring the command's key;
+      # KGlobalAccel otherwise may leave the custom action unassigned.
+      "services/plasma-manager-commands.desktop".launch-bitwarden = "Meta+G";
       "org.kde.spectacle.desktop" = {
         FullScreenScreenShot = "Meta+Print";
         RectangularRegionScreenShot = [

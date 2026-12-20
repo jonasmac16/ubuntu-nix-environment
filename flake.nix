@@ -453,6 +453,8 @@
             assert
               cfg.xdg.configFile."environment.d/10-bitwarden-ssh-agent.conf".text == "SSH_AUTH_SOCK=${socket}\n";
             assert cfg.programs.plasma.hotkeys.commands.launch-bitwarden.key == "Meta+G";
+            assert cfg.programs.plasma.shortcuts."services/plasma-manager-commands.desktop".launch-bitwarden
+              == "Meta+G";
             assert nixpkgs.lib.hasSuffix (
               "/bin/vicinae cmd launch @bl4zee1g:"
               + vicinae-extensions.packages.${system}.bitwarden.name
