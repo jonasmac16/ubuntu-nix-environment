@@ -160,7 +160,7 @@ branch and plan scope. No deployment to a live host was authorized.
 | 7. Configure clipboard protection | VERIFIED | Patched all official extension Copy actions to a single Nix-provided `wl-copy --sensitive` offer, configured Vicinae's built-in `ignorePasswords=true`, preserved paste actions, and added build-time checks. Owner reports rbw/Vicinae clipboard protection works and separately confirms Bitwarden Desktop password copies do not appear in Klipper on laptop-xps. Other desktop hosts remain unverified. |
 | 8. Document operation and recovery | IMPLEMENTED — UNVERIFIED | Added Bitwarden/Vicinae runbook and README/application-module references. No credentials or runtime authentication artifacts were added. |
 | 9. Add automated checks | IMPLEMENTED — UNVERIFIED | Added per-desktop Nix evaluation assertions, explicit BMRC package exclusion, four-flavour assertions and generated Home Manager configuration checks. |
-| 10. Review and verify | IMPLEMENTED — UNVERIFIED | Source/plan diff reviewed. GitHub Actions run 50689431198 passed `Lint and build every host` and `Measure minimal HPC runtime closure`; the pinentry-rule commit's run 50690277672 has `Lint and build every host` passed and the HPC closure measurement was in progress at last inspection. Owner confirms Bitwarden Desktop password copies are excluded from Klipper and the rbw pinentry dialog appears above Vicinae on laptop-xps. Other two desktop runtime checks, SSH-agent lifecycle/host authentication and KWallet remain unverified. |
+| 10. Review and verify | IMPLEMENTED — UNVERIFIED | Source/plan diff reviewed. GitHub Actions run 50689431198 passed `Lint and build every host` and `Measure minimal HPC runtime closure`; pinentry-rule run 50690277672 also passed both steps. Owner confirms Bitwarden Desktop password copies are excluded from Klipper and the rbw pinentry dialog appears above Vicinae on laptop-xps. Other two desktop runtime checks, SSH-agent lifecycle/host authentication and KWallet remain unverified. |
 
 ### Verification record at implementation commit
 
@@ -301,5 +301,14 @@ Verification:
 - Bitwarden Desktop password copy: the owner confirms the copied password is not added to Klipper history. Record this as PASS for the laptop-xps Bitwarden Desktop-to-Klipper behavior; other hosts remain untested.
 - rbw pinentry: the owner confirms the password dialog now appears above Vicinae. Record the KWin pinentry stacking rule as live PASS on laptop-xps.
 - These are owner-reported runtime results, not inferences from the KWin rule or CI.
-- CI run [50690277672](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50690277672) on commit `36b78e059f26ec458061f358fef7548c0aeb2631` passed the `Lint and build every host` step; the `Measure minimal HPC runtime closure` step was in progress at the last status inspection. Recheck the run before declaring the full workflow complete.
+- CI run [50690277672](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50690277672) on commit `36b78e059f26ec458061f358fef7548c0aeb2631` completed SUCCESS. Both `Lint and build every host` and `Measure minimal HPC runtime closure` passed.
 - No corresponding live result was reported for `workstation-orcrb` or `laptop-xps-2in1`.
+
+### Completed pinentry-rule CI verification — 2026-12-20
+
+- Commit tested: `36b78e059f26ec458061f358fef7548c0aeb2631`.
+- Workflow: [GitHub Actions run 50690277672](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/50690277672).
+- Overall result: SUCCESS.
+- `Lint and build every host`: SUCCESS.
+- `Measure minimal HPC runtime closure`: SUCCESS.
+- Combined with owner-reported live validation above, the KWin pinentry rule is build-validated and confirmed working on laptop-xps. Other two desktop sessions remain untested.
