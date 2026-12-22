@@ -359,3 +359,7 @@ systemctl status display-manager.service
 - Weekly workflow dispatch: NOT RUN. The connector can inspect runs but has no workflow-dispatch action. Run the default-branch Weekly flake lock update workflow manually in GitHub Actions or wait for its configured weekly schedule; verify both independent tracks and candidate PR targets. No dependency PR was created in this implementation session.
 - Acceptance status: all runtime and automated test acceptance criteria remain NOT VERIFIED or BLOCKED pending actual results. The historical IPU7 camera package mapping is explicitly blocked for the new target until official package, vendor suite and kernel/module ABI evidence is available. The feature is not safe to deploy on a production host yet.
 - Final outcome at inspection: PARTIALLY IMPLEMENTED. No changes to either `flake.lock`, Home Manager state version, desktop configuration or HPC runtime. No PR merged. No production host modified.
+
+### CI correction
+
+- Run 51028288134: signed image checksum and guest boot passed; shell guard parsing and deployment test failed. Removed duplicated guard and restored tab-delimited read. Regression tests and guest provisioning remain unverified pending rerun.
