@@ -1,0 +1,5 @@
+kubuntu:
+  version: "26.10"
+  release_name: "Stonking Stingray"
+  ubuntu_codename: "stonking"
+  architecture: "amd64"

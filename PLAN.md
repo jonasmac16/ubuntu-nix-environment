@@ -21,7 +21,7 @@ For the initial implementation, the settings file targets **Kubuntu 26.10 (Stonk
 - Keep the existing workstation architecture: Kubuntu owns the OS and Plasma runtime; Ansible verifies distro prerequisites and provisions justified host extras; Nix/Home Manager owns user-space applications and configuration.
 - Preserve the three desktop host profiles: `workstation-orcrb`, `laptop-xps` and `laptop-xps-2in1`.
 - Keep `bmrc-hpc` independent. Do not add it to the Kubuntu Ansible inventory or change its cluster runtime.
-- Keep `kubuntu` (the existing 26.04 baseline branch) unchanged. This feature branch is for the Kubuntu release selected in its settings file; do not add release discovery, scheduled candidate PRs or promotion machinery.
+- Keep the existing `kubuntu` (26.04 LTS baseline branch) workstation configuration unchanged. The owner-approved Step 8 amendment permits only the CI orchestration and dependency-maintenance changes needed for independent validation and weekly flake updates of both release tracks, including their authoritative CI release configuration. Do not add release discovery, scheduled OS-release candidate PRs or promotion machinery.
 - Keep Nix dependency updates separate from OS compatibility. Preserve `flake.lock` unless a specific compatibility failure demonstrates that a pin must change. Explain and validate every required pin change.
 - Do not change `home.stateVersion`.
 - Never claim graphical or physical-hardware compatibility from Nix evaluation or headless CI alone.
@@ -216,6 +216,36 @@ Update:
 
 Avoid editing unrelated application settings, shell aliases, desktop preferences or HPC configuration.
 
+### 8. Validate and maintain both Kubuntu release branches
+
+Once the feature implementation is established, extend the CI validation and weekly Nix flake dependency update workflows to cover both supported Kubuntu releases.
+
+| Release track  | Branch                          | Initial target    |
+| -------------- | ------------------------------- | ----------------- |
+| Current LTS    | `kubuntu`                       | Kubuntu 26.04 LTS |
+| Latest release | `feat/kubuntu-release-tracking` | Kubuntu 26.10     |
+
+Requirements:
+
+- Run the full CI validation suite independently against both release branches.
+- Run weekly flake dependency update CI for both release tracks.
+- Derive the target OS identity from each branch's authoritative release configuration.
+- Validate dependency updates against the corresponding Kubuntu release before creating a dependency update pull request.
+- Maintain independent `flake.lock` files and dependency update pull requests for each branch.
+- Ensure failure on one release track does not prevent validation or dependency maintenance on the other.
+- Account for GitHub Actions scheduled workflows running exclusively from the default branch.
+- Never automatically merge dependency update pull requests.
+- Preserve the existing runtime ownership, hardware verification and secret-handling boundaries.
+- Record CI results separately for each release.
+
+#### Additional acceptance criteria
+
+- [ ] Full CI validation passes independently for both release tracks.
+- [ ] Weekly flake update CI covers both release tracks.
+- [ ] Dependency update pull requests target their respective branches.
+- [ ] Failed validation prevents publication of a verified dependency update for the affected release.
+- [ ] Both release tracks retain independent compatibility evidence.
+
 ## Validation and acceptance criteria
 
 - [ ] `kubuntu-settings.yml` is the only manually maintained source of the active Kubuntu version, release name and Ubuntu codename.
@@ -237,7 +267,7 @@ Avoid editing unrelated application settings, shell aliases, desktop preferences
 - [ ] Panel Colorizer's native plugin is tested for actual loading in the live target session; result or blocker is documented.
 - [ ] Host-specific GPU, IPU7 camera, TLP/power and convertible sensor checks are performed on applicable physical hardware or explicitly left unverified.
 - [ ] Installation documentation accurately describes installing the repository on an existing configured Kubuntu system and does not claim to upgrade the OS.
-- [ ] The `kubuntu` branch remains unchanged by this feature work.
+- [ ] The `kubuntu` workstation configuration remains unchanged except for the explicitly approved Step 8 CI orchestration and dependency-maintenance scope.
 
 ## Explicit non-goals
 
@@ -258,4 +288,49 @@ Avoid editing unrelated application settings, shell aliases, desktop preferences
 - **Future release iteration:** update version, release name and codename in the settings file; all consumers derive their active target from it.
 - **Repository role:** bootstrap, validate and provision workstation configuration on an already-installed matching Kubuntu OS.
 - **OS release upgrade:** external and administrator-controlled; not part of this branch.
-- **Current status:** plan only. The configured release is not claimed compatible until acceptance criteria are evidenced.
+- **Current status:** implementation authorised; Step 1 partially completed and blocked on target-environment verification. The configured release is not claimed compatible until acceptance criteria are evidenced.
+
+## Implementation execution record
+
+### Approval and baseline
+
+- Owner approved implementation and the dual-release CI amendment on 2026-12-22.
+- Inspected feature HEAD: `a0e9f144ad50a48f7cc03e8c270159a67984e0ed`.
+- Original plan blob: `dea2302f6f779f3d26e58d0ce0a1bc7f0b9a9d9b`.
+- Inspected LTS HEAD: `c07a4f1b61f646b30e666d674e639f179d0e140d`.
+- The LTS branch is not changed by this initial commit. No lock update, production deployment, PR creation or merge is authorised by this record.
+
+### Implementation checklist
+
+| Step | Status | Evidence / remaining work |
+| --- | --- | --- |
+| 1. Confirm initial target | BLOCKED | Official release identity confirmed; settings file added. Clean installed VM, actual package versions and prerequisite checks not run. |
+| 2. Central settings loader | PENDING | Not started; Step 1 gate outstanding. |
+| 3. Bootstrap and deployment | PENDING | Not started. |
+| 4. Ansible provisioning | PENDING | Not started. |
+| 5. Plasma and Home Manager | PENDING | Not started. |
+| 6. Tests and integration CI | PENDING | Not started. |
+| 7. Documentation | PENDING | Not started. |
+| 8. Dual-release CI maintenance | PENDING | Amendment recorded; workflows not changed. |
+
+### Step 1 verification record (2026-12-22)
+
+- PASS — Official Kubuntu release notes and announcement identify the initial target as Kubuntu 26.10 Stonking Stingray, released 2026-10-15; the announcement identifies the amd64 desktop ISO. The official image index uses the `stonking` series path. Sources: https://kubuntu.org/news/kubuntu-26-10-release-notes/ ; https://kubuntu.org/news/kubuntu-26-10-stonking-stingray-released/ ; https://cdimage.ubuntu.com/kubuntu/releases/stonking/release/ .
+- Published ISO baseline (not observed installed versions): Plasma 6.7.5, Qt 6.11.2, KDE Frameworks 6.29.0, kernel 7.3.0-9.9. The release announcement documents an administrator-controlled upgrade route from the LTS; no upgrade is performed here.
+- NOT RUN — Direct archive Release metadata retrieval was unavailable; vendor repository and package compatibility have not been verified.
+- NOT RUN — Install the official amd64 desktop image in a disposable VM, verify a working Plasma Wayland login, and record the output of the following read-only commands inside that VM. The GitHub connector cannot provision or execute a target VM.
+
+```sh
+cat /etc/os-release
+dpkg --print-architecture
+uname -r
+dpkg-query -W kubuntu-desktop plasma-workspace plasma-session-wayland kwin-wayland sddm plasma-desktop plasma-integration polkit-kde-agent-1 xdg-desktop-portal xdg-desktop-portal-kde konsole kate dolphin kde-spectacle systemsettings qdbus-qt6
+dpkg-query -W 'libqt6core6*' 'libkf6coreaddons6*'
+test -x /usr/bin/startplasma-wayland
+test -x /usr/bin/qdbus6
+test -f /usr/share/wayland-sessions/plasma.desktop
+systemctl status display-manager.service
+```
+
+- NOT RUN — Repository deployment, shell/Python tests, Nix checks, Ansible convergence, graphical acceptance, physical hardware tests, and dual-release CI. All acceptance checkboxes remain unchecked. The current deployment scripts still enforce the previous LTS baseline; do not deploy this intermediate branch on the new target.
+- BLOCKED — Continue to Step 2 only after the required Step 1 target-VM evidence is supplied or the owner explicitly approves deferring that verification to a later integration gate. No production host may be used for this check.
