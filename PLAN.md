@@ -312,3 +312,13 @@ Verification:
 - `Lint and build every host`: SUCCESS.
 - `Measure minimal HPC runtime closure`: SUCCESS.
 - Combined with owner-reported live validation above, the KWin pinentry rule is build-validated and confirmed working on laptop-xps. Other two desktop sessions remain untested.
+
+### Owner-reported Bitwarden SSH-agent authentication — 2026-12-22
+
+- Host tested: `laptop-xps`; SSH destination alias: `workstation-orcrb`; remote account: `jonas`.
+- The owner supplied an OpenSSH `-vv` trace from a command using `IdentityAgent="$SSH_AUTH_SOCK"`, `IdentitiesOnly=yes`, `-i ~/.ssh/bitwarden-agent.pub`, and remote command `true`.
+- OpenSSH reports that the agent returned one key, offered the Bitwarden public-key identity, the server accepted the key, authentication completed using `publickey`, and the remote command exited with status 0.
+- Result: PASS. This proves that the Bitwarden agent performed the signing needed to authenticate to `workstation-orcrb` using the new Bitwarden-generated key after its public key was added to the remote user's `authorized_keys`.
+- This was an explicit per-command identity test. It does not prove that the unmodified host alias selects the Bitwarden key by default, nor does it test fallback/coexistence with the Ansible-managed `~/.ssh/id_ed25519` key. Preserve the existing key unchanged.
+- Socket/session-environment propagation has not yet been independently verified by the supplied trace because the command explicitly provided `IdentityAgent="$SSH_AUTH_SOCK"`.
+- No private key, credential or remote network address is copied into this plan.
