@@ -133,6 +133,23 @@ user applications and configuration only. Verified facts behind the rebase:
   require direct GL (Firefox WebGL) must be exercised on Kubuntu; if broken,
   the options are the distro Firefox or a separately reviewed nixGL decision.
 
+### Native focus follows mouse (2026-12-22)
+
+The shared desktop module declares `FocusPolicy=FocusFollowsMouse`,
+`DelayFocusInterval=0` and `AutoRaise=false` in `kwinrc` `[Windows]`.
+The [KWin 6.6.4 schema](https://github.com/KDE/kwin/blob/v6.6.4/src/kwin.kcfg#L87-L154)
+and [pinned plasma-manager writer](https://github.com/nix-community/plasma-manager/blob/a19a2a029fa180911bd89c554dca1616e10f4c1d/script/write_config.py#L106-L139)
+were inspected for compatibility. No new script or dependency is required.
+The pinned Nixpkgs recipe now specifies Kröhnkite 0.9.11.1; the older
+version references below describe the historical validation record.
+Automatic pointer centering is deferred (see PLAN.md). Static/build and
+live acceptance of this change have not yet been verified. On each desktop
+host, after separately authorized activation and fresh login, verify the
+three effective keys, hover focus without raising, keyboard navigation,
+click/drag/menu/launcher/modal interactions and multi-output behavior.
+Record previous effective values before activation for rollback; restoring
+a generation alone may retain these keys because overrideConfig is false.
+
 ### Current native test boundary
 
 `scripts/check` runs the full static suite plus `nix flake check`, which

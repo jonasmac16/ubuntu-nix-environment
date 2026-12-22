@@ -175,3 +175,26 @@ The previous implementation checklist remains unchanged: step 1 VERIFIED (source
 ### Decision
 
 Full scope remains blocked under the existing constraints. A supported upstream solution needs to preserve activation provenance through asynchronous requests (including task-manager activation), expose a committed target or implement the warp atomically in the compositor, and handle grabs, lock, modal and desktop-switch guards. A new native patch, alternate runtime, or narrowed feature is not authorized. The next viable full-scope path is evidence of a supported upstream implementation or API in a Kubuntu-provided KWin version, followed by separately authorized live validation. No upstream issue was filed or modified. No scope amendment requested or assumed. Final outcome: BLOCKED.
+
+## Owner-approved scope amendment — native focus follows mouse only (2026-12-22)
+
+The owner explicitly requested implementation of only focus follows mouse for now. This supersedes the earlier requirement to deliver automatic pointer centering in this implementation increment; the original requirements and feasibility findings remain above for future work. Merge and deployment remain unauthorized.
+
+- Implement native FocusFollowsMouse, DelayFocusInterval=0 and AutoRaise=false for the three desktop hosts. Preserve existing screen-focus settings, click-to-raise, focus-stealing prevention, shortcuts, rules and desktop history.
+- Defer all automatic pointer-centering requirements and associated script tests. Do not introduce any script, dependency, lock change, CI change or HPC configuration change. Do not use scripts/check-home-config.py.
+- Document behavior and rollback in README and architecture/validation notes. The current pinned Krohnkite recipe is 0.9.11.1; historical validation references remain unchanged.
+
+### Current implementation checklist
+
+| Step | Status | Evidence |
+| --- | --- | --- |
+| Native configuration compatibility | VERIFIED | Prior pinned-source inspection above. |
+| Native declarative integration | IMPLEMENTED — UNVERIFIED | Three keys added to existing shared Windows group; no other configuration changed. |
+| Automatic pointer centering | PENDING | Deferred by owner; prior feasibility blocker retained. |
+| Documentation | IMPLEMENTED — UNVERIFIED | README, architecture and validation notes updated. |
+| Static/build and targeted evaluation | PENDING | NOT RUN through connector; existing CI and developer commands below. |
+| Live acceptance and rollback | BLOCKED | No deployment authorized; no target session available. |
+
+### Verification and acceptance for this increment
+
+Source review confirms the shared desktop module is imported through home/common.nix for all three desktop hosts; bmrc-hpc uses a separate composition and imports only the desktop theme, not the shared desktop module. This is not a Nix evaluation. Run from repository root: nix fmt -- --ci; git diff --check; ./scripts/check. For each desktop host, inspect with nix eval --json .#homeConfigurations.HOST.config.programs.plasma.configFile.kwinrc.Windows (replace HOST); verify the three values and retained screen-focus keys. Verify HPC exclusion through its separate composition and existing flake checks. These commands are NOT RUN here. After separate deployment authorization, test hover focus without automatic raising, ordinary mouse interaction, existing keyboard navigation (without requiring centering), desktop switching, mixed-scale outputs, modal dialogs, fresh login and rollback on all available desktop hosts. All live acceptance remains NOT VERIFIED. No automatic pointer-centering acceptance is claimed. Final outcome for this increment: IMPLEMENTED BUT NOT FULLY VERIFIED.

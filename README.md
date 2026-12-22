@@ -90,6 +90,8 @@ Catppuccin is the shared desktop palette. The default is **Mocha** with Peach ac
 | Meta+G | Open the Bitwarden vault in Vicinae |
 | Meta+Print / Meta+Shift+Print | Full / region screenshot |
 
+Window focus follows the mouse immediately, without automatic raising. Keyboard navigation retains its existing behavior; automatic pointer centering is not implemented. Click-to-raise is unchanged. This applies to the three desktop hosts only. For rollback, restore the previous Home Manager generation and the prior effective `FocusPolicy`, `DelayFocusInterval` and `AutoRaise` values in `kwinrc` (removed keys may persist with `overrideConfig = false`), then log out and back in.
+
 See [architecture](docs/architecture.md#desktop-and-workspaces) for workspace templates and configuration locations.
 
 ## Updates and rollback
