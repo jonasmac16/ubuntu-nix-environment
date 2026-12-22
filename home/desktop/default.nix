@@ -11,6 +11,7 @@
   # deliberately contains no KDE application, portal or session binaries.
   imports = [
     ./theme.nix
+    ./vicinae.nix
     ./appearance.nix
     ./krunner.nix
     ./kde-theme.nix
@@ -123,6 +124,32 @@
           };
           noborder = {
             value = true;
+            apply = "force";
+          };
+        };
+      }
+      {
+        description = "rbw pinentry dialog";
+        match.window-class = {
+          value = "pinentry";
+          type = "substring";
+          match-whole = false;
+        };
+        apply = {
+          # The rbw prompt must be visible above Vicinae while it waits for
+          # the master password. Limit the rule to pinentry windows.
+          above = {
+            value = true;
+            apply = "force";
+          };
+          acceptfocus = {
+            value = true;
+            apply = "force";
+          };
+          # A password prompt launched by an explicit user action is allowed
+          # to take focus rather than being suppressed as a background window.
+          fsplevel = {
+            value = 0;
             apply = "force";
           };
         };

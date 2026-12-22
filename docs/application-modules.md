@@ -8,6 +8,29 @@ Firefox installs signed AMO extensions and updates them independently of Nix.
 Zotero retains its existing version-pinned policy. Consent-O-Matic and I Still
 Don't Care About Cookies may overlap; disable one if a site misbehaves.
 
+## Vicinae and Bitwarden
+
+All three desktop hosts install Vicinae, the official Bitwarden (rbw) extension
+and rbw through the shared Home Manager desktop composition. BMRC remains a
+separate CLI-only profile and receives none of these packages. Bitwarden
+Desktop remains installed by the productivity module and owns the SSH-agent
+socket. The SSH-agent environment is scoped to the user session; no native
+Kubuntu SSH-agent, PAM or system service is replaced.
+
+Configure the Bitwarden SSH-agent preference and complete one-time rbw account
+setup manually. Credentials and rbw authentication state stay in user-managed
+runtime/home state, never in Nix settings or Git. Meta+G opens the extension's
+browse-vault command directly using the pinned extension package's generated directory ID. See the [Bitwarden/Vicinae runbook](bitwarden-vicinae.md).
+
+The pinned Bitwarden extension is patched at build time to use the Nix-provided
+wl-copy --sensitive helper for every Copy action. This supplies KDE's
+x-kde-passwordManagerHint=secret marker in the same clipboard offer as the
+pasteable text. Vicinae's built-in clipboard provider is explicitly configured
+to ignore password-marked selections as well. If the helper is missing or fails,
+the extension fails closed instead of copying without the marker. Ordinary
+Klipper history remains enabled and unchanged. Bitwarden Desktop's separate
+password-copy path still requires its own live MIME-marker verification.
+
 The six FirefoxPWA entries use stable identifiers and manifest-less website
 mode so authenticated portals need not publish a public manifest. Sign in with
 the Oxford account. Verify the SharePoint tenant and redirect destinations;
