@@ -1,6 +1,14 @@
 {
   description = "Kubuntu workstation configuration for Jonas";
 
+  # Official Vicinae binary cache; published key from upstream documentation.
+  nixConfig = {
+    extra-substituters = [ "https://vicinae.cachix.org" ];
+    extra-trusted-public-keys = [
+      "vicinae.cachix.org-1:1kDrfienkGHPYbkpNj1mWTr7Fm1+zcenzgTizIcI3oc="
+    ];
+  };
+
   inputs = {
     nixpkgs.url = "git+https://github.com/NixOS/nixpkgs?ref=nixpkgs-unstable&shallow=1";
     nixGL = {
@@ -40,6 +48,12 @@
       url = "github:harunkrl/plasma6-window-title-applet";
       flake = false;
     };
+    # Keep Vicinae's own Nixpkgs pin independent from this repository's pin.
+    vicinae.url = "github:vicinaehq/vicinae/ed0e22a9e3466d5fb8020d53b408cbe2ec183184";
+    vicinae-extensions = {
+      url = "github:vicinaehq/extensions/c27cc657ec6a16f24c8b202bfbd3d9c600fdf632";
+      inputs.vicinae.follows = "vicinae";
+    };
   };
 
   outputs =
@@ -54,6 +68,8 @@
       kwin-scripts,
       desktop-auto-back-and-forth,
       window-title,
+      vicinae,
+      vicinae-extensions,
     }:
     let
       system = "x86_64-linux";
@@ -92,6 +108,16 @@
           })
         ];
       };
+      # Patch the pinned official Bitwarden extension at build time. Its copies
+      # are sent through wl-copy --sensitive so KDE receives the password MIME
+      # marker. Keep the upstream source revision and npm dependency lock.
+      vicinaeExtensions = vicinae-extensions.packages.${system} // {
+        bitwarden = vicinae-extensions.packages.${system}.bitwarden.overrideAttrs (old: {
+          postPatch = (old.postPatch or "") + ''
+            patch -p1 < ${./patches/vicinae-bitwarden-sensitive-clipboard.patch}
+          '';
+        });
+      };
       hosts = [
         "workstation-orcrb"
         "laptop-xps"
@@ -115,8 +141,11 @@
             kwinScriptsSource = kwin-scripts;
             desktopAutoBackAndForthSource = desktop-auto-back-and-forth;
             nokaraSource = nokara-source;
+            vicinaePackage = vicinae.packages.${system}.default;
+            vicinaeExtensions = vicinaeExtensions;
           };
           modules = [
+            vicinae.homeManagerModules.default
             plasma-manager.homeModules.plasma-manager
             spicetify-nix.homeManagerModules.default
             ./home/common.nix
@@ -167,6 +196,15 @@
                   ];
                   generation = builtins.unsafeDiscardStringContext alternate.activationPackage.drvPath;
                 in
+                assert
+                  hostname == "bmrc-hpc"
+                  || builtins.hasAttr "catppuccin-${flavor}" alternate.config.programs.vicinae.themes;
+                assert
+                  hostname == "bmrc-hpc"
+                  || alternate.config.programs.vicinae.settings.theme.light.name == "catppuccin-${flavor}";
+                assert
+                  hostname == "bmrc-hpc"
+                  || alternate.config.programs.vicinae.settings.theme.dark.name == "catppuccin-${flavor}";
                 pkgs.runCommand "theme-${hostname}-${flavor}-evaluation" { inherit generation; } ''
                   printf '%s\n' "$generation" > "$out"
                 '';
@@ -390,6 +428,87 @@
               }
               touch "$out"
             '';
+          }
+        ]
+        ++ map (host: {
+          name = "bitwarden-vicinae-${host}";
+          value =
+            let
+              cfg = self.homeConfigurations.${host}.config;
+              socket = "/home/jonas/.bitwarden-ssh-agent.sock";
+              palette = import ./home/desktop/catppuccin-palette.nix;
+              flavor = cfg.desktop.theme.catppuccin.flavor;
+              extensionInstalled = builtins.any (
+                p: p.drvPath == vicinaeExtensions.bitwarden.drvPath
+              ) cfg.programs.vicinae.extensions;
+              wlCopyPath = "${pkgs.wl-clipboard}/bin/wl-copy";
+              rbwInstalled = builtins.any (p: p.name == pkgs.rbw.name) cfg.home.packages;
+              vicinaeWrapped = cfg.lib.nixGL.wrap vicinae.packages.${system}.default;
+            in
+            assert cfg.programs.vicinae.enable;
+            assert cfg.programs.vicinae.systemd.enable;
+            assert cfg.programs.vicinae.systemd.autoStart;
+            assert builtins.any (
+              rule:
+              rule.description == "rbw pinentry dialog"
+              && rule.match.window-class.value == "pinentry"
+              && rule.match.window-class.type == "substring"
+              && rule.apply.above.value
+              && rule.apply.above.apply == "force"
+              && rule.apply.acceptfocus.value
+              && rule.apply.fsplevel.value == 0
+            ) cfg.programs.plasma.window-rules;
+            assert cfg.programs.vicinae.package.drvPath == vicinaeWrapped.drvPath;
+            assert extensionInstalled;
+            assert rbwInstalled;
+            assert cfg.programs.vicinae.systemd.environment.VICINAE_WL_COPY == wlCopyPath;
+            assert cfg.programs.vicinae.settings.providers.clipboard.preferences.ignorePasswords;
+            assert builtins.all (name: builtins.hasAttr ("catppuccin-" + name) cfg.programs.vicinae.themes) (
+              builtins.attrNames palette
+            );
+            assert cfg.programs.vicinae.settings.theme.light.name == "catppuccin-" + flavor;
+            assert cfg.programs.vicinae.settings.theme.dark.name == "catppuccin-" + flavor;
+            assert
+              cfg.programs.vicinae.settings.providers."@bl4zee1g/${
+                vicinae-extensions.packages.${system}.bitwarden.name
+              }".preferences.rbwPath == "${pkgs.rbw}/bin/rbw";
+            assert cfg.home.sessionVariables.SSH_AUTH_SOCK == socket;
+            assert
+              cfg.xdg.configFile."environment.d/10-bitwarden-ssh-agent.conf".text == "SSH_AUTH_SOCK=${socket}\n";
+            assert cfg.programs.plasma.hotkeys.commands.launch-bitwarden.key == "Meta+G";
+            assert
+              cfg.programs.plasma.shortcuts."services/plasma-manager-commands.desktop".launch-bitwarden
+              == "Meta+G";
+            assert nixpkgs.lib.hasSuffix (
+              "/bin/vicinae cmd launch @bl4zee1g/"
+              + vicinae-extensions.packages.${system}.bitwarden.name
+              + ":browse-vault"
+            ) cfg.programs.plasma.hotkeys.commands.launch-bitwarden.command;
+            pkgs.runCommand "bitwarden-vicinae-${host}" { } ''
+              test -x ${vicinaeWrapped}/bin/vicinae
+              grep -q nixGLCombinedWrapper-Intel ${vicinaeWrapped}/bin/vicinae
+              test -x ${wlCopyPath}
+              grep -R -F -- 'VICINAE_WL_COPY' ${vicinaeExtensions.bitwarden}
+              grep -R -F -- '--sensitive' ${vicinaeExtensions.bitwarden}
+              if grep -R -F -- 'Clipboard.copy(' ${vicinaeExtensions.bitwarden}; then
+                echo "unmarked Bitwarden clipboard copy path remains" >&2
+                exit 1
+              fi
+              touch "$out"
+            '';
+        }) hosts
+        ++ [
+          {
+            name = "bitwarden-vicinae-bmrc-exclusion";
+            value =
+              let
+                packages = self.homeConfigurations.bmrc-hpc.config.home.packages;
+              in
+              assert
+                !(builtins.any (
+                  p: p.name == pkgs.rbw.name || nixpkgs.lib.hasPrefix "vicinae-" (p.name or "")
+                ) packages);
+              pkgs.runCommand "bitwarden-vicinae-bmrc-exclusion" { } "touch $out";
           }
         ]
       );

@@ -5,8 +5,8 @@ package: the profile contains no Nix KDE application/session/runtime beyond
 the one owner-approved Nix-managed native extension (Panel Colorizer),
 session variables inject no Qt/QML/KDE or portal paths, the Plasma session
 environment script only adds the extension's QML import path, generated
-startup scripts invoke only distro commands, the pinned KConfig writer is
-idempotent and produces the intended
+startup scripts invoke only distro commands, the Bitwarden agent environment is session-scoped, Vicinae and its
+Bitwarden extension are installed declaratively, the pinned KConfig writer is idempotent and produces the intended
 kwinrc/kwinrulesrc/kglobalshortcutrc/kdeglobals/konsolerc/katerc settings,
 and the Bash autostart runner preserves failed-application retries. No
 activation, systemd calls, real user files, or live desktop are involved.
@@ -92,6 +92,13 @@ user_units = profile / "share/systemd/user"
 if user_units.exists():
     assert not list(user_units.glob("plasma*")), "Nix profile ships Plasma systemd user units"
 
+assert (profile / "bin/rbw").is_file(), "rbw must be installed in the desktop profile"
+assert (profile / "bin/vicinae").is_file(), "Vicinae must be installed in the desktop profile"
+extension_root = data / "vicinae/extensions"
+assert extension_root.is_dir(), "the Vicinae extension directory is missing"
+bitwarden_extensions = [p for p in extension_root.iterdir() if "bitwarden" in p.name]
+assert len(bitwarden_extensions) == 1, bitwarden_extensions
+
 # The session variables keep only the generic Linux integration that
 # independent Nix applications need; no Qt/QML/KDE or portal injection.
 session_vars = (profile / "etc/profile.d/hm-session-vars.sh").read_text()
@@ -111,6 +118,22 @@ for forbidden in [
 ]:
     assert forbidden not in session_vars, f"session variables export {forbidden}"
 assert 'XDG_DATA_DIRS' in session_vars, "generic Linux XDG_DATA_DIRS integration must stay for Nix applications"
+assert "SSH_AUTH_SOCK" in session_vars
+assert "/home/jonas/.bitwarden-ssh-agent.sock" in session_vars
+
+# SSH agent environment is user-session data, not a KDE runtime injection.
+agent_envd = files / ".config/environment.d/10-bitwarden-ssh-agent.conf"
+assert agent_envd.is_file()
+assert agent_envd.read_text() == "SSH_AUTH_SOCK=/home/jonas/.bitwarden-ssh-agent.sock\n"
+agent_env = files / ".config/plasma-workspace/env/bitwarden-ssh-agent.sh"
+assert agent_env.is_file() and os.access(agent_env, os.X_OK)
+agent_env_text = agent_env.read_text()
+assert 'export SSH_AUTH_SOCK="/home/jonas/.bitwarden-ssh-agent.sock"' in agent_env_text
+assert "dbus-update-activation-environment --systemd SSH_AUTH_SOCK" in agent_env_text
+assert "systemctl --user import-environment SSH_AUTH_SOCK" in agent_env_text
+for forbidden in ["QT_PLUGIN_PATH", "QML_IMPORT_PATH", "QML2_IMPORT_PATH", "LD_LIBRARY_PATH", "export PATH"]:
+    assert forbidden not in agent_env_text, f"Bitwarden environment script exports {forbidden}"
+
 
 # The Nix-managed extensions' session environment goes through Plasma's own
 # plasma-workspace/env mechanism (sourced by startplasma), not the global
@@ -155,7 +178,8 @@ nokara = data / "plasma/plasmoids/com.n3thshan.nokara"
 nokara_metadata = json.loads((nokara / "metadata.json").read_text())
 assert nokara_metadata["KPlugin"]["Id"] == "com.n3thshan.nokara", nokara_metadata
 assert nokara_metadata["X-Plasma-API-Minimum-Version"] == "6.6", nokara_metadata
-assert "Plasma/Applet" in nokara_metadata["KPlugin"]["ServiceTypes"], nokara_metadata
+assert nokara_metadata["KPackageStructure"] == "Plasma/Applet", nokara_metadata
+assert "ServiceTypes" not in nokara_metadata["KPlugin"], nokara_metadata
 nokara_config = ET.parse(nokara / "contents/config/main.xml").getroot()
 # The kcfg schema declares a default namespace; strip it so the entry
 # names can be matched directly.
@@ -189,8 +213,13 @@ assert metadata["KPlugin"]["Id"] == "krohnkite"
 assert metadata["X-Plasma-API"] == "declarativescript"
 assert (kwin_script / "contents/code/script.js").is_file()
 assert not list(kwin_script.glob("**/*.so")), "the KWin script must not ship native plugins"
-assert (data / "color-schemes/Dracula.colors").is_file()
-assert (data / "konsole/Dracula.colorscheme").is_file()
+# The current desktop theme is Catppuccin, not the retired Dracula setup.
+color_scheme_assets = list((data / "color-schemes").glob("Catppuccin*Peach.colors"))
+assert len(color_scheme_assets) == 1, color_scheme_assets
+konsole_scheme_assets = list((data / "konsole").glob("catppuccin-*.colorscheme"))
+assert len(konsole_scheme_assets) == 1, konsole_scheme_assets
+flavor = konsole_scheme_assets[0].stem.removeprefix("catppuccin-")
+assert color_scheme_assets[0].stem == f"Catppuccin{flavor.title()}Peach", color_scheme_assets
 assert (data / "konsole/Workstation.profile").is_file()
 
 # The qdbus wrapper targets the distro Qt6 tool.
@@ -223,10 +252,11 @@ for script in scripts:
     assert "/nix/store" not in text, f"{script.name} references a Nix store path"
 apply_themes = (data / "plasma-manager/scripts/1_script_apply_themes.sh").read_text()
 assert "plasma-apply-desktoptheme breeze-dark" in apply_themes
-assert "plasma-apply-cursortheme Dracula-cursors" in apply_themes
-assert "plasma-apply-colorscheme Dracula" in apply_themes
+assert f"plasma-apply-cursortheme catppuccin-{flavor}-peach-cursors" in apply_themes
+assert f"plasma-apply-colorscheme Catppuccin{flavor.title()}Peach" in apply_themes
 apply_icons = (data / "plasma-manager/scripts/2_script_apply-icons.sh").read_text()
-assert "/usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons Tela-dracula-dark" in apply_icons
+icon_theme = "Papirus-Light" if flavor == "latte" else "Papirus-Dark"
+assert f"/usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons {icon_theme}" in apply_icons
 assert "plasma-changeicons" not in apply_themes, "the icon theme must not apply through a Nix store path"
 panels = (data / "plasma-manager/scripts/2_desktop_script_panels.sh").read_text()
 assert "qdbus org.kde.plasmashell" in panels
@@ -291,6 +321,8 @@ assert "Exec=/usr/bin/alacritty" in commands_entry
 assert "wofi --show drun" not in commands_entry
 assert "Exec=/usr/bin/krunner --runner baloosearch" in commands_entry
 assert "systemd-cat" not in commands_entry
+assert "Exec=/home/jonas/.nix-profile/bin/vicinae cmd launch @bl4zee1g/" in commands_entry
+assert ":browse-vault" in commands_entry
 
 with tempfile.TemporaryDirectory() as temp:
     home = Path(temp)
@@ -347,6 +379,8 @@ with tempfile.TemporaryDirectory() as temp:
 
     shortcuts = read_ini(home / ".config/kglobalshortcutsrc")
     assert shortcuts["plasma-manager-commands.desktop"]["launch-wofi"] == "none,,"
+    assert shortcuts["plasma-manager-commands.desktop"]["launch-bitwarden"].startswith("Meta+P,")
+    assert "Meta+P" not in shortcuts["kded5"].get("display", "")
     assert shortcuts["kwin"]["Toggle Last Used Desktop"] == "Meta+Z,,"
     assert kwin["Plugins"]["move-windows-to-desktopsEnabled"] == "true"
     assert kwin["Desktops"]["Number"] == "6"
@@ -387,11 +421,11 @@ with tempfile.TemporaryDirectory() as temp:
     ]:
         assert shortcuts["kwin"][key] == binding, key
 
-    assert read_ini(home / ".config/kdeglobals")["Icons"]["Theme"] == "Tela-dracula-dark"
+    assert read_ini(home / ".config/kdeglobals")["Icons"]["Theme"] == icon_theme
     assert read_ini(home / ".config/konsolerc")["Desktop Entry"]["DefaultProfile"] == "Workstation.profile"
     katerc = read_ini(home / ".config/katerc")
-    assert katerc["KTextEditor Renderer"]["Text Font"].startswith("Noto Sans Mono,")
-    assert katerc["KTextEditor Renderer"]["Color Theme"] == "Dracula"
+    assert katerc["KTextEditor Renderer"]["Text Font"].startswith("FiraCode Nerd Font Mono,")
+    assert katerc["KTextEditor Renderer"]["Color Theme"] == f"Catppuccin {flavor.title()}"
     assert katerc["KTextEditor Renderer"]["Auto Color Theme Selection"] == "false"
 
     # The real autostart runner must use Bash for generated /bin/sh children.
