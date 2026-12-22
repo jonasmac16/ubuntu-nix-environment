@@ -1,10 +1,16 @@
 """Stub-driven regression coverage for the guarded APT upgrade helper."""
+import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 
 repo = Path(__file__).resolve().parent.parent
+settings = json.loads(subprocess.check_output(
+    ["python3", str(repo / "scripts/kubuntu-settings.py")], text=True
+))["kubuntu"]
+wrong_version = "99.10" if settings["version"] != "99.10" else "98.04"
+wrong_codename = "wrongseries" if settings["ubuntu_codename"] != "wrongseries" else "otherseries"
 with tempfile.TemporaryDirectory(prefix="system-upgrade-test-") as temp:
     root = Path(temp)
     calls = root / "calls"
@@ -33,15 +39,20 @@ if [[ ${TEST_REBOOT_AFTER_APT:-0} == 1 && " $* " == *" upgrade "* && " $* " != *
     (root / "shell-env").write_text("""
 hostname() { printf '%s\\n' "${TEST_HOST:-laptop-xps}"; }
 id() { printf '%s\\n' "${TEST_USER:-jonas}"; }
+dpkg() { printf '%s\\n' "${TEST_ARCH:-amd64}"; }
 source() {
   if [[ $1 == /etc/os-release ]]; then
-    ID=${TEST_OS_ID:-ubuntu}; VERSION_ID=${TEST_OS_VERSION:-26.04}
+    ID=${TEST_OS_ID:-ubuntu}; VERSION_ID=${TEST_OS_VERSION:-$TEST_EXPECTED_VERSION}
+    VERSION_CODENAME=${TEST_OS_CODENAME:-$TEST_EXPECTED_CODENAME}
+    UBUNTU_CODENAME=${TEST_UBUNTU_CODENAME:-$TEST_EXPECTED_CODENAME}
   else
     builtin source "$@"
   fi
 }
 """)
-    env = os.environ | {"BASH_ENV": str(root / "shell-env"), "TEST_LOG": str(calls),
+    env = os.environ | {"TEST_EXPECTED_VERSION": settings["version"],
+                        "TEST_EXPECTED_CODENAME": settings["ubuntu_codename"],
+                        "BASH_ENV": str(root / "shell-env"), "TEST_LOG": str(calls),
                         "CHECK_KUBUNTU": str(checker), "SUDO_BIN": str(sudo),
                         "REBOOT_REQUIRED_FILE": str(root / "reboot-required")}
 
@@ -84,7 +95,9 @@ source() {
     assert result.returncode == 0 and "kept back" in result.stdout, result.stdout
 
     for overrides in [{"TEST_USER": "root"}, {"TEST_HOST": "other-host"},
-                      {"TEST_OS_ID": "debian"}, {"TEST_OS_VERSION": "24.04"}]:
+                      {"TEST_OS_ID": "debian"}, {"TEST_OS_VERSION": wrong_version},
+                      {"TEST_OS_CODENAME": wrong_codename}, {"TEST_UBUNTU_CODENAME": wrong_codename},
+                      {"TEST_ARCH": "arm64"}, {"KUBUNTU_SETTINGS_FILE": str(root / "missing.yml")}]:
         result, log = run(**overrides)
         assert result.returncode != 0 and "sudo " not in log, (overrides, result.returncode, log)
 

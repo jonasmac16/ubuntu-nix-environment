@@ -25,6 +25,12 @@ case "${1:-}" in
     ;;
 esac
 
+repo=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
+# shellcheck disable=SC1091
+source "$repo/scripts/kubuntu-settings.sh"
+require_kubuntu_target
+printf 'Checking Kubuntu %s (%s).\n' "$kubuntu_version" "$kubuntu_release_name"
+
 failures=0
 fail() {
   printf 'check-kubuntu: FAIL: %s\n' "$1" >&2
@@ -64,7 +70,7 @@ else
 fi
 
 # Distro-owned session entry points and helpers (verified against the
-# Kubuntu 26.04 package file lists; see docs/validation.md).
+# historical LTS package file lists; see docs/validation.md).
 for path in \
   /usr/share/wayland-sessions/plasma.desktop \
   /usr/bin/startplasma-wayland \

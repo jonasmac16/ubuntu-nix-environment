@@ -288,7 +288,7 @@ Requirements:
 - **Future release iteration:** update version, release name and codename in the settings file; all consumers derive their active target from it.
 - **Repository role:** bootstrap, validate and provision workstation configuration on an already-installed matching Kubuntu OS.
 - **OS release upgrade:** external and administrator-controlled; not part of this branch.
-- **Current status:** implementation authorised; Step 1 partially completed and blocked on target-environment verification. The configured release is not claimed compatible until acceptance criteria are evidenced.
+- **Current status:** implementation authorised; Step 1 target-VM verification deferred by owner; source implementation in progress. The configured release is not claimed compatible until acceptance criteria are evidenced.
 
 ## Implementation execution record
 
@@ -304,10 +304,10 @@ Requirements:
 
 | Step | Status | Evidence / remaining work |
 | --- | --- | --- |
-| 1. Confirm initial target | BLOCKED | Official release identity confirmed; settings file added. Clean installed VM, actual package versions and prerequisite checks not run. |
-| 2. Central settings loader | PENDING | Not started; Step 1 gate outstanding. |
-| 3. Bootstrap and deployment | PENDING | Not started. |
-| 4. Ansible provisioning | PENDING | Not started. |
+| 1. Confirm initial target | IMPLEMENTED — UNVERIFIED | Official release identity confirmed; settings file added. Clean installed VM, actual package versions and prerequisite checks not run. |
+| 2. Central settings loader | IMPLEMENTED — UNVERIFIED | Strict Python loader, JSON and shell interfaces, fixture tests added; tests not run. |
+| 3. Bootstrap and deployment | IMPLEMENTED — UNVERIFIED | Shared release/architecture/hostname guard and Ansible extra-vars; tests not run. |
+| 4. Ansible provisioning | BLOCKED | Dynamic suite and publication guards added; actual vendor metadata, package compatibility and OEM mapping unverified. Historical camera mapping fails closed on other releases. |
 | 5. Plasma and Home Manager | PENDING | Not started. |
 | 6. Tests and integration CI | PENDING | Not started. |
 | 7. Documentation | PENDING | Not started. |
@@ -334,3 +334,10 @@ systemctl status display-manager.service
 
 - NOT RUN — Repository deployment, shell/Python tests, Nix checks, Ansible convergence, graphical acceptance, physical hardware tests, and dual-release CI. All acceptance checkboxes remain unchecked. The current deployment scripts still enforce the previous LTS baseline; do not deploy this intermediate branch on the new target.
 - BLOCKED — Continue to Step 2 only after the required Step 1 target-VM evidence is supplied or the owner explicitly approves deferring that verification to a later integration gate. No production host may be used for this check.
+
+### Owner-approved deferral and source implementation (2026-12-22)
+
+- Owner explicitly approved deferring live VM verification to integration/final verification and continuing source implementation. No acceptance criterion is waived.
+- Added strict dependency-free settings parser, shared shell guard, explicit Ansible JSON input, fixture-driven regression tests and suite publication checks. No shell/Python/Ansible tests were executed in the connector environment. Run `python3 scripts/test-kubuntu-settings.py`, `python3 scripts/test-deployment.py`, `python3 scripts/test-system-upgrade.py` and `./scripts/check` from the repository root.
+- Direct retrieval of the Ubuntu, Rounded Corners, Tailscale and Dell suite metadata was unavailable; publication checks in Ansible fail before repository configuration if the configured suite cannot be confirmed. This is not a claim of vendor support or signed package availability. The historical IPU7 OEM package mapping remains blocked for unvalidated releases; do not infer package names or bypass the hardware guards. Actual package/ABI and source compatibility remain required.
+- No production deployment, lock change, or live graphical/hardware verification was performed.

@@ -19,24 +19,21 @@ if [[ $(id -un) != jonas ]]; then
 fi
 
 # shellcheck disable=SC1091
-source /etc/os-release
-if [[ $ID != ubuntu || $VERSION_ID != 26.04 ]]; then
-  printf '%s\n' 'Ubuntu 26.04 is required.' >&2
-  exit 1
-fi
+source "$repo/scripts/kubuntu-settings.sh"
+require_kubuntu_target
 
 if (($#)); then
   printf 'Usage: %s (no arguments)\n' "$0" >&2
   exit 2
 fi
 
-if [[ $(git -C "$repo" branch --show-current) != kubuntu ||
+if [[ $(git -C "$repo" branch --show-current) != feat/kubuntu-release-tracking ||
 -n $(git -C "$repo" status --porcelain) ]]; then
-  printf '%s\n' 'Require a clean checkout of kubuntu; commit or stash local changes first.' >&2
+  printf '%s\n' 'Require a clean checkout of feat/kubuntu-release-tracking; commit or stash local changes first.' >&2
   exit 1
 fi
 
-git -C "$repo" fetch origin kubuntu
+git -C "$repo" fetch origin feat/kubuntu-release-tracking
 if ! git -C "$repo" merge-base --is-ancestor HEAD FETCH_HEAD; then
   printf '%s\n' 'Local branch has diverged or contains unpublished commits.' >&2
   exit 1

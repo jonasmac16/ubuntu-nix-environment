@@ -6,12 +6,18 @@ postflight. Verifies that every failure path aborts before the next stage,
 that a --check run never builds or activates Home Manager, and that all Nix
 invocations enforce the committed lock file.
 """
+import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 
 repo = Path(__file__).resolve().parent.parent
+settings = json.loads(subprocess.check_output(
+    ["python3", str(repo / "scripts/kubuntu-settings.py")], text=True
+))["kubuntu"]
+wrong_version = "99.10" if settings["version"] != "99.10" else "98.04"
+wrong_codename = "wrongseries" if settings["ubuntu_codename"] != "wrongseries" else "otherseries"
 with tempfile.TemporaryDirectory(prefix="deployment-test-") as temp:
     root = Path(temp)
     generation = root / "generation"
@@ -30,9 +36,12 @@ if [[ ${TEST_REBOOT_AFTER_UPGRADE:-0} == 1 ]]; then : > "$REBOOT_REQUIRED_FILE";
     setup.write_text('''
 hostname() { printf '%s\n' "${TEST_HOST:-laptop-xps}"; }
 id() { printf '%s\n' "${TEST_USER:-jonas}"; }
+dpkg() { printf '%s\\n' "${TEST_ARCH:-amd64}"; }
 source() {
   if [[ $1 == /etc/os-release ]]; then
-    ID=${TEST_OS_ID:-ubuntu}; VERSION_ID=${TEST_OS_VERSION:-26.04}
+    ID=${TEST_OS_ID:-ubuntu}; VERSION_ID=${TEST_OS_VERSION:-$TEST_EXPECTED_VERSION}
+    VERSION_CODENAME=${TEST_OS_CODENAME:-$TEST_EXPECTED_CODENAME}
+    UBUNTU_CODENAME=${TEST_UBUNTU_CODENAME:-$TEST_EXPECTED_CODENAME}
   else
     builtin source "$@"
   fi
@@ -63,7 +72,9 @@ fi
 exit 0
 ''')
     checker.chmod(0o755)
-    env = os.environ | {"BASH_ENV": str(setup), "TEST_LOG": str(root / "calls"),
+    env = os.environ | {"TEST_EXPECTED_VERSION": settings["version"],
+                        "TEST_EXPECTED_CODENAME": settings["ubuntu_codename"],
+                        "BASH_ENV": str(setup), "TEST_LOG": str(root / "calls"),
                         "TEST_GENERATION": str(generation), "CHECK_KUBUNTU": str(checker),
                         "SYSTEM_UPGRADE_HELPER": str(upgrade),
                         "REBOOT_REQUIRED_FILE": str(root / "reboot-required")}
@@ -85,6 +96,7 @@ exit 0
     assert "--no-update-lock-file" in lines[2] and f"path:{repo}" in lines[2], calls
     assert f"{repo}/ansible/site.yml" in lines[2] and "--limit laptop-xps" in lines[2], calls
     assert "--ask-become-pass" in lines[2], calls
+    assert '"kubuntu":' in lines[2] and settings["ubuntu_codename"] in lines[2], calls
     assert lines[3].startswith("nix build"), calls
     assert "--no-update-lock-file" in lines[3], calls
     assert f"path:{repo}#homeConfigurations.laptop-xps.activationPackage" in lines[3], calls
@@ -116,8 +128,26 @@ exit 0
     assert run(["unknown"])[0] == 2
     assert run(["laptop-xps"], TEST_HOST="workstation-orcrb")[1] == ""
     assert run(["laptop-xps"], TEST_USER="root")[1] == ""
-    assert run(["laptop-xps"], TEST_OS_VERSION="26.10")[1] == ""
+    for overrides in [{"TEST_OS_VERSION": wrong_version}, {"TEST_OS_CODENAME": wrong_codename},
+                      {"TEST_UBUNTU_CODENAME": wrong_codename}, {"TEST_ARCH": "arm64"},
+                      {"KUBUNTU_SETTINGS_FILE": str(root / "missing.yml")}]:
+        code, calls = run(["laptop-xps"], **overrides)
+        assert code != 0 and not calls, (overrides, code, calls)
     assert run(["laptop-xps"], TEST_OS_ID="debian")[1] == ""
+
+    # A fixture changes shell host matching and the exact Ansible input together.
+    fixture = root / "settings.yml"
+    fixture.write_text(
+        'kubuntu:\n  version: "' + wrong_version + '"\n'
+        '  release_name: "Fixture Release"\n  ubuntu_codename: "' + wrong_codename + '"\n'
+        '  architecture: "amd64"\n'
+    )
+    code, calls = run(["laptop-xps", "--check"], KUBUNTU_SETTINGS_FILE=str(fixture),
+                      TEST_OS_VERSION=wrong_version, TEST_OS_CODENAME=wrong_codename,
+                      TEST_UBUNTU_CODENAME=wrong_codename)
+    assert code == 0 and wrong_version in calls and wrong_codename in calls and "Fixture Release" in calls, calls
+    code, calls = run(["laptop-xps"], KUBUNTU_SETTINGS_FILE=str(fixture))
+    assert code != 0 and not calls, calls
 
     # Preflight failure aborts before Ansible and Home Manager.
     code, calls = run(["laptop-xps"], TEST_CHECK_PREFLIGHT_FAIL="1")

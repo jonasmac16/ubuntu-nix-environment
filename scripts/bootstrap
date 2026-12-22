@@ -3,9 +3,10 @@ set -euo pipefail
 
 repo=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
 # shellcheck disable=SC1091
-source /etc/os-release
-if [[ $ID != ubuntu || $VERSION_ID != 26.04 || $(id -un) != jonas ]]; then
-  printf '%s\n' 'Run as jonas on Ubuntu 26.04.' >&2
+source "$repo/scripts/kubuntu-settings.sh"
+require_kubuntu_target
+if [[ $(id -un) != jonas ]]; then
+  printf '%s\n' 'Run bootstrap as jonas.' >&2
   exit 1
 fi
 
@@ -21,9 +22,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-sudo apt-get update
-sudo apt-get install --yes ca-certificates curl git xz-utils python3 python3-apt sudo
-
 # The repository targets an already working Kubuntu desktop; the Ansible
 # apply verifies the full distro stack. Check the single most telling file
 # up front so a bare Ubuntu Server installation fails here with a pointer
@@ -31,17 +29,20 @@ sudo apt-get install --yes ca-certificates curl git xz-utils python3 python3-apt
 if [[ ! -x /usr/bin/startplasma-wayland ]]; then
   printf '%s\n' \
     'No distro Plasma Wayland session was found (missing /usr/bin/startplasma-wayland).' \
-    'This repository no longer builds a desktop from Nix. Start from a Kubuntu 26.04' \
+    "Start from Kubuntu $kubuntu_version ($kubuntu_release_name). This repository does not build a desktop." \
     'installation, or follow docs/kubuntu-migration.md for the audited conversion' \
     'procedure, and then re-run bootstrap.' >&2
   exit 1
 fi
 
+sudo apt-get update
+sudo apt-get install --yes ca-certificates curl git xz-utils python3 python3-apt sudo
+
 # Ansible's sudo become plugin cannot recognize sudo-rs's password prompt, so
 # scripts/apply requires classic sudo at the absolute path /usr/bin/sudo.ws.
 # The defensive install above covers a minimized system; it does not replace
 # sudo-rs, which keeps the higher update-alternatives priority. The binary is
-# normally already present on a standard Ubuntu 26.04 installation.
+# normally already present on the previous LTS baseline; verify on the target.
 if [[ ! -x /usr/bin/sudo.ws ]]; then
   printf '%s\n' \
     'The classic sudo binary /usr/bin/sudo.ws is missing or not executable.' \

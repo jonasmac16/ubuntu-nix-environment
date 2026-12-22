@@ -23,11 +23,8 @@ if [[ $(id -un) != jonas || $(hostname -s) != "$host" ]]; then
 fi
 
 # shellcheck disable=SC1091
-source /etc/os-release
-if [[ $ID != ubuntu || $VERSION_ID != 26.04 ]]; then
-  printf '%s\n' 'Ubuntu 26.04 is required.' >&2
-  exit 1
-fi
+source "$repo/scripts/kubuntu-settings.sh"
+require_kubuntu_target
 
 export NIX_CONFIG="${NIX_CONFIG:-}
 experimental-features = nix-command flakes"
@@ -128,7 +125,7 @@ if ((check_only)); then
   "$kubuntu_checker" --preflight
   nix develop --no-update-lock-file "path:$repo" --command \
     ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" \
-    --limit "$host" --ask-become-pass "${vault_args[@]}" "${ansible_args[@]}"
+    --limit "$host" --ask-become-pass "${vault_args[@]}" "${ansible_args[@]}" --extra-vars "$kubuntu_settings_json"
   printf '%s\n' 'Check complete: nothing was applied. System packages and Home Manager were not changed.'
   exit 0
 fi
@@ -151,7 +148,7 @@ else
 
   nix develop --no-update-lock-file "path:$repo" --command \
     ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" \
-    --limit "$host" --ask-become-pass "${vault_args[@]}" "${ansible_args[@]}"
+    --limit "$host" --ask-become-pass "${vault_args[@]}" "${ansible_args[@]}" --extra-vars "$kubuntu_settings_json"
 
   # Ansible may install an OEM kernel or other packages requiring a reboot.
   require_no_reboot

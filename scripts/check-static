@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 repo=$1
+python3 "$repo/scripts/test-kubuntu-settings.py"
 python3 "$repo/scripts/test-deployment.py"
 python3 "$repo/scripts/test-system-upgrade.py"
 python3 "$repo/scripts/test-plasma-startup.py"
@@ -44,7 +45,7 @@ for script in "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu,
 (cd "$repo" && treefmt --ci)
 yamllint -c "$repo/.yamllint" "$repo/ansible" \
   "$repo/.github/workflows/check.yml" "$repo/.github/workflows/update-flake.yml" \
-  "$repo/.github/kubuntu-integration-inventory.yml"
+  "$repo/.github/kubuntu-integration-inventory.yml" "$repo/kubuntu-settings.yml"
 ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" --syntax-check
 ansible-playbook -i "$repo/.github/kubuntu-integration-inventory.yml" "$repo/ansible/site.yml" --syntax-check
 ansible-lint --offline "$repo/ansible/site.yml"
