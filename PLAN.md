@@ -193,7 +193,7 @@ Earlier push-triggered runs failed before the latest formatting-adjusted commit:
 
 - **Desktop-only install and BMRC exclusion:** NOT VERIFIED until new flake checks/builds run.
 - **Bitwarden socket and GUI/shell environment:** NOT VERIFIED until Bitwarden Desktop is configured and a fresh Plasma login is tested on each host.
-- **OpenSSH operation and Ansible-restored key coexistence:** NOT VERIFIED; no host aliases or authentication were exercised.
+- **OpenSSH operation and agent-first key coexistence:** PASS (owner-reported on laptop-xps). An ordinary `ssh -vv workstation-orcrb true` invocation, with no explicit `IdentityAgent`, `IdentitiesOnly` or `-i` override, obtained one key from the Bitwarden agent, offered it first, had it accepted by the server, authenticated with public-key auth and exited 0. OpenSSH also discovered the existing local `~/.ssh/id_ed25519` key but did not need to offer it. This confirms default agent use for this alias while preserving the local key; additional aliases/hosts and locked/logged-out behavior remain to be tested.
 - **Ansible Vault ciphertext, tasks and host template:** PASS for repository-scope preservation; no Ansible files changed. Runtime provisioning was not re-run.
 - **Meta+P and display-switching override:** NOT VERIFIED until generated-config checks and live Plasma keypress testing pass.
 - **Four Catppuccin flavours:** NOT VERIFIED until the new Nix evaluation matrix runs; live appearance review remains unrun.
@@ -322,3 +322,13 @@ Verification:
 - This was an explicit per-command identity test. It does not prove that the unmodified host alias selects the Bitwarden key by default, nor does it test fallback/coexistence with the Ansible-managed `~/.ssh/id_ed25519` key. Preserve the existing key unchanged.
 - Socket/session-environment propagation has not yet been independently verified by the supplied trace because the command explicitly provided `IdentityAgent="$SSH_AUTH_SOCK"`.
 - No private key, credential or remote network address is copied into this plan.
+
+### Owner-reported default OpenSSH Bitwarden-agent verification — 2026-12-22
+
+- Host tested: `laptop-xps`; SSH destination alias: `workstation-orcrb`; remote account: `jonas`.
+- Command: `ssh -vv workstation-orcrb true` with no command-line identity-agent or identity-file overrides.
+- OpenSSH reports one identity from the agent, offers the Bitwarden-generated ED25519 identity first, receives `Server accepts key`, authenticates using `publickey`, and the remote command exits with status 0.
+- OpenSSH also discovers the pre-existing local `~/.ssh/id_ed25519` key, but it does not need to offer it because the Bitwarden agent identity is accepted first. The Ansible-managed private key remains untouched.
+- Result: PASS. The ordinary host alias uses the Bitwarden SSH agent by default in the current login session; the previous explicit `IdentityAgent` test is now supplemented by this no-override test.
+- Remaining lifecycle/coexistence tests: another alias still using the legacy key, Bitwarden locked/logged-out behavior, and the other two desktop hosts.
+- Evidence: owner-supplied OpenSSH trace dated 2026-12-22. No private key or credential is stored in this record.
