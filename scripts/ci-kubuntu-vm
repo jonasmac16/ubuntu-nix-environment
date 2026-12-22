@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# Disposable CI guest only. Never run on a production workstation.
+set -euo pipefail
+[[ ${GITHUB_ACTIONS:-} == true ]] || { echo 'This script is for disposable GitHub Actions runners only.' >&2; exit 1; }
+repo=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
+host=${1:?Specify a desktop profile}
+case "$host" in
+  workstation-orcrb | laptop-xps | laptop-xps-2in1) ;;
+  *) exit 2 ;;
+esac
+settings=$(python3 "$repo/scripts/kubuntu-settings.py" --format shell)
+IFS=$'\t' read -r version release_name codename architecture _ <<<"$settings"
+printf 'Integration target: Kubuntu %s (%s), %s, %s\n' "$version" "$release_name" "$codename" "$architecture"
+work=$(mktemp -d)
+pid=
+cleanup() {
+  if [[ -n $pid ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils ubuntu-cloudimage-keyring openssh-client
+# Only a signed official release image for the selected series is accepted.
+base="https://cloud-images.ubuntu.com/releases/$codename/release"
+cd "$work"
+curl --fail --location --retry 3 --proto '=https' -O "$base/SHA256SUMS"
+curl --fail --location --retry 3 --proto '=https' -O "$base/SHA256SUMS.gpg"
+gpgv --keyring /usr/share/keyrings/ubuntu-cloudimage-keyring.gpg SHA256SUMS.gpg SHA256SUMS
+image=
+for candidate in "ubuntu-$version-server-cloudimg-$architecture.img" "$codename-server-cloudimg-$architecture.img"; do
+  if awk -v file="$candidate" '$2 == file || $2 == "*" file { found=1 } END { exit !found }' SHA256SUMS; then
+    image=$candidate
+    break
+  fi
+done
+[[ -n $image ]] || { echo "No signed cloud image for $version/$codename/$architecture; refusing another release." >&2; exit 1; }
+curl --fail --location --retry 3 --proto '=https' -O "$base/$image"
+awk -v file="$image" '$2 == file || $2 == "*" file' SHA256SUMS | sha256sum --check --strict
+qemu-img create -f qcow2 -F qcow2 -b "$work/$image" guest.qcow2 64G
+ssh-keygen -q -t ed25519 -N '' -f "$work/id"
+ssh-keygen -q -t ed25519 -N '' -f "$work/hostkey"
+{
+  printf '#cloud-config\nhostname: %s\npreserve_hostname: false\nssh_pwauth: false\n' "$host"
+  printf 'users:\n  - name: jonas\n    shell: /bin/bash\n    groups: [sudo]\n    sudo: ["ALL=(ALL) NOPASSWD:ALL"]\n    ssh_authorized_keys:\n      - %s\n' "$(cat "$work/id.pub")"
+  printf 'ssh_deletekeys: false\nssh_keys:\n  ed25519_private: |\n'
+  sed 's/^/    /' "$work/hostkey"
+  printf '  ed25519_public: %s\n' "$(cat "$work/hostkey.pub")"
+} >user-data
+printf 'instance-id: %s\nlocal-hostname: %s\n' "$host" "$host" >meta-data
+cloud-localds seed.img user-data meta-data
+printf '[127.0.0.1]:2222 %s\n' "$(cat "$work/hostkey.pub")" >known_hosts
+accel=(-accel tcg -cpu max)
+if [[ -c /dev/kvm ]]; then
+  sudo chown "$(id -u):$(id -g)" /dev/kvm
+  if [[ -r /dev/kvm && -w /dev/kvm ]]; then accel=(-accel kvm -cpu host); fi
+fi
+printf 'VM acceleration: %s\n' "${accel[*]}"
+qemu-system-x86_64 "${accel[@]}" -m 8192 -smp 4 -display none \
+  -drive file=guest.qcow2,if=virtio,format=qcow2 \
+  -drive file=seed.img,if=virtio,format=raw \
+  -netdev user,id=net,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=net \
+  -serial file:serial.log -no-reboot >qemu.log 2>&1 &
+pid=$!
+ssh_args=(-i "$work/id" -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$work/known_hosts" -o ConnectTimeout=5 -p 2222 jonas@127.0.0.1)
+guest() { ssh "${ssh_args[@]}" "$@"; }
+ready=0
+for attempt in $(seq 1 120); do
+  if guest true 2>/dev/null; then ready=1; break; fi
+  kill -0 "$pid" || { cat qemu.log; exit 1; }
+  sleep 5
+done
+[[ $ready == 1 ]] || { tail -n 100 serial.log; echo 'Target VM did not boot.' >&2; exit 1; }
+guest 'cloud-init status --wait'
+# Transfer the checked-out candidate including its lock, but never Vault ciphertext.
+tar -C "$repo" --exclude=.git --exclude=ansible/vault/secrets.vault -cf - . |
+  guest 'mkdir -p ~/repo && tar -xf - -C ~/repo'
+guest 'cd ~/repo && repo=$PWD && source scripts/kubuntu-settings.sh && require_kubuntu_target'
+guest 'bash -se' <<'GUEST'
+export DEBIAN_FRONTEND=noninteractive
+sudo apt-get -o APT::Update::Error-Mode=any update
+sudo apt-get -y --no-remove upgrade --with-new-pkgs
+echo 'sddm shared/default-x-display-manager select sddm' | sudo debconf-set-selections
+# Suppress greeter startup on this headless, disposable guest only.
+test ! -e /usr/sbin/policy-rc.d
+printf '%s\n' '#!/bin/sh' 'exit 101' | sudo tee /usr/sbin/policy-rc.d >/dev/null
+sudo chmod 0755 /usr/sbin/policy-rc.d
+trap 'sudo rm -f /usr/sbin/policy-rc.d' EXIT
+sudo apt-get install -y kubuntu-desktop sddm
+sudo dpkg-reconfigure -f noninteractive sddm
+sudo rm -f /usr/sbin/policy-rc.d
+trap - EXIT
+sudo systemctl enable sddm.service NetworkManager.service
+sudo systemctl start dbus.service NetworkManager.service
+dpkg-query -W -f='${Status}\n' kubuntu-desktop | grep -q 'install ok installed'
+cd ~/repo
+cat /etc/os-release
+dpkg --print-architecture
+uname -r
+dpkg-query -W kubuntu-desktop plasma-workspace plasma-session-wayland kwin-wayland sddm libqt6core6t64 libkf6coreaddons6 qdbus-qt6
+./scripts/check-kubuntu --preflight
+./scripts/bootstrap
+source /etc/profile.d/nix.sh
+export NIX_CONFIG='experimental-features = nix-command flakes
+accept-flake-config = true'
+settings=$(python3 scripts/kubuntu-settings.py)
+host=$(hostname -s)
+install -m 0600 .github/kubuntu-ci-vars.yml "$HOME/kubuntu-ci-vars.yml"
+# CI inventory deliberately omits the physical IPU7 camera profile.
+# Check and converge with only disposable variables; no production Vault.
+for mode in check apply repeat; do
+  args=()
+  if [[ $mode == check ]]; then args=(--check --diff); fi
+  nix develop --no-update-lock-file "path:$PWD" --command ansible-playbook \
+    -i .github/kubuntu-integration-inventory.yml ansible/site.yml --limit "$host" \
+    -e "ansible_vault_file=$HOME/kubuntu-ci-vars.yml" -e "$settings" "${args[@]}"
+done
+./scripts/check-kubuntu --preflight
+./scripts/apply "$host" --home-only
+echo 'Live Plasma, Panel Colorizer loading and physical hardware: NOT VERIFIED (headless CI).'
+GUEST

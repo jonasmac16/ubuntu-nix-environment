@@ -1,5 +1,11 @@
 # Automated flake updates
 
+## Configured-release CI (candidate implementation)
+
+Push/PR validation runs static Nix checks and a disposable official Ubuntu cloud-image guest per desktop profile. The guest image is selected from `kubuntu-settings.yml`, verified against signed checksums, and its OS identity is checked before installing and verifying `kubuntu-desktop`. The weekly latest-release workflow validates the exact candidate lock in the same guest matrix before creating a PR against `feat/kubuntu-release-tracking`, using a separate automation branch. The default-branch scheduler must call this workflow independently of the LTS update. No live Plasma or physical hardware claim is made. Actual CI execution and the default-branch orchestration remain pending.
+
+## Historical LTS workflow description
+
 The .github/workflows/update-flake.yml workflow runs every Sunday at
 04:00 UTC and can also be started manually with the GitHub Actions
 "Weekly flake lock update" workflow.
@@ -91,7 +97,7 @@ Host-side cache consumption is configured by Ansible using the verified public s
 
 ## Updating a deployed host
 
-Run `./scripts/update` as `jonas` on a supported host. It requires a clean `kubuntu` checkout, fetches and fast-forwards from origin, runs Kubuntu preflight, refreshes APT and previews then installs upgrades with `--no-remove --with-new-pkgs`, and invokes the full apply. APT may hold back packages requiring removals; no release upgrade, autoremove, automatic reboot or local flake update is performed. The committed branch is consumed, not a pending weekly PR; the script does not independently verify GitHub CI status. A failure stops later stages but does not roll back completed Git or APT changes. Review the existing KWin compatibility guard and reboot if required.
+Run `./scripts/update` as `jonas` on a supported host. It requires a clean `feat/kubuntu-release-tracking` checkout, fetches and fast-forwards from origin, runs Kubuntu preflight, refreshes APT and previews then installs upgrades with `--no-remove --with-new-pkgs`, and invokes the full apply. APT may hold back packages requiring removals; no release upgrade, autoremove, automatic reboot or local flake update is performed. The committed branch is consumed, not a pending weekly PR; the script does not independently verify GitHub CI status. A failure stops later stages but does not roll back completed Git or APT changes. Review the existing KWin compatibility guard and reboot if required.
 
 
 ## Relationship to routine system deployment
@@ -104,7 +110,7 @@ command-line parser or reboot gates.
 
 On a workstation, a full `scripts/apply [host]` performs the conservative
 APT upgrade before Ansible and Home Manager. `scripts/update` fast-forwards
-the clean `kubuntu` checkout and delegates to apply exactly once. The
+the clean `feat/kubuntu-release-tracking` checkout and delegates to apply exactly once. The
 `--skip-system-upgrade` option is a deliberate full-apply exception, while
 `--check --diff` and `--home-only` never perform the general APT upgrade.
 No CI gate is required by the wrapper; routine updates should follow a

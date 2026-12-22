@@ -771,21 +771,6 @@
   # camera_profile variable rather than inferring support from gpu_profile.
   hosts: laptop-xps
   become: true
-  pre_tasks:
-    - name: Require the validated local release and OEM mapping
-      ansible.builtin.assert:
-        that:
-          - kubuntu is defined
-          - kubuntu.architecture == 'amd64'
-          - ansible_facts['distribution'] == 'Ubuntu'
-          - ansible_facts['distribution_version'] == kubuntu.version
-          - ansible_facts['distribution_release'] == kubuntu.ubuntu_codename
-          - ansible_facts['architecture'] == 'x86_64'
-          - ansible_facts['hostname'] == inventory_hostname
-          - kubuntu.version == '26.04'
-        fail_msg: The historical OEM camera mapping is not validated for the configured release.
-      when: camera_profile | default('') == 'intel-ipu7'
-      tags: [always]
   vars:
     # Historical LTS package mapping; deliberately blocked on other releases.
     camera_packages:
@@ -812,6 +797,21 @@
       - intel-vision-dkms
       - v4l2loopback-dkms
   pre_tasks:
+    - name: Require the validated local release and OEM mapping
+      ansible.builtin.assert:
+        that:
+          - kubuntu is defined
+          - kubuntu.architecture == 'amd64'
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_version'] == kubuntu.version
+          - ansible_facts['distribution_release'] == kubuntu.ubuntu_codename
+          - ansible_facts['architecture'] == 'x86_64'
+          - ansible_facts['hostname'] == inventory_hostname
+          - kubuntu.version == '26.04'
+        fail_msg: The historical OEM camera mapping is not validated for the configured release.
+      when: camera_profile | default('') == 'intel-ipu7'
+      tags: [always]
+
     - name: Verify the XPS 13 9350 camera platform
       ansible.builtin.assert:
         that:

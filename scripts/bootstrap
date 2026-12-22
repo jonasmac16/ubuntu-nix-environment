@@ -30,7 +30,7 @@ if [[ ! -x /usr/bin/startplasma-wayland ]]; then
   printf '%s\n' \
     'No distro Plasma Wayland session was found (missing /usr/bin/startplasma-wayland).' \
     "Start from Kubuntu $kubuntu_version ($kubuntu_release_name). This repository does not build a desktop." \
-    'installation, or follow docs/kubuntu-migration.md for the audited conversion' \
+    'See docs/kubuntu-migration.md for the audited conversion' \
     'procedure, and then re-run bootstrap.' >&2
   exit 1
 fi

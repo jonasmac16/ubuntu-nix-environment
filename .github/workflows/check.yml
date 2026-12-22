@@ -3,6 +3,7 @@ name: Native validation
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -19,11 +20,7 @@ jobs:
           # intermediate outputs. Trusted jobs explicitly push runtime roots.
           skipPush: true
       - name: Lint and build every host
-        # Static, lint and flake checks only: the target runtime is Kubuntu's
-        # distro Plasma, which no generic GitHub runner provides. Live KDE
-        # session, extension and hardware verification runs on the real
-        # machines and VMs per docs/kubuntu-migration.md; no live-desktop
-        # integration job is claimed here.
+        # Static, lint and flake checks; the target guest is validated separately.
         env:
           NIX_CONFIG: accept-flake-config = true
         run: bash scripts/check
@@ -47,3 +44,20 @@ jobs:
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: bash scripts/cache-home-manager-closures
+
+  kubuntu-integration:
+    name: Configured Kubuntu guest (${{ matrix.host }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [workstation-orcrb, laptop-xps, laptop-xps-2in1]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate configured release in a disposable guest
+        env:
+          HOST_PROFILE: ${{ matrix.host }}
+        run: bash scripts/ci-kubuntu-vm "$HOST_PROFILE"

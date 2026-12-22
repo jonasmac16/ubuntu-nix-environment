@@ -308,10 +308,10 @@ Requirements:
 | 2. Central settings loader | IMPLEMENTED — UNVERIFIED | Strict Python loader, JSON and shell interfaces, fixture tests added; tests not run. |
 | 3. Bootstrap and deployment | IMPLEMENTED — UNVERIFIED | Shared release/architecture/hostname guard and Ansible extra-vars; tests not run. |
 | 4. Ansible provisioning | BLOCKED | Dynamic suite and publication guards added; actual vendor metadata, package compatibility and OEM mapping unverified. Historical camera mapping fails closed on other releases. |
-| 5. Plasma and Home Manager | PENDING | Not started. |
-| 6. Tests and integration CI | PENDING | Not started. |
-| 7. Documentation | PENDING | Not started. |
-| 8. Dual-release CI maintenance | PENDING | Amendment recorded; workflows not changed. |
+| 5. Plasma and Home Manager | BLOCKED | Existing runtime ownership and pins preserved; live session and native plugin checks require target VM/hardware. |
+| 6. Tests and integration CI | IMPLEMENTED — UNVERIFIED | Fixture tests, signed release-image guest matrix and candidate-lock integration workflow added; no CI run verified. |
+| 7. Documentation | IMPLEMENTED — UNVERIFIED | Install, release iteration, ownership and historical evidence labels updated; live install not verified. |
+| 8. Dual-release CI maintenance | IN PROGRESS | Latest branch independent candidate-lock workflow added; default-branch scheduler and LTS CI still pending. |
 
 ### Step 1 verification record (2026-12-22)
 
@@ -341,3 +341,9 @@ systemctl status display-manager.service
 - Added strict dependency-free settings parser, shared shell guard, explicit Ansible JSON input, fixture-driven regression tests and suite publication checks. No shell/Python/Ansible tests were executed in the connector environment. Run `python3 scripts/test-kubuntu-settings.py`, `python3 scripts/test-deployment.py`, `python3 scripts/test-system-upgrade.py` and `./scripts/check` from the repository root.
 - Direct retrieval of the Ubuntu, Rounded Corners, Tailscale and Dell suite metadata was unavailable; publication checks in Ansible fail before repository configuration if the configured suite cannot be confirmed. This is not a claim of vendor support or signed package availability. The historical IPU7 OEM package mapping remains blocked for unvalidated releases; do not infer package names or bypass the hardware guards. Actual package/ABI and source compatibility remain required.
 - No production deployment, lock change, or live graphical/hardware verification was performed.
+
+### Integration CI and documentation implementation
+
+- Source implementation adds a signed official Ubuntu release cloud-image QEMU guest per desktop host; the guest validates identity, installs Kubuntu desktop, runs bootstrap, Ansible check/apply/repeat with dummy variables and Home Manager activation/postflight. No production Vault is transferred. Generic runner OS is not claimed as Kubuntu. KVM is optional; software emulation may exceed runner time/disk limits. Actual image, package availability, bootstrap and convergence remain unverified. GitHub-hosted nested virtualization is not guaranteed.
+- Weekly latest-release CI builds an updated lock, tests the exact source SHA and lock across the guest matrix, and only then creates a branch-specific dependency PR; it refuses publication if the target has advanced. No PR or lock update was created by this implementation commit.
+- NOT RUN: `bash scripts/check`, `bash scripts/ci-kubuntu-vm HOST` on a disposable Actions runner, weekly workflow, live desktop tests. No acceptance checkbox is marked passed.

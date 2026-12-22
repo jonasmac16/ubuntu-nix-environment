@@ -1,6 +1,8 @@
-# Kubuntu 26.04 rebase: install, migration and recovery runbook
+# Configured Kubuntu release: install, migration and recovery runbook
 
-This repository targets **Kubuntu 26.04 LTS** (Plasma 6.6 series; release
+> Historical evidence below refers to the previous LTS rebase. It is not evidence of compatibility with the current settings. See `docs/validation.md` and `PLAN.md` for current gates.
+
+The historical baseline was **Kubuntu 26.04 LTS** (Plasma 6.6 series; release
 baseline Qt 6.10.2 / KF6 6.24, verified against the Resolute archive:
 `plasma-workspace 4:6.6.4`, `sddm 0.21.x`, `qdbus-qt6 6.10.2-1`). The
 distro owns the graphical stack. Home Manager provides user applications and
@@ -9,7 +11,7 @@ Plasma, KWin, SDDM or the KDE portals.
 
 Two supported entry states exist:
 
-1. **Clean Kubuntu 26.04 installation** — the supported baseline and the
+1. **Clean installation matching `kubuntu-settings.yml`** — the supported baseline and the
    recommended path.
 2. **Conversion of an existing machine** managed by this repository's
    retired Ubuntu-Server/Nix-Plasma architecture — an explicit, backed-up,
@@ -22,10 +24,9 @@ at runtime only.
 
 ## 1. Clean installation path (preferred)
 
-1. Download the Kubuntu 26.04 LTS amd64 image and write a **bootable USB
+1. Download the official Kubuntu desktop image matching the validated settings and write a **bootable USB
    recovery medium** before starting; keep it usable for the whole rollout.
-2. Install Kubuntu 26.04. **`kubuntu-desktop`** (metapackage 1.496 in
-   Resolute) is the recommended package selection: it depends on SDDM,
+2. Install the configured release. **`kubuntu-desktop`** is the recommended package selection. The historical LTS metapackage (1.496 in Resolute) depends on SDDM,
    `plasma-workspace`, `plasma-session-wayland` (which installs
    `/usr/share/wayland-sessions/plasma.desktop`), `kwin-wayland`,
    `plasma-integration`, `polkit-kde-agent-1`, `xdg-desktop-portal-kde`,
@@ -42,12 +43,13 @@ at runtime only.
 
    ```sh
    sudo apt-get install --yes git
-   git clone https://github.com/jonasmac16/ubuntu-nix-environment
+   git clone --branch feat/kubuntu-release-tracking https://github.com/jonasmac16/ubuntu-nix-environment.git
    cd ubuntu-nix-environment
    ./scripts/bootstrap
    . /etc/profile.d/nix.sh
    ./scripts/check
-   ./scripts/apply <workstation-orcrb|laptop-xps|laptop-xps-2in1>
+   ./scripts/apply "$(hostname -s)" --check --diff
+   ./scripts/apply "$(hostname -s)"
    ```
 
    `scripts/apply` runs the read-only Kubuntu preflight, the Ansible
@@ -218,7 +220,7 @@ report-only.
 
 ## 5. Rollout order
 
-1. A Kubuntu 26.04 VM: clean install, full apply twice (the second run
+1. A VM matching the configured Kubuntu release: clean install, full apply twice (the second run
    must report no unplanned changes; Ansible convergence `changed=0`
    outside the apt cache interval), `--check --diff` inspection, and the
    session checklist.
@@ -276,3 +278,7 @@ their own recovery procedure; Home Manager generation rollback affects only
 the user profile.
 
 For KRunner and workspace navigation migration and rollback, follow the [navigation acceptance procedure](validation.md#krunner-and-workspace-navigation-acceptance).
+
+## Release iteration
+
+Edit the three release identity fields in `kubuntu-settings.yml`; run `python3 scripts/kubuntu-settings.py` and verify the official release image and archive. Revalidate package paths, signing keys, vendor suites, native and data-only extensions and each host's hardware before deployment. Run the disposable CI and the live acceptance matrix; record results in `docs/validation.md`. Keep the lock unchanged unless a demonstrated compatibility issue requires a pin change. A settings edit does not upgrade the OS or certify compatibility. The historical IPU7 OEM mapping must not be used on an unvalidated release.

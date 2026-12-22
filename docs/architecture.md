@@ -1,5 +1,7 @@
 # Architecture and workings
 
+> Release-specific package versions and OEM details below are historical LTS evidence unless explicitly identified as current. The active target is `kubuntu-settings.yml`; see the validation record before deployment.
+
 This document explains the design behind the deployment commands in the [README](../README.md). Executable manifests and [repository instructions](../AGENTS.md) are authoritative.
 
 ## System design
@@ -536,10 +538,10 @@ claimed from CI.
 
 ## Full deployment order
 
-A full `scripts/apply [host]` uses the Kubuntu 26.04 distro as its default
+A full `scripts/apply [host]` uses the configured Kubuntu distro as its default
 system baseline before configuring user state:
 
-1. Validate the local `jonas` user, selected short hostname and Ubuntu 26.04
+1. Validate the local `jonas` user, selected short hostname and configured Ubuntu version/codename/architecture
    release; run the read-only Kubuntu preflight.
 2. Unless `--skip-system-upgrade` is explicitly supplied, run the guarded
    `scripts/upgrade-system` helper. It refreshes configured APT sources,
@@ -585,3 +587,7 @@ not CI parity. See [validation](validation.md) and
 [automated updates](flake-updates.md).
 
 KRunner is the default shortcut launcher; Wofi remains installed and manually launchable. Workspace history is provided by a pinned data-only KWin script. See [navigation acceptance](validation.md#krunner-and-workspace-navigation-acceptance).
+
+## Release settings contract
+
+The strict dependency-free Python loader `scripts/kubuntu-settings.py` accepts the documented mapping and double-quoted string values only. It rejects missing, duplicate, malformed and unsupported settings; JSON is passed as explicit Ansible extra-vars and a tab-delimited shell interface supplies the shared host guard. All deployment entry points validate the same settings before mutation. CI reads the same settings to select an official release image. The distro owns the graphical runtime; no change to Home Manager state version or pinned dependencies is implied by a release selection.

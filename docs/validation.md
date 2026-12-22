@@ -1,7 +1,13 @@
 # Validation and compatibility record
 
+## Current configured release — validation pending
+
+The active release is selected by `kubuntu-settings.yml`. Official release identity was recorded in `PLAN.md`; installed package versions, vendor suite publication, package ABI, clean VM deployment, all-host CI and live Plasma acceptance have not been verified. The historical OEM camera mapping is blocked for unvalidated releases. No lock or Home Manager runtime changes have been made. The guest CI logs must record actual OS, kernel and desktop package versions; headless results do not establish native plugin loading or physical hardware compatibility.
+
+## Historical LTS validation evidence (not current-release acceptance)
+
 Reviewed 2026-12-02 after the Kubuntu rebase. Exact source revisions and
-hashes live in `flake.lock`. The target is **Kubuntu 26.04 LTS**
+hashes live in `flake.lock`. The historical target was **Kubuntu 26.04 LTS**
 (Resolute), with latest compatible packages from the pinned
 `nixpkgs-unstable` branch for user-space applications only.
 

@@ -1,6 +1,6 @@
 # Kubuntu Nix Environment
 
-Reproducible Kubuntu 26.04 LTS (amd64) workstations using Ansible for system provisioning and Nix/Home Manager for user configuration. Kubuntu retains ownership of Plasma, KWin and the system runtime. The separate headless BMRC HPC profile uses rootless Nix/Home Manager without Ansible or desktop components.
+Kubuntu workstations targeting the release selected in [kubuntu-settings.yml](kubuntu-settings.yml) using Ansible for system provisioning and Nix/Home Manager for user configuration. Kubuntu retains ownership of Plasma, KWin and the system runtime. The separate headless BMRC HPC profile uses rootless Nix/Home Manager without Ansible or desktop components.
 
 ## Supported hosts
 
@@ -23,12 +23,12 @@ environments. The HPC profile is not an Ansible inventory host.
 
 ## First deployment (Kubuntu)
 
-Start with a working Kubuntu 26.04 desktop, an administrator account named `jonas`, the matching local hostname and a tested fallback login (second admin account and TTY). For the retired Nix-Plasma setup, complete the [migration runbook](docs/kubuntu-migration.md) first.
+Start with a working desktop matching the version, codename and architecture in `kubuntu-settings.yml`, an administrator account named `jonas`, the matching local hostname and a tested fallback login (second admin account and TTY). For the retired Nix-Plasma setup, complete the [migration runbook](docs/kubuntu-migration.md) first.
 
 **Back up existing Bash startup files, GTK settings and KWin configuration before activation.** Managed files may be replaced without backups. Keep the Ansible Vault password available; see [vault usage](docs/vault.md).
 
 ```sh
-git clone --branch kubuntu https://github.com/jonasmac16/ubuntu-nix-environment.git
+git clone --branch feat/kubuntu-release-tracking https://github.com/jonasmac16/ubuntu-nix-environment.git
 cd ubuntu-nix-environment
 ./scripts/bootstrap
 . /etc/profile.d/nix.sh
@@ -92,9 +92,15 @@ Catppuccin is the shared desktop palette. The default is **Mocha** with Peach ac
 
 See [architecture](docs/architecture.md#desktop-and-workspaces) for workspace templates and configuration locations.
 
+## Release selection and validation status
+
+The root settings file is the only active release identity. Run `python3 scripts/kubuntu-settings.py` to print the validated JSON; Python 3 is required before bootstrap. This branch is an implementation candidate, not a certified install: see [validation](docs/validation.md) and [PLAN.md](PLAN.md) for outstanding VM, vendor, native extension and physical hardware checks. In particular the historical OEM IPU7 package mapping is blocked until verified for the configured release.
+
+For a later release, edit only the version, release name and Ubuntu codename in the settings file, confirm official metadata and package/vendor compatibility, run the full disposable and live validation matrix, and commit the settings and any demonstrated compatibility changes together. Do not use this repository to upgrade the OS. See the [migration runbook](docs/kubuntu-migration.md).
+
 ## Updates and rollback
 
-For routine host updates, run `./scripts/update` as `jonas` from a clean `kubuntu` checkout. It verifies the branch is fast-forwardable, updates it from origin, then delegates once to `scripts/apply`. The full apply performs the conservative APT refresh, simulation and interactive upgrade using `apt-get --no-remove upgrade --with-new-pkgs`, followed by Ansible and the pinned Home Manager activation. The wrapper never performs a second package transaction. Held-back packages are left alone; reboot-required stops the deployment with status 75. It does not merge pending dependency PRs.
+For routine host updates, run `./scripts/update` as `jonas` from a clean `feat/kubuntu-release-tracking` checkout. It verifies the branch is fast-forwardable, updates it from origin, then delegates once to `scripts/apply`. The full apply performs the conservative APT refresh, simulation and interactive upgrade using `apt-get --no-remove upgrade --with-new-pkgs`, followed by Ansible and the pinned Home Manager activation. The wrapper never performs a second package transaction. Held-back packages are left alone; reboot-required stops the deployment with status 75. It does not merge pending dependency PRs.
 
 Normal deployments preserve `flake.lock`. Review the [automated dependency update workflow](docs/flake-updates.md), or explicitly update and validate:
 

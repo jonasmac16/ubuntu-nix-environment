@@ -47,7 +47,7 @@ official pinned Linux release inside a private FHS environment.
 
 Ansible owns sshfs (FUSE helper), OpenConnect's NetworkManager plugin (Cisco
 AnyConnect protocol) and tailscaled. Ansible configures the official Tailscale stable DEB822 apt
-source for Ubuntu 26.04 (resolute), with a repository-scoped vendor signing
+source for the configured Ubuntu codename, subject to a publication check, with a repository-scoped vendor signing
 key, removes the superseded tailscale.list, and refreshes apt metadata before
 installing. First-run check mode skips package installation when the source
 is not yet available. The vendor endpoint and live installation require
@@ -131,7 +131,7 @@ before relying on it. Institutional authentication remains user-managed.
 
 The research workstation and laptop-xps import home/applications/workflows.nix
 for Nextflow (26.10.0 in the pinned nixpkgs), with its packaged Java runtime.
-Ansible installs Apptainer from Ubuntu 26.04 universe on those same hosts
+Ansible requests Apptainer from the configured Ubuntu universe archive on those same hosts (availability must be verified)
 (apptainer_enabled in inventory). The 2-in-1 is excluded by default; enable
 both the module and inventory flag to add it. No global namespace/AppArmor
 relaxation or setuid installation is performed. Pipeline configuration,
@@ -155,7 +155,7 @@ Do not disable AppArmor globally to fix a runtime error.
 ## Rounded windows and outlines
 
 All hosts use KDE Rounded Corners (matinlotfali/KDE-Rounded-Corners).
-Ansible adds the upstream project's Launchpad PPA for resolute using\nansible.builtin.deb822_repository and installs kwin-effect-roundcorners.\nThe signing key is discovered from the HTTPS Launchpad API and scoped to\nthe source via Signed-By; it is not a repository-pinned fingerprint.\nThe old playbook-generated .list filenames are removed; any manually added\nPPA entries or old globally trusted signing keys require administrator review. This is a third-party apt source, not Ubuntu's
+Ansible adds the upstream project's Launchpad PPA for the configured suite (publication and KWin compatibility required) using\nansible.builtin.deb822_repository and installs kwin-effect-roundcorners.\nThe signing key is discovered from the HTTPS Launchpad API and scoped to\nthe source via Signed-By; it is not a repository-pinned fingerprint.\nThe old playbook-generated .list filenames are removed; any manually added\nPPA entries or old globally trusted signing keys require administrator review. This is a third-party apt source, not Ubuntu's
 official archive. No Nix KWin or Qt plugin is loaded. Home Manager writes
 the kwinrc Round-Corners group through plasma-manager; the settings are
 based on upstream v0.11.0's schema. The package itself follows apt updates.
