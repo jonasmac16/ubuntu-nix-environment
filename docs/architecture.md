@@ -40,6 +40,12 @@ Firefox policies, customization and assets are grouped under `home/applications/
 
 ## Desktop and workspaces
 
+Native KWin focus follows mouse is declared in `home/desktop/default.nix`
+through plasma-manager's `kwinrc` Windows group, with zero intentional
+focus delay and automatic raising disabled. Existing click-to-raise,
+keyboard navigation and screen-focus settings are retained. Automatic
+pointer centering is deferred; no additional script or runtime is installed.
+
 **Kubuntu SDDM → distro Plasma (Wayland) → KWin with Kröhnkite.** Kubuntu
 owns the complete desktop runtime: Plasma, KWin, KDE Frameworks, Qt, KIO,
 portals, SDDM, PAM and the KDE applications (Konsole, Kate, Dolphin,

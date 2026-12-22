@@ -81,6 +81,9 @@
         BorderAlternativeActivate = "";
       };
       "kwinrc".Windows = {
+        FocusPolicy = "FocusFollowsMouse";
+        DelayFocusInterval = 0;
+        AutoRaise = false;
         SeparateScreenFocus = true;
         ActiveMouseScreen = false;
         ElectricBorders = 0;
