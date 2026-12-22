@@ -516,3 +516,83 @@ the latter as a comma-separated host allow-list: these identity-provider
 redirects remain in the PWA browser, while other out-of-scope HTTP(S)
 navigation opens in the system default browser. Static regression coverage
 asserts both values and their managed/locked status.
+
+## Desktop immediate-paste implementation record (2026-12-22)
+
+The feature branch `feat/desktop-auto-paste` vendors
+`vasi/kde-auto-paste` at revision
+`0bab93dfe231b79fb53ad913020de76e00473112` under its BSD-2-Clause license.
+The repository-owned `FocusGuard` snapshots the non-picker window when the
+picker activates. Selection is permitted only for that same KWin internal ID;
+missing provenance or failure to regain stable focus within five seconds
+cancels the paste. Shift+Insert, portal approval, persistent restore-token
+support, the KWin focus script and Emojier close script are retained. The Home
+Manager unit is Wayland-conditioned, bound to the graphical session, ordered
+after Plasma Wayland/KWin services, and has bounded restart handling. The
+source package build runs an import check with the service Python environment
+and unit tests for the focus guard.
+
+The pinned Vicinae settings request `escape_key_behavior=close_window` and
+`close_on_focus_loss=true`. The pinned configuration says focus-loss closing
+is ineffective with exclusive layer-shell keyboard interactivity, so the
+launcher uses `on_demand`. This has not been live-tested on Kubuntu.
+
+**Credential paste remains blocked as a verified privacy outcome.** The
+pinned Bitwarden extension calls `Clipboard.paste(value)`. Vicinae creates a
+temporary clipboard offer and schedules restoration; the sensitive-copy
+patch does not alter this path or mark that temporary offer concealed. No
+Bitwarden extension preference for default paste ordering was found. No such
+preference is invented and no credential paste path is redirected through
+kde-auto-paste. The explicit native Paste actions remain available, but
+credential clipboard-history privacy is NOT VERIFIED and remains a blocker.
+
+### Implementation and verification checklist
+
+| Step | Status | Evidence |
+| --- | --- | --- |
+| Pinned helper source and license | VERIFIED (source inspection) | Vendored revision and BSD-2-Clause license recorded in `home/desktop/kde-auto-paste`. |
+| Destination-window guard | IMPLEMENTED — UNVERIFIED | Pure Python guard snapshots the pre-picker target and fails closed; five focused unit tests passed in a temporary local validation copy; the package-build invocation itself remains unrun. |
+| Python/GLib runtime and portal compatibility | BLOCKED | Pinned Nixpkgs exposes `dbus-python` and `pygobject3`; package build includes the exact-interpreter import check. A temporary local validation copy passed five FocusGuard unit tests and py_compile; no local Nix build or live Wayland/portal session was available. |
+| Declarative KDE service | IMPLEMENTED — UNVERIFIED | Home Manager unit is imported only by the shared desktop module; Wayland condition, Plasma ordering, graphical-session lifecycle and restart limit are declared. |
+| Vicinae Escape/focus-loss behavior | IMPLEMENTED — UNVERIFIED | Pinned settings keys verified in upstream config docs; `on_demand` is set because upstream documents it as required for focus-loss closing with layer-shell. No live session test. |
+| Vicinae credential paste privacy | BLOCKED | Native paste offer is not concealed by the existing sensitive-copy patch; clipboard-history behavior requires a privacy-preserving upstream correction or live evidence before this portion can be certified. |
+| Documentation | IMPLEMENTED — UNVERIFIED | README and this validation record updated with behavior, diagnostics and rollback. |
+| Formatting, package build, Nix evaluation and repository checks | BLOCKED | Not executed: GitHub connector cannot run shell commands; no local Nix/runtime session available. Run `nix fmt -- --ci`, `git diff --check` and `./scripts/check` from repository root. |
+| Live acceptance on all three desktop hosts | BLOCKED | Deployment is not authorized by the feature plan; no session tests performed. |
+| bmrc-hpc exclusion | VERIFIED (composition inspection) | `bmrc-hpc` uses its separate Home Manager composition and does not import `home/desktop/default.nix`. |
+
+### Required local verification
+
+From a clone of this branch, run:
+
+```sh
+nix fmt -- --ci
+git diff --check
+./scripts/check
+```
+
+The `kde-auto-paste` package build performs these focused checks in its
+isolated interpreter environment:
+
+- `python -c 'import dbus; from gi.events import GLibEventLoop; from gi.repository import GLib, GLibUnix'`
+- `python -m unittest discover -s home/desktop/kde-auto-paste/tests -v`
+- `python -m py_compile home/desktop/kde-auto-paste/auto_paste.py home/desktop/kde-auto-paste/support/*.py`
+
+Executed locally against a temporary validation copy of the authored guard
+and tests:
+
+```sh
+python3 -m unittest discover -s /tmp/desktop-auto-paste-check/home/desktop/kde-auto-paste/tests -v
+python3 -m py_compile /tmp/desktop-auto-paste-check/home/desktop/kde-auto-paste/support/focus_guard.py /tmp/desktop-auto-paste-check/home/desktop/kde-auto-paste/tests/test_focus_guard.py
+```
+
+All five unit tests passed and the syntax check passed. The package derivation,
+service interpreter imports and full helper syntax checks have not been run.
+
+After separately authorized deployment, test picker cancellation, first-use
+portal approval and denial, repeated selections, rapid focus changes, lock and
+unlock, target closure, Kate/Firefox/Konsole, mixed-scale outputs and
+touchscreen selection. For Vicinae, test Escape, focus loss and its rbw
+unlock/pinentry flow using disposable credentials. Inspect clipboard history
+and logs; never use a real vault secret. Test on all three desktop hosts.
+No live test is claimed from static inspection or the isolated unit tests.

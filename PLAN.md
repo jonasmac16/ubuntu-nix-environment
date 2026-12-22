@@ -5,7 +5,7 @@
 - Base branch: `kubuntu`
 - Base commit: `d7f837f1fe18c6c5378b263fdad2256bd0016a96`
 - Feature branch: `feat/desktop-auto-paste`
-- Owner approved the requirements and creation of this feature branch and plan. Implementation, merge and live deployment are not yet authorized.
+- Owner approved the requirements and creation of this feature branch and plan. Implementation was explicitly authorized on 2026-12-22; merge and live deployment remain separately unauthorized.
 - Replace the inherited root plan on this feature branch only; preserve the prior plan and history on kubuntu.
 
 ## Approved behavior
@@ -32,7 +32,7 @@
 
 kde-auto-paste: https://github.com/vasi/kde-auto-paste
 
-Proposed immutable revision: 0bab93dfe231b79fb53ad913020de76e00473112 (main HEAD at investigation; no published GitHub releases were found). BSD-2-Clause license. Verify the selected revision and fetch integrity at implementation time; do not follow a moving branch.
+Pinned vendored revision: 0bab93dfe231b79fb53ad913020de76e00473112. BSD-2-Clause license. The exact upstream revision is preserved under home/desktop/kde-auto-paste with provenance in UPSTREAM.md; no moving branch or login-time network fetch is used.
 
 - [README](https://github.com/vasi/kde-auto-paste/blob/0bab93dfe231b79fb53ad913020de76e00473112/README.md): Plasma Wayland, dbus-python, PyGObject, first-use consent, Klipper and Emojier support.
 - [auto_paste.py](https://github.com/vasi/kde-auto-paste/blob/0bab93dfe231b79fb53ad913020de76e00473112/auto_paste.py): subscribes to org.kde.klipper /klipper clipboardHistoryUpdated; recognizes org.kde.plasmashell with localized Clipboard Popup caption and org.kde.plasma.emojier; uses asyncio and GLibEventLoop; handles one pending paste at a time. Waits for a non-source window, obtains keyboard permission, waits for the selected target to settle for 100 ms, sends Shift+Insert with 30 ms intervals and checks target identity before each event; releases held keys on interruption.
@@ -120,4 +120,72 @@ Test on all three desktop hosts where available, including touchscreen selection
 
 ## Execution record
 
-Planning only. Repository and upstream source were inspected; no feature implementation, dependency lock change, build, live session test or deployment has been performed. The branch and this plan are the only authorized changes. Runtime compatibility, native Vicinae preference availability and paste privacy remain feasibility gates.
+Implementation authorized 2026-12-22. The following changes were made on this feature branch only; no merge or deployment was performed.
+
+### Owner-approved clarification
+
+- The owner approved a fail-closed destination guard that remembers the pre-picker application and cancels instead of selecting another window if that exact destination is unavailable.
+- The owner requested Vicinae to close on Escape and focus loss. The pinned settings keys are `escape_key_behavior = "close_window"` and `close_on_focus_loss = true`. Because the pinned Vicinae documentation says focus-loss closing is ineffective with exclusive layer-shell keyboard interactivity, `launcher_window.layer_shell.keyboard_interactivity = "on_demand"` is also set.
+- This Vicinae launcher behavior does not resolve the separate credential-paste clipboard privacy gate. The native Bitwarden paste action remains explicit; no unsupported default-action preference or custom credential injection was introduced.
+
+### Implementation checklist
+
+| Step | Status | Evidence |
+| --- | --- | --- |
+| Pin upstream source and retain license | VERIFIED (source inspection) | Vendored revision 0bab93dfe231b79fb53ad913020de76e00473112; BSD-2-Clause license and provenance record. |
+| Add fail-closed destination guard | IMPLEMENTED — UNVERIFIED | New FocusGuard captures pre-picker target by KWin internal ID; bounded five-second focus return; no fallback to another window; five unit tests included. |
+| Package Python/GLib runtime | IMPLEMENTED — UNVERIFIED | Nix Python environment uses pinned Nixpkgs dbus-python and pygobject3; package build includes import, py_compile and unittest checks. Those package checks have not been executed here. |
+| Add declarative desktop service | IMPLEMENTED — UNVERIFIED | Home Manager user unit scoped to shared desktop module, Wayland condition, Plasma ordering, graphical-session lifecycle and restart rate limit. |
+| Configure Vicinae close behavior | IMPLEMENTED — UNVERIFIED | Escape closes launcher; focus loss closes launcher; layer-shell keyboard interactivity set to on_demand as required by pinned config documentation. |
+| Certify native Bitwarden paste privacy | BLOCKED | Native Clipboard.paste path temporarily offers unmarked clipboard content; sensitive-copy patch does not cover it. Requires separate privacy-preserving fix/evidence. |
+| Document feature and recovery | IMPLEMENTED — UNVERIFIED | README and docs/validation.md updated. |
+| Static/build verification | BLOCKED | Nix formatting, package build and ./scripts/check not executed through the available GitHub connector; run locally as specified below. |
+| Live acceptance | BLOCKED | No deployment authorization or live Kubuntu session test. |
+| HPC exclusion | VERIFIED (composition inspection) | The desktop module is not imported by the separate bmrc-hpc composition. |
+
+### Repository changes
+
+- Added `home/desktop/kde-auto-paste/` with the pinned upstream helper, support assets, license, provenance note, fail-closed guard and unit tests.
+- Added `home/desktop/klipper-auto-paste.nix` and imported it from `home/desktop/default.nix`.
+- Updated `home/desktop/vicinae.nix` with the approved Escape and focus-loss settings and the required on-demand layer-shell mode.
+- Updated README.md and docs/validation.md with operation, limitations, diagnostics and rollback.
+- No flake input or lock-file change, Ansible change, HPC change, or live deployment was made.
+
+### Verification record
+
+| Check | Expected | Actual | Result |
+| --- | --- | --- | --- |
+| Upstream source/license inspection | Exact pinned revision and valid BSD-2-Clause retention | Verified from upstream repository files | PASS (source inspection) |
+| Focus-guard unit tests | Original target retained; no target or different picker fails closed | Five tests passed in a temporary local validation copy; the package-build invocation itself remains unrun | PASS (isolated unit tests) |
+| Focus-guard/test syntax | Guard and tests compile | `python3 -m py_compile` completed successfully for FocusGuard and its test module in the temporary validation copy | PASS |
+| Exact packaged Python/GLib imports | dbus, GLibEventLoop, GLib and GLibUnix import in service interpreter | Package build check authored; no Nix build run | NOT RUN |
+| Helper/support Python syntax | All packaged helper and support modules compile | Package build check authored; auto_paste.py and portal modules not compiled here | NOT RUN |
+| Home Manager unit and host scope | Wayland-only desktop unit; no HPC service | Source composition reviewed; Nix evaluation not run | NOT RUN |
+| Vicinae setting schema | Exact enum and boolean values accepted by pinned build | Names/options confirmed in pinned config docs; Nix evaluation and live behavior not run | NOT RUN |
+| Credential paste privacy | No unmarked clipboard offer retained by history or logs | Source inspection shows temporary ordinary clipboard offer; unresolved | BLOCKED |
+| nix fmt -- --ci | No formatting changes | Not run | NOT RUN |
+| git diff --check | No whitespace errors | Not run | NOT RUN |
+| ./scripts/check | Static checks and all host activation builds pass with lock unchanged | Not run | NOT RUN |
+| Live Klipper/Emojier/Vicinae tests | Acceptance matrix passes on three hosts | No deployment performed | BLOCKED |
+
+Executed local checks against a temporary validation copy of the authored guard and tests:
+
+```sh
+python3 -m unittest discover -s /tmp/desktop-auto-paste-check/home/desktop/kde-auto-paste/tests -v
+python3 -m py_compile /tmp/desktop-auto-paste-check/home/desktop/kde-auto-paste/support/focus_guard.py /tmp/desktop-auto-paste-check/home/desktop/kde-auto-paste/tests/test_focus_guard.py
+```
+
+All five unit tests passed; the syntax check passed. These checks do not certify the Nix-packaged interpreter or a live Wayland session.
+
+Run from repository root after fetching the branch:
+```sh
+nix fmt -- --ci
+git diff --check
+./scripts/check
+```
+
+The package build also runs the exact-interpreter import check, Python compilation and FocusGuard unit tests. Live tests must remain separate and require deployment authorization.
+
+### Final outcome
+
+PARTIALLY IMPLEMENTED. The declarative KDE helper and requested Vicinae launcher behavior are implemented in source but remain unverified. Native credential-paste privacy is BLOCKED. Nix formatting, package/build checks and live acceptance have not been executed. No merge or deployment has occurred.

@@ -12,6 +12,7 @@
   imports = [
     ./theme.nix
     ./vicinae.nix
+    ./klipper-auto-paste.nix
     ./appearance.nix
     ./krunner.nix
     ./kde-theme.nix
