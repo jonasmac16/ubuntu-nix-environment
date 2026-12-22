@@ -330,5 +330,12 @@ Verification:
 - OpenSSH reports one identity from the agent, offers the Bitwarden-generated ED25519 identity first, receives `Server accepts key`, authenticates using `publickey`, and the remote command exits with status 0.
 - OpenSSH also discovers the pre-existing local `~/.ssh/id_ed25519` key, but it does not need to offer it because the Bitwarden agent identity is accepted first. The Ansible-managed private key remains untouched.
 - Result: PASS. The ordinary host alias uses the Bitwarden SSH agent by default in the current login session; the previous explicit `IdentityAgent` test is now supplemented by this no-override test.
-- Remaining lifecycle/coexistence tests: another alias still using the legacy key, Bitwarden locked/logged-out behavior, and the other two desktop hosts.
+- Remaining lifecycle/coexistence tests: Bitwarden locked/logged-out behavior and the other two desktop hosts. The owner has no host configured exclusively for the legacy key and accepts legacy-key fallback as an operational assumption; do not block completion on provisioning a special fallback test server. The fallback handshake is therefore ASSUMED, NOT VERIFIED; the local Ansible-managed key remains present and OpenSSH's configured identity list includes it.
 - Evidence: owner-supplied OpenSSH trace dated 2026-12-22. No private key or credential is stored in this record.
+
+### Owner acceptance of legacy SSH fallback assumption — 2026-12-22
+
+- The owner has no existing server that authorizes only the Ansible-managed legacy key and does not want to provision a special fallback test server solely for this check.
+- Treat legacy-key fallback as an accepted operational assumption; do not require a separate fallback server for this feature.
+- Keep its evidence classification honest: ASSUMED, NOT VERIFIED. The `ssh -G workstation-orcrb` output includes the legacy `~/.ssh/id_ed25519` identity and `identitiesonly no`; the ordinary SSH debug trace shows Bitwarden's agent key offered first and accepted by `workstation-orcrb`. No trace demonstrates an actual rejected Bitwarden key followed by a successful local-key fallback.
+- Preserve `~/.ssh/id_ed25519`, its public key and all Ansible-managed SSH host aliases unchanged.
