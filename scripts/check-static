@@ -45,7 +45,8 @@ for script in "$repo"/scripts/{apply,bootstrap,check,check-static,check-kubuntu,
 (cd "$repo" && treefmt --ci)
 yamllint -c "$repo/.yamllint" "$repo/ansible" \
   "$repo/.github/workflows/check.yml" "$repo/.github/workflows/update-flake.yml" \
-  "$repo/.github/kubuntu-integration-inventory.yml" "$repo/kubuntu-settings.yml"
+  "$repo/.github/kubuntu-integration-inventory.yml" "$repo/.github/kubuntu-ci-vars.yml" "$repo/kubuntu-settings.yml"
+bash -n "$repo/scripts/ci-kubuntu-vm"
 ansible-playbook -i "$repo/ansible/inventory/hosts.yml" "$repo/ansible/site.yml" --syntax-check
 ansible-playbook -i "$repo/.github/kubuntu-integration-inventory.yml" "$repo/ansible/site.yml" --syntax-check
 ansible-lint --offline "$repo/ansible/site.yml"

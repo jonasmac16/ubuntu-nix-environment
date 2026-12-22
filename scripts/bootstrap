@@ -2,7 +2,8 @@
 set -euo pipefail
 
 repo=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
-# shellcheck disable=SC1091
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=kubuntu-settings.sh
 source "$repo/scripts/kubuntu-settings.sh"
 require_kubuntu_target
 if [[ $(id -un) != jonas ]]; then
