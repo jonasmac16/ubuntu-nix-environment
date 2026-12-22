@@ -139,7 +139,7 @@ Implementation authorized 2026-12-22. The following changes were made on this fe
 | Configure Vicinae close behavior | IMPLEMENTED — UNVERIFIED | Escape closes launcher; focus loss closes launcher; layer-shell keyboard interactivity set to on_demand as required by pinned config documentation. |
 | Certify native Bitwarden paste privacy | BLOCKED | Native Clipboard.paste path temporarily offers unmarked clipboard content; sensitive-copy patch does not cover it. Requires separate privacy-preserving fix/evidence. |
 | Document feature and recovery | IMPLEMENTED — UNVERIFIED | README and docs/validation.md updated. |
-| Static/build verification | BLOCKED | Nix formatting, package build and ./scripts/check not executed through the available GitHub connector; run locally as specified below. |
+| Static/build verification | FAILED | Push-triggered Native validation workflow #615 ran `bash scripts/check` in `Lint and build every host` and returned failure. The connector exposed job-level conclusion but not the detailed log; root cause remains undetermined. |
 | Live acceptance | BLOCKED | No deployment authorization or live Kubuntu session test. |
 | HPC exclusion | VERIFIED (composition inspection) | The desktop module is not imported by the separate bmrc-hpc composition. |
 
@@ -165,7 +165,7 @@ Implementation authorized 2026-12-22. The following changes were made on this fe
 | Credential paste privacy | No unmarked clipboard offer retained by history or logs | Source inspection shows temporary ordinary clipboard offer; unresolved | BLOCKED |
 | nix fmt -- --ci | No formatting changes | Not run | NOT RUN |
 | git diff --check | No whitespace errors | Not run | NOT RUN |
-| ./scripts/check | Static checks and all host activation builds pass with lock unchanged | Not run | NOT RUN |
+| `bash scripts/check` (GitHub Actions Native validation #615) | Static checks and all host activation builds pass with lock unchanged | Step `Lint and build every host` failed; underlying log was not retrievable through the connector | FAIL |
 | Live Klipper/Emojier/Vicinae tests | Acceptance matrix passes on three hosts | No deployment performed | BLOCKED |
 
 Executed local checks against a temporary validation copy of the authored guard and tests:
@@ -188,4 +188,4 @@ The package build also runs the exact-interpreter import check, Python compilati
 
 ### Final outcome
 
-PARTIALLY IMPLEMENTED. The declarative KDE helper and requested Vicinae launcher behavior are implemented in source but remain unverified. Native credential-paste privacy is BLOCKED. Nix formatting, package/build checks and live acceptance have not been executed. No merge or deployment has occurred.
+FAILED VERIFICATION. The declarative KDE helper and requested Vicinae launcher behavior are implemented in source but remain unverified. The required `scripts/check` CI step failed and the detailed diagnostic was unavailable through the connector. Native credential-paste privacy is BLOCKED. Live acceptance has not been performed. No merge, pull request or deployment has occurred.

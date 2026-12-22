@@ -557,7 +557,7 @@ credential clipboard-history privacy is NOT VERIFIED and remains a blocker.
 | Vicinae Escape/focus-loss behavior | IMPLEMENTED — UNVERIFIED | Pinned settings keys verified in upstream config docs; `on_demand` is set because upstream documents it as required for focus-loss closing with layer-shell. No live session test. |
 | Vicinae credential paste privacy | BLOCKED | Native paste offer is not concealed by the existing sensitive-copy patch; clipboard-history behavior requires a privacy-preserving upstream correction or live evidence before this portion can be certified. |
 | Documentation | IMPLEMENTED — UNVERIFIED | README and this validation record updated with behavior, diagnostics and rollback. |
-| Formatting, package build, Nix evaluation and repository checks | BLOCKED | Not executed: GitHub connector cannot run shell commands; no local Nix/runtime session available. Run `nix fmt -- --ci`, `git diff --check` and `./scripts/check` from repository root. |
+| Formatting, package build, Nix evaluation and repository checks | FAILED | GitHub Actions Native validation #615 ran `bash scripts/check` in `Lint and build every host`; the step failed. Detailed logs were not available through the connector, so the specific cause is undetermined. `nix fmt -- --ci` and `git diff --check` were not separately run. |
 | Live acceptance on all three desktop hosts | BLOCKED | Deployment is not authorized by the feature plan; no session tests performed. |
 | bmrc-hpc exclusion | VERIFIED (composition inspection) | `bmrc-hpc` uses its separate Home Manager composition and does not import `home/desktop/default.nix`. |
 
@@ -596,3 +596,11 @@ touchscreen selection. For Vicinae, test Escape, focus loss and its rbw
 unlock/pinentry flow using disposable credentials. Inspect clipboard history
 and logs; never use a real vault secret. Test on all three desktop hosts.
 No live test is claimed from static inspection or the isolated unit tests.
+
+
+### CI run status
+
+- Native validation workflow run [#615](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/51127423117), commit `8dd07af1418242c115411c61b8ec26f6b7a73a99`: overall check job FAILED because `Lint and build every host` (which runs `bash scripts/check`) failed. The GitHub connector returned the job conclusion but not the underlying log. Do not infer the specific failure cause.
+- The Kubuntu integration settings-resolution job passed.
+- The separate `Apply Ansible on the configured LTS environment` job was still provisioning its disposable GitHub-hosted Ubuntu VM at last inspection. Its Ansible run is CI against a throwaway runner, not deployment to the owner's workstation. Its final result was not yet available when this record was updated.
+- No production host was touched. No merge or pull request was created.
