@@ -89,3 +89,55 @@ Test on all three desktop hosts where available; record unavailable hardware/ses
 Record previous effective values before activation. Revert the feature commit or restore the previous Home Manager generation; because overrideConfig=false can retain removed KConfig keys, explicitly restore prior focus policy/delay/raise values and disable any new script plugin if needed. Remove only the feature's managed script link if still present, then log out/in. Verify normal focus and navigation. Do not alter native KWin packages.
 
 Review the final diff, report executed and unexecuted checks, document compatibility evidence and any residual limitations. No merge or live deployment without separate authorization.
+
+
+## Execution record — Phase 2 feasibility gate (2026-12-22)
+
+Owner authorized implementation on this feature branch at `9a176245f882c96b301b9ef3f7431b43ee73712b`, using plan blob `b80718d0c1c4093425ade753d5ea40a60f88cf36`. Merge and live deployment remain unauthorized. The original scope above is unchanged.
+
+### Implementation checklist
+
+| Step | Status | Evidence |
+| --- | --- | --- |
+| 1. Verify native configuration | VERIFIED | Source-level verification only: KWin v6.6.4 schema, focus timer, pointer-enter logic and pinned plasma-manager writer inspected. No generated configuration or live settings tested. |
+| 2. Establish compositor-level pointer movement | BLOCKED | Native action exists, but activation origin is not exposed by the scripting API; reliable event discrimination, final-target handling and runtime guards cannot be proven. |
+| 3. Declarative integration and documentation | PENDING | Do not integrate a partial feature before resolving the feasibility gate. |
+| Static/build verification and host scope | PENDING | No feature source changes to verify. |
+| Live acceptance and rollback verification | BLOCKED | No target Wayland session available; deployment not authorized. |
+| Final review | PENDING | Feature implementation has not proceeded. |
+
+### Source inspection evidence
+
+- Ubuntu Resolute archive lists `kwin-wayland` 4:6.6.4-0ubuntu1 ([package](https://packages.ubuntu.com/resolute/kwin-wayland)); actual installed versions and downstream patches on the three hosts remain unverified.
+- [KWin v6.6.4 schema](https://github.com/KDE/kwin/blob/v6.6.4/src/kwin.kcfg#L87-L154), [pointer-enter logic](https://github.com/KDE/kwin/blob/v6.6.4/src/window.cpp#L2878-L2899), and [focus timer](https://github.com/KDE/kwin/blob/v6.6.4/src/workspace.cpp#L1640-L1658) confirm the proposed Windows keys and zero intentional delay. Preserve ClickRaise, focus-stealing prevention, SeparateScreenFocus and ActiveMouseScreen.
+- Pinned plasma-manager [KWin module](https://github.com/nix-community/plasma-manager/blob/a19a2a029fa180911bd89c554dca1616e10f4c1d/modules/kwin.nix) has no equivalent dedicated window focus-policy option. Its [config writer](https://github.com/nix-community/plasma-manager/blob/a19a2a029fa180911bd89c554dca1616e10f4c1d/script/write_config.py#L106-L139) serializes strings, integers and lowercase booleans. Use the existing raw KConfig group if integration is subsequently approved.
+- KWin [Zoom action](https://github.com/KDE/kwin/blob/v6.6.4/src/plugins/zoom/zoom.cpp#L114-L125) registers MoveMouseToFocus (Meta+F5), and [implementation](https://github.com/KDE/kwin/blob/v6.6.4/src/plugins/zoom/zoom.cpp#L548-L555) uses the current active window's frame center. [PlatformCursor](https://github.com/KDE/kwin/blob/v6.6.4/src/plugins/qpa/platformcursor.cpp#L24-L32) forwards QCursor positioning to the compositor pointer warp. This is source evidence, not a successful live warp.
+- [KGlobalAccel component](https://github.com/KDE/kglobalacceld/blob/v6.6.4/src/component.h#L154-L176) exposes invokeShortcut. Candidate on-host invocation: `qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut MoveMouseToFocus`. Actual service registration, action availability and warp behavior NOT RUN. [Bug 522070](https://bugs.kde.org/show_bug.cgi?id=522070) documents the 6.7 Zoom-related regression and core relocation fix; this does not certify 6.6 behavior. Bug 514884 was not accessible during this inspection.
+- [Workspace wrapper](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/workspace_wrapper.h#L30-L151) exposes read-only cursorPos and windowActivated(window), cursorPosChanged(), currentDesktopChanged(previous), but no activation-origin parameter or raw input event stream. [Wrapper implementation](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/workspace_wrapper.cpp#L39-L60) forwards the native signals. [Activation](https://github.com/KDE/kwin/blob/v6.6.4/src/activation.cpp#L223-L272) emits the same windowActivated signal without cause. A stationary mouse click and keyboard activation can produce the same observations; a taskbar click can activate a window outside the pointer. A geometry-only guard misses overlapping keyboard targets. The native [pointer input](https://github.com/KDE/kwin/blob/v6.6.4/src/pointer_input.cpp#L255-L323) handles button and motion events internally, but the inspected scripting wrapper does not expose them. Zero-delay focus is still scheduled by a timer. The [script D-Bus call](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/scripting.cpp#L349-L358) is asynchronous and the native action resolves the active window at execution, so stale requests are a potential race.
+- [TabBox accept](https://github.com/KDE/kwin/blob/v6.6.4/src/tabbox/tabbox.cpp#L966-L991) activates the selected client after closing the switcher; this is not a script-visible keyboard-origin guarantee. Actual ordering and cancel behavior remain untested.
+- Pinned [Nixpkgs Krohnkite recipe](https://github.com/NixOS/nixpkgs/blob/0239e8531fa85b5e6c75eb4bac462c20a9aae230/pkgs/kde/third-party/krohnkite/default.nix) confirms 0.9.11.1. The Codeberg tag and tree could not be accessed, so its pointer implementation is unverified. The current-version documentation correction is deferred with step 3; historical version references should remain historical.
+
+### Verification record
+
+| Check | Expected | Actual | Result |
+| --- | --- | --- | --- |
+| Source schema and serialization review | Exact Windows keys and values supported | Confirmed from pinned upstream source | PASS |
+| Source review of pointer action and Wayland path | Compositor-native center operation | Found; runtime availability not established | PASS (source only) |
+| Activation-cause discrimination | Distinguish mouse and keyboard even at identical cursor positions | Inspected interface lacks cause; geometry and motion heuristics cannot guarantee the contract | BLOCKED |
+| Krohnkite pinned source inspection | Determine existing pointer support | Codeberg source inaccessible; recipe version confirmed only | BLOCKED |
+| `nix fmt -- --ci`, `git diff --check`, `./scripts/check` | All pass; lock unchanged | NOT RUN; connector does not execute repository commands | NOT RUN |
+| Targeted KConfig evaluation and all-host scope | Three desktop hosts only, HPC excluded | No feature configuration integrated | NOT RUN |
+| `dpkg-query -W kwin-wayland`, `qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut MoveMouseToFocus` | Confirm actual installed version and native action behavior | No live Wayland session; action moves the pointer if available, so run only as an explicitly approved interactive diagnostic | NOT RUN |
+| All live acceptance scenarios above, `scripts/check-kubuntu`, `journalctl --user -b` and rollback | Expected behavior on target hardware | No deployment or live tests authorized or executed | NOT RUN |
+
+No acceptance criterion is claimed to pass from source inspection alone. No implementation code, dependency, lock, CI, shortcut, Ansible or HPC change has been made. The only change in this execution record is this plan documentation.
+
+### Decision and alternatives (not approved)
+
+Stop at the feasibility gate. The approved semantics cannot be guaranteed by the inspected focus/position-only scripting interface. No geometry-only or time-window heuristic is accepted as an exact implementation.
+
+1. Preserve exact scope: obtain a supported compositor-level activation-origin/keyboard-navigation hook, or evidence of an existing supported API that provides equivalent guarantees, and validate on a separately authorized Wayland test session. No compiled extension, native runtime replacement or privileged workaround is authorized.
+2. Explicitly amend scope to native immediate focus-follows-mouse only; keep manual MoveMouseToFocus as an optional existing shortcut. This is a reduced feature, not the approved full behavior.
+3. Explicitly amend scope to selected keyboard navigation integrations with known origins, accepting that other activation paths will not automatically center. Requires reviewing the existing shortcuts/scripts and validating the native action on the target. No duplicate shortcut registration or silent scope reduction.
+
+These alternatives have been assessed from source only, not runtime-tested. Await owner decision before further feature changes. Final outcome: BLOCKED.
