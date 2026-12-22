@@ -1,200 +1,187 @@
-# PLAN.md — Sway-like window focus and pointer navigation
+# PLAN.md — Unified personal storage namespace
 
 ## Status and scope
 
 - Base branch: `kubuntu`
-- Base commit: `0becf332060e8e5379b006ef12719ebbaa7a8c61`
-- Feature branch: `feat/sway-like-window-focus`
-- Owner approved the requirements and creation of this plan. Implementation, merge and live deployment are not yet authorized.
-- Replace the inherited root plan on this feature branch only.
+- Base commit: `d7f837f1fe18c6c5378b263fdad2256bd0016a96`
+- Feature branch: `feat/unified-storage`
+- Owner authorized creating this feature branch and replacing its inherited root `PLAN.md`. This is a planning-only commit; implementation, merge, live deployment, device enrollment and Vault edits are not yet authorized.
+- Scope: `workstation-orcrb`, `laptop-xps`, `laptop-xps-2in1`. Explicitly exclude `bmrc-hpc` and its rootless storage/runtime.
+- Preserve the Kubuntu/Ansible/Home Manager ownership boundary, existing deployment sequence and `flake.lock`.
 
-## Approved behavior
+## 1. Requirements and decisions
 
-1. Moving the pointer into a focusable window focuses it immediately, without an intentional delay or automatic raising.
-2. Non-pointer window navigation moves the pointer to the center of the newly focused window. This applies to all navigation, not just Krohnkite: directional and sequential focus, Alt+Tab, desktop switching, move-and-follow, and other explicit keyboard-driven activation.
-3. Ordinary mouse-driven focus must not recenter the pointer. Preserve normal click, drag, menu, launcher and modal-dialog interactions.
-4. Apply to workstation-orcrb, laptop-xps and laptop-xps-2in1; exclude bmrc-hpc.
-5. Do not use, modify, revive or add CI calls to scripts/check-home-config.py.
+### Owner-confirmed requirements
 
-## Repository findings
+Use real directories and direct mount targets in a flat, case-sensitive logical namespace under the personal account's home directory:
 
-- home/desktop/default.nix enables plasma-manager with overrideConfig=false and owns kwinrc Windows and Script-krohnkite settings. SeparateScreenFocus=true and ActiveMouseScreen=false are currently declared; preserve them unless source and runtime evidence establish a necessary change.
-- home/desktop/kwin/keybindings.nix binds KrohnkiteFocusNext/Prev to Meta+J/K and directional focus to Meta+Arrow. Alt+Tab and Meta+Ctrl+S use native Walk Through Windows. Preserve all bindings.
-- home/desktop/kwin/workspaces.nix owns virtual desktop profiles; desktop-auto-back-and-forth.nix and move-follow.nix implement additional desktop navigation. Do not duplicate their shortcut registration or history tracking.
-- home/desktop/extensions.nix installs Krohnkite as a data-only user KWin package from pkgs.kdePackages.krohnkite. The locked Nixpkgs revision 0239e8531fa85b5e6c75eb4bac462c20a9aae230 packages version 0.9.11.1; docs/validation.md still references 0.9.9.2. Verify and correct the relevant version note.
-- plasma-manager is pinned at a19a2a029fa180911bd89c554dca1616e10f4c1d.
-- AGENTS.md requires Kubuntu ownership of KWin, Plasma, Qt and KF6, and declarative user settings through Home Manager. No additional desktop runtime or native Nix plugin may be injected.
-- scripts/check runs supported static checks and nix flake check without changing flake.lock. The old snapshot diagnostic scripts/check-home-config.py is explicitly out of scope.
+```text
+~/Storage/
+├── NAS/
+├── Research/
+├── OneDrive/
+├── Nextcloud/
+├── Archive/
+├── Backup/
+└── ExternalSSD/
+```
 
-## Implementation design and feasibility gate
+- NAS is one NFS mount. Research is a separate network share; its actual protocol and endpoint are not yet known.
+- OneDrive and Nextcloud are local synchronized directories, not remote FUSE mounts. Preserve existing clients where available and use Home Manager for user-space integration otherwise.
+- Archive and Backup have host-specific backends and availability. Internal disks, network shares and designated portable drives may be mounted directly at their logical paths.
+- Ansible owns privileged mounts and their protected anchors. Home Manager owns user-space integration. Retain `/mnt` for temporary administration and distro udisks2/Plasma handling of arbitrary removable media.
+- Mount on first access, tolerate expected absence and fail closed instead of writing to the underlying home filesystem.
+- Enroll portable drives by filesystem UUID. Register each UUID once, globally across all three personal hosts, with optional explicit host restrictions. Support multiple named portable drives and optional Vault-backed identities.
+- Create a dedicated helper script for drive enrollment, not merely a manual runbook.
+- Define explicit backup exclusions and destination guards without selecting or deploying a backup application.
 
-### 1. Verify native configuration
+### Proposed defaults (verify during implementation; not independently confirmed)
 
-Inspect the pinned plasma-manager KWin module and Kubuntu KWin 6.6 source (including the actual target package version where available). Confirm the serialization and semantics of FocusPolicy=FocusFollowsMouse, DelayFocusInterval=0 and AutoRaise=false in kwinrc [Windows]. Prefer supported native plasma-manager options when equivalent; otherwise use programs.plasma.configFile.kwinrc.Windows. Explicitly manage these values because overrideConfig=false preserves unspecified settings. Do not change click-to-raise or focus-stealing prevention without evidence and owner approval.
+- Keep protected placeholders for the seven canonical names on all three hosts; allow additional named drives. Ansible owns the namespace root; cloud directories are user-writable when enabled.
+- Prefer a single public manifest, native systemd mount/automount units, and a single read-only storage status/guard interface. Provide a Dolphin Places shortcut to Storage if supported without overwriting mutable bookmarks.
+- Support ext4, Btrfs, exFAT and NTFS after validating distro support and filesystem-specific permissions. LUKS unlocking, multi-device filesystems and unusual filesystem layouts are out of scope unless separately approved.
+- Research supports a configurable network backend; implement NFS first. Confirm whether SMB/CIFS or SSHFS is actually needed before adding those backends, especially SSHFS authentication/lifecycle. Do not silently substitute protocols or introduce unnecessary dependencies.
+- Default general-home-backup exclusions cover all seven locations and additional enrolled drives; exceptions are explicit. Exclusion is not evidence that the underlying data is backed up.
+- Cloud client authentication remains interactive. Do not replace a working client or enable an additional competing sync process.
 
-### 2. Establish compositor-level pointer movement
+## 2. Repository findings
 
-Prefer a supported native KWin mouse-follows-focus option if available in the deployed version and if it meets the approved semantics. Otherwise investigate a single data-only KWin script under home/desktop/kwin/ and import it from home/desktop/default.nix, following existing XDG package conventions.
+- [AGENTS.md](AGENTS.md) requires Kubuntu ownership of the system runtime, scoped Ansible provisioning, explicit Home Manager imports, pinned dependencies, runtime-only secret retrieval and live hardware verification. Bitwarden is the authority for new application credentials; the existing encrypted Ansible Vault is an explicitly permitted provisioning exception including future NAS provisioning.
+- [ansible/inventory/hosts.yml](ansible/inventory/hosts.yml) contains the three local desktop targets; [flake.nix](flake.nix) composes each with [home/common.nix](home/common.nix) and its host module. The common home is currently `/home/jonas`. Resolve and verify the actual account home and UID/GID on target rather than assuming UID 1000.
+- [ansible/tasks/network-shares.yml](ansible/tasks/network-shares.yml) is a disabled, unimported NFS/SMB prototype using `/mnt/nas/*`, hard-coded unit names, NFS soft/intr options and hard-coded SMB UID/GID. [ansible/group_vars/all/network-shares.yml](ansible/group_vars/all/network-shares.yml) and [ansible/group_vars/all/vars.yml](ansible/group_vars/all/vars.yml) duplicate commented examples. [home/network-shares.nix](home/network-shares.nix) and `home/common.nix` contain disabled legacy symlink examples. Replace the obsolete prototype and references, not reactivate it.
+- [home/applications/productivity.nix](home/applications/productivity.nix) already enables `programs.onedrive.enable = true` through the common applications import. [home/applications/web-apps.nix](home/applications/web-apps.nix) separately defines an Oxford OneDrive web app; it is not a local sync client. Preserve both existing integrations as appropriate. Actual local sync path, authentication, monitor service and data are unverified. [home/terminal/rclone.nix](home/terminal/rclone.nix) enables rclone but declares no remote or sync job. No Nextcloud sync configuration was identified.
+- [ansible/site.yml](ansible/site.yml) loads the encrypted Vault or a CI fixture at runtime via `ansible_vault_file`. [scripts/apply](scripts/apply) handles Vault password options, runs Ansible before Home Manager and treats `--check` as simulation only. [docs/vault.md](docs/vault.md) documents the existing encrypted Vault and no-production-secret CI. Do not decrypt Vault data into Git or the Nix store.
+- [home/terminal/aliases.nix](home/terminal/aliases.nix) defines `rsync-copy` and `rsync-mirror` (the latter uses `--delete`); no central backup tool/exclusion configuration was identified. Preserve generic aliases and document that they are not storage-aware.
+- [scripts/check-static](scripts/check-static), [scripts/check](scripts/check), [scripts/check-kubuntu](scripts/check-kubuntu), [scripts/test-deployment.py](scripts/test-deployment.py), and [.github/workflows/lts-integration.yml](.github/workflows/lts-integration.yml) provide the supported validation paths. The integration workflow uses a separate inventory and synthetic Vault values. Do not revive the deprecated snapshot diagnostics.
+- The previous root plan is tracked despite its ignore rule. Replace it on this feature branch only.
 
-Candidate mechanism: KWin's MoveMouseToFocus global action, invoked via its supported shortcut/D-Bus interface from the compositor integration. Verify the exact action identifier, invocation API, Wayland support, center geometry, activation timing and availability in KWin 6.6. Inspect pinned Krohnkite source for existing pointer support, but do not assume it exists or patch Krohnkite as the primary solution: the scope includes native and other script-driven navigation.
+## 3. Shared declarative model
 
-References for investigation:
-- https://invent.kde.org/plasma/kwin/-/tree/v6.6.0
-- https://github.com/NixOS/nixpkgs/blob/0239e8531fa85b5e6c75eb4bac462c20a9aae230/pkgs/kde/third-party/krohnkite/default.nix
-- https://codeberg.org/anametologin/Krohnkite
-- https://bugs.kde.org/show_bug.cgi?id=514884
-- https://bugs.kde.org/show_bug.cgi?id=522070 (reported regression in KWin 6.7; verify applicability, do not assume 6.6 is unaffected)
+Introduce a small, versioned, public manifest (proposed `storage/locations.json`) parsed by Ansible and Home Manager, and by the enrollment helper. JSON is a candidate because Nix and Python have native parsers and Ansible can load it without adding a parser dependency. Keep the final format simple and document it; avoid a second independent inventory of storage names.
 
-Prove that the mechanism can distinguish pointer-driven focus from non-pointer navigation, or safely avoid warping when the pointer is already inside the selected window. The latter alone is insufficient if keyboard navigation must center a pointer already inside an overlapping target; explicitly test that case. Do not claim exact behavior if the scripting API cannot distinguish activation causes. Verify actual signal ordering and avoid focus oscillation, repeated warps, stale queued actions, and recentering on intermediate Alt+Tab selections. Do not add a focus delay to hide races.
+Separate logical definitions, host availability, and physical identities. Illustrative shape (not actual configuration or a fixed schema):
 
-For workspace changes, wait for the final valid active window on the destination desktop, not a stale or hidden window. Empty desktops should leave the pointer unchanged. Exclude desktop surfaces, docks, tooltips, menus and other non-window targets; handle legitimate floating windows and modal dialogs without breaking interaction. Avoid warping during pointer grabs, dragging, locking or interactive move/resize. Use compositor coordinates and verify mixed-scale multi-output behavior.
+```json
+{
+  "version": 1,
+  "locations": {
+    "NAS": {"kind": "network", "protocol": "nfs", "hosts": [], "sourceRef": "nas", "backupExclude": true},
+    "Research": {"kind": "network", "hosts": [], "sourceRef": "research", "backupExclude": true},
+    "OneDrive": {"kind": "sync", "client": "onedrive", "hosts": ["workstation-orcrb", "laptop-xps", "laptop-xps-2in1"], "backupExclude": true},
+    "Nextcloud": {"kind": "sync", "client": "nextcloud", "hosts": [], "backupExclude": true},
+    "Archive": {"kind": "host-specific", "hosts": [], "backupExclude": true},
+    "Backup": {"kind": "host-specific", "hosts": [], "backupExclude": true},
+    "ExternalSSD": {"kind": "portable", "hosts": "all-personal", "identityRef": "external-ssd", "backupExclude": true}
+  }
+}
+```
 
-If native support or the script API cannot reliably meet the approved semantics on Wayland, stop and report the blocker with tested alternatives and tradeoffs for owner approval. Do not silently narrow scope to Krohnkite, substitute X11 tools, introduce virtual input devices, privileged daemons, polling, or a compiled KWin extension. No new dependency or lock update without explicit justification and approval.
+Use a clear disabled/unconfigured state for missing real values, distinct from an enrolled drive that is simply disconnected. The example deliberately contains no actual device UUIDs, endpoints or invented assignments. Define per-host overrides for Archive/Backup and other locations only when necessary. If a location is explicitly enabled, incomplete or invalid source configuration must fail with an actionable diagnostic, not silently fall back. Public portable registrations may use a literal UUID or a Vault reference, exactly one, with a filesystem type and approved mount options. A portable entry without a host restriction applies to all personal hosts; no duplicate host-specific UUID entries.
 
-### 3. Declarative integration
+Validate schema, safe single-component names (reject slash, dot components, traversal, control characters, case collisions and reserved names), allowed host IDs, backend-specific options, duplicate paths and resolved UUIDs, conflicting sources, and unsupported filesystem types. No arbitrary shell fragments or unconstrained unit text from data. Keep public references and resolved secrets separate; Nix reads only the public manifest. Provide a synthetic manifest/identity fixture for tests. Verify the manifest is included in flake source evaluation and works with the existing path-based apply.
 
-- Make the smallest coherent change to the shared desktop module; keep the existing Windows settings and shortcuts unless a verified conflict requires a documented adjustment.
-- If a script is necessary, package only metadata and JS/QML assets through xdg.dataFile under kwin/scripts, enable its plugin through kwinrc, and preserve distro runtime ownership. Keep source reviewable and deterministic; use fail-closed checks for any necessary pinned-source patch.
-- Keep existing desktop history, window rules, layouts, launcher behavior and host profiles intact. No Ansible or HPC changes are expected.
-- Document behavior, limitations and recovery in README.md and relevant architecture/validation notes.
+## 4. Privileged provisioning
 
-## Validation
+Create focused tasks, proposed `ansible/tasks/storage.yml`, with narrowly scoped templates under `ansible/templates/`. Import from the desktop baseline in `ansible/site.yml` after Vault variables are loaded. Keep check-mode and idempotence behavior explicit.
 
-### Static and build checks
+1. Discover the account via passwd/getent and verify the home, UID/GID and local target. Resolve logical paths to absolute paths. Reject symlinks, unexpected file types, unsafe ancestry, overlapping mounts, pre-existing nonempty anchors and foreign mount/fstab/unit conflicts. Never recursively chown, chmod, move or delete user data. Do not follow symlinks during privileged provisioning. Account for the fact that the home directory itself is user-controlled; protect against ordinary accidental writes, not a hostile sudo-capable user. Audit races and document the trust boundary.
+2. Provision the namespace root and unmounted anchors root-owned and non-user-writable (proposed root 0755, mount anchors 0555). Enabled local sync directories are real user-owned writable directories; disabled locations remain protected. Never chmod/chown through an active mount or automount, or mask existing contents. Check mount tables before touching metadata; require an explicit migration when the existing state is ambiguous. Ensure `--home-only` cannot create writable substitutes for absent privileged anchors.
+3. Render native systemd .mount/.automount units using `systemd-escape --path --suffix=mount` and the matching automount suffix, not guessed unit names. Verify correct escaping and dependencies, including a home that is itself a mount. Start/enable only the automount triggers for on-demand entries. Use distro tools/packages and install only dependencies needed by enabled backends. Avoid changing unrelated fstab, udev, udisks, Plasma or network settings.
+4. For NFS use one direct NAS mount, plus a separate Research mount if confirmed NFS. Verify server/export, NFS version, permissions, network dependencies and mount attempt timeouts. Avoid the old soft/intr defaults; prefer normal hard NFS semantics for data integrity unless an explicitly reviewed workload requires otherwise. Boot must not require NAS availability. Distinguish bounded initial mount attempts from potentially blocking I/O on an already mounted hard NFS share after network loss. Do not promise bounded I/O or silently fall back to local storage.
+5. For block devices use stable filesystem UUIDs (not /dev/sdX or mutable labels). Verify actual device dependency/timeout behavior on the target systemd version. Handle absent devices without boot delay; reconnect and retry on access. Preserve native filesystem ownership for ext4/Btrfs; apply verified UID/GID and restrictive masks only for filesystems that require mount-time ownership, e.g. exFAT/NTFS. Verify Btrfs subvolume selection where relevant; reject ambiguous/multi-device or unsupported configurations. Consider nosuid/nodev and noexec only as appropriate for the workload; do not silently make research software unusable.
+6. Ensure enrolled drives do not race with KDE/udisks automount. Prefer a per-device mechanism, verify whether systemd registration already suffices, and add narrowly scoped rules only if proven necessary. Never disable ordinary removable-device handling globally. Test hotplug, reconnect, mount on access and safe eject. Do not force/lazy unmount or power off devices with active users.
+7. For SMB only if required, use scoped root-only credential files and no-log/no-diff provisioning; never embed passwords in unit text, command arguments, or Nix. Verify whether persistent root-only credentials are necessary for unattended automount and document their lifetime/cleanup. SSHFS, if needed, requires an explicit design for system-vs-user ownership and credentials; do not assume the existing SSH key can safely be reused by root.
+8. Track only feature-owned artifacts; compare effective configuration before reloading systemd. Avoid restarting mounted filesystems during routine applies. Changes to live sources, disabling and unenrollment must stop with a clear migration/eject instruction when busy, and remove only the known managed unit/rule after safe unmount. Never remove an anchor containing data. Keep check mode read-only and avoid triggering automount during diagnostics. Use non-triggering mount-table inspection and validate rendered units before activation.
 
-Use nix fmt (or nix fmt -- --ci for checking), git diff --check and ./scripts/check. Preserve flake.lock. Evaluate/build all managed host configurations using the existing flake checks. If a script is introduced, add narrowly scoped tests for its event/guard logic and package metadata using the supported static test infrastructure; mock compositor calls only to test logic, not to claim Wayland functionality. Use targeted evaluation or generated KConfig inspection for the new settings without reviving deprecated snapshot diagnostics. Verify desktop scope and HPC exclusion. Do not use scripts/check-home-config.py.
+## 5. Portable-drive enrollment helper (required deliverable)
 
-### Live acceptance (Kubuntu Plasma Wayland)
+Implement an executable repository helper `scripts/storage-enroll` (Python standard library or a small shell wrapper with a testable core; prefer Python for structured JSON and validation). It is invoked locally from a trusted checkout. It edits configuration, not disks, and does not run the full apply implicitly. Integrate with the existing dev shell and Vault password handling; no new task runner.
 
-After separately authorized deployment on a provisioned test host using scripts/apply HOST --home-only and fresh login, run scripts/check-kubuntu and inspect journalctl --user -b. Verify actual installed KWin version and effective kwinrc values.
+Proposed interface:
+
+```sh
+./scripts/storage-enroll discover
+./scripts/storage-enroll enroll ExternalSSD
+./scripts/storage-enroll enroll Fieldwork --device /dev/sdX1 --vault
+./scripts/storage-enroll enroll Photography --device /dev/sdY1 --public-uuid
+./scripts/storage-enroll list
+./scripts/storage-enroll unenroll Fieldwork
+```
+
+The example device paths are selection inputs only; never persist them. Exact CLI syntax may be refined; support help, preview/dry-run and explicit confirmation. Default host scope is all three personal machines; optionally accept a validated host allowlist. Enrollment must work for multiple logical names and require no manual per-host duplication.
+
+- Discover via distro `lsblk --json`, `blkid` and mount-table information; present filesystem UUID, type, label, size, transport and current mount state. Discovery is read-only. Require an unambiguous existing filesystem partition, explicit selection and confirmation. Resolve the real device again immediately before writing registration; reject root/boot/home/system/swap backing devices (including parent/mapper chains), ambiguous or duplicate UUIDs, conflicting logical names, unsupported filesystem types and foreign/busy mounts that need migration. Never format, partition, unlock, relabel, wipe or write to the selected filesystem.
+- Show a redacted registration preview: name, target, filesystem, host scope and identity storage mode. For a public repository recommend Vault mode when privacy is desired, with an explicit plaintext UUID option. UUIDs are identifiers, not credentials; serial numbers are unnecessary and should not be committed. Do not echo private identifiers into logs/diffs or command arguments in Vault mode.
+- Write the shared manifest atomically with a concurrency/stale-state check; refuse unrelated edits or overwrites. For Vault mode reuse `ansible/vault/secrets.vault` and its existing password handling, using a stable logical reference. Design a safe encrypted edit transaction (e.g. `ansible-vault edit` with a trusted editor workflow); do not create decrypted copies in the checkout, pass secrets via arguments, or persist plaintext temporary files. Use restrictive ephemeral files only if necessary, with cleanup on failure/interruption. Validate both manifest and Vault changes before publishing; avoid half-registration, preserve unrelated Vault keys, and document recovery if interrupted. Never commit or push automatically.
+- Re-enrolling the identical device/name/options is a no-op. Replacement with a different UUID requires an explicit, reviewed replacement operation and a safe unmount; never implicitly reassign a name. Unenroll removes only registration/configuration after confirmation; it never deletes data. Keep an audit of which hosts still need apply and safe cleanup; a disconnected host does not magically receive changes.
+- After enrollment, print review/commit and deployment instructions: inspect redacted diff, commit the manifest and optional encrypted ciphertext, distribute the change, then run `./scripts/apply HOST --check --diff` and `./scripts/apply HOST --skip-system-upgrade` on each personal machine. Verify the same physical drive appears at the same path on each. Do not require plugging it into every host to register it.
+- Test interactive selection, noninteractive preview, duplicate UUIDs, system disk rejection, invalid names/hosts, missing/ambiguous devices, stale device identity, unchanged re-enrollment, Vault failures, interrupted writes, and unenrollment without data loss using fixtures and mocked commands. Never run destructive tests on actual devices.
+
+## 6. User-space integration and cloud migration
+
+Add `home/storage.nix` (or a small `home/storage/` module) to the common desktop composition only; remove obsolete NAS symlink examples and leave HPC unchanged. Read public manifest data to expose paths, status helpers and backup policy; do not create mount anchors or use home.file symlinks for the actual storage directories.
+
+- Inspect pinned Home Manager OneDrive module at revision `b477e688fdb29844e805cc87dd2417875fbdb853` and the pinned client documentation. Preserve the existing `programs.onedrive.enable` configuration, avoid duplicate package/service ownership, and use the supported option/configuration for the local sync directory if available. Confirm the existing sync root, account state, monitor service and client migration requirements on each host. Do not automatically start a new sync against an empty directory or move existing data.
+- For Nextcloud discover existing client, account and sync root first. If absent and explicitly enabled, choose a compatible client under the existing distro/Nix ownership rules; verify pinned options and live desktop integration. Use the supported account/sync-root setup, preserve writable client state and authenticate manually. Do not use a Nix-built Qt plugin in distro Plasma, commit tokens, or automate account login. If no safe declarative path option exists, document the manual setup instead of rewriting mutable config.
+- Migration runbook: inventory and back up existing local sync data/config, stop the relevant sync service/client, confirm no pending changes, use the client's documented move/relink/resync procedure with owner approval, compare files and remote state, then resume and verify. No automatic deletion, mass resync or migration in activation. Keep old data until verification and rollback are complete.
+- Provide a read-only `storage status` command distinguishing unconfigured, absent, automount armed, mounted expected source, wrong source and inaccessible. Avoid triggering all network mounts from status, login, shell prompt or Home Manager activation.
+- Provide `storage require NAME` (with optional explicit mount attempt) for future storage-dependent scripts. Verify the actual filesystem and exact target, expected UUID or normalized network source and filesystem type, not just directory existence or an autofs entry. For vaulted identities, use a minimal Ansible-provisioned non-secret runtime identity/verification interface; never expose credentials or decrypted Vault content to Nix. If UUID privacy requires root-only metadata, design a narrowly scoped verification mechanism rather than leaking it or granting broad sudo. Verify ordinary-user access and expected writeability without destructive probing; explain the remaining race if media disappears after the check.
+- Provide safe eject instructions and preferably a `storage eject NAME` helper using distro/systemd operations with explicit authorization where required. Stop the automount trigger before unmounting to avoid immediate retrigger, refuse busy mounts, report failures and rearm safely for later use. Verify interaction with Plasma and reconnect; never force removal.
+- If feasible, add a single Storage Dolphin Places entry via a supported, non-destructive mechanism; preserve user bookmarks and distro Dolphin ownership. Do not require a graphical session for shell tools.
+
+## 7. Backup policy
+
+Generate a documented, machine-readable exclusion list and, if useful, a plain-text path list for future backup consumers. Default: exclude NAS, Research, OneDrive, Nextcloud, Archive, Backup and all enrolled portable drives from general home backups. Always exclude Backup from recursive source selection. Allow explicit per-location exceptions with a documented separate backup policy; cloud sync is not backup. Avoid walking automount points merely to generate exclusions.
+
+No new backup scheduler, repository, Borg/Restic service or destructive sync job. Document that generic rsync aliases are unchanged and that `--delete` requires source and destination validation. Future backup tools must apply the exclusion list explicitly and use the storage guard for both source and destination, verify expected mount identity after any mount attempt, and fail closed on absence or mismatch. Exclusions alone do not prevent writes to an unmounted destination. A preflight guard cannot guarantee the drive stays connected; design future jobs to handle I/O errors and avoid destructive operations after a failed check.
+
+## 8. Implementation sequence and expected files
+
+| Phase | Expected changes |
+| --- | --- |
+| 0. Discovery | Read-only host inventory and upstream version verification; establish actual sources, clients and existing data/mounts |
+| 1. Manifest | `storage/locations.json`, schema/validation, fixture and documented host defaults |
+| 2. Ansible | `ansible/tasks/storage.yml`, templates, `ansible/site.yml`, scoped inventory integration, remove obsolete disabled NAS examples |
+| 3. Enrollment | `scripts/storage-enroll`, helper tests, encrypted/public identity workflow |
+| 4. User integration | `home/storage.nix`, `home/common.nix`, targeted OneDrive/Nextcloud integration, status/require/eject helpers, exclusion policy |
+| 5. Documentation and validation | `docs/storage.md`, `docs/vault.md`, architecture/validation notes, README, static tests and CI fixtures |
+| 6. Live acceptance | Separately authorized deployment on a test host, then remaining personal hosts |
+
+Keep changes minimal and explicit; paths above are proposed, not pre-existing. No new dependency or lock update without justification. Do not edit the production Vault during implementation without the owner's separate authorization and trusted local access. Keep the feature branch free of real network endpoints or hardware identifiers unless explicitly approved for publication.
+
+## 9. Verification gates
+
+### Source and static/build verification
+
+- Inspect the actual target systemd, util-linux, udisks2, NFS client and supported filesystem tools; verify upstream semantics for automount/device timeouts, escaped units, network dependencies, and eject/rearm behavior. Inspect pinned Home Manager and cloud clients before selecting options.
+- Add focused tests (e.g. `scripts/test-storage.py`, `scripts/test-storage-enroll.py`) to `scripts/check-static`; cover schema, host selection, safe paths, fixture identities, generated unit names/options, secret redaction, check mode, non-triggering status, wrong source and autofs-only guard rejection. Use synthetic values only.
+- Exercise Ansible with the existing integration inventory and synthetic `ansible_vault_file`; make storage fixture inputs explicit so CI does not attempt production mounts. Test enabled/disabled cases without requiring a real NAS or portable drive. Add disposable loopback filesystem or isolated VM tests where feasible; do not assume generic CI can mount filesystems. Verify unit syntax with systemd-analyze verify in an appropriate environment.
+- Run `git diff --check`, `nix fmt -- --ci`, `./scripts/check` (includes shell/static, YAML, Ansible lint/syntax and Nix flake checks), targeted storage tests, and host-scope assertions. Preserve `flake.lock`; confirm HPC has no storage module, units, packages or changes. Report all unrun checks.
+
+### Live acceptance (after separate authorization)
 
 | Scenario | Expected result |
 | --- | --- |
-| Move pointer between tiled or floating windows | Immediate focus; no recentering or automatic raise |
-| Meta+J/K and all four Meta+Arrow directions | Selected window gains focus; pointer centers once |
-| Alt+Tab / Meta+Ctrl+S | Final selected window receives focus and pointer; cancel does not cause unwanted warp |
-| Keyboard focus into overlapping window already containing pointer | Pointer centers as requested, without focus oscillation |
-| Numbered desktops, next/previous, Meta+Z and move-and-follow | Pointer centers on final focused window when one exists |
-| Empty desktop or no eligible window | No invalid warp or error |
-| Rapid repeated navigation | Final focus and pointer agree; no stale warps or loops |
-| Multiple monitors and mixed scaling | Correct target center in compositor coordinates; no unintended output switch |
-| Click, drag, resize, menus, launchers, pinentry, lock/unlock | Normal interaction; no unsolicited recentering or focus theft |
-| Fresh login and repeated activation | Settings persist; no duplicate shortcuts or script instances |
-| Existing layouts, shortcuts, window rules and desktop history | No regression |
+| Fresh host, no NAS or portable drive | Boot/login succeeds; protected placeholders; no writes to root filesystem via unavailable paths |
+| NAS and Research reachable | Access triggers correct direct network mount; permissions and actual source verified |
+| Network unavailable before access | Bounded mount attempt as configured; no writable fallback; no boot dependency |
+| Network loss after mount | Behavior documented for hard NFS; no false success or fallback; recovery verified |
+| Enrolled drive absent/present/reconnected | Same logical path and expected UUID; access works after reconnect; no duplicate KDE mount |
+| Same enrolled drive on all three hosts | One global registration; same name and UUID, correct per-filesystem access |
+| Arbitrary USB device | Default Kubuntu/udisks2 automount unchanged; /mnt remains usable |
+| Wrong UUID, foreign mount, symlink or nonempty anchor | Provisioning/guard refuses safely; existing data untouched |
+| Safe eject and busy drive | Clean unmount/rearm; busy drive rejected without force |
+| Cloud migration | Existing account/client state retained; actual local sync and remote consistency verified |
+| Backup guard | Absent, wrong or autofs-only source rejected; correct source accepted; exclusions explicit |
+| Repeat apply / check mode / home-only | Convergent, no unexpected restarts, no writes in check mode, no writable substitute in home-only |
+| Reboot, suspend/resume and fresh login | No new failures or boot delays; expected mount and desktop behavior |
 
-Test on all three desktop hosts where available; record unavailable hardware/session checks as unverified. CI and mocked tests cannot certify actual compositor input behavior.
+Use `findmnt`, `lsblk`, `systemctl status`, `journalctl`, normal-user access tests and `./scripts/check-kubuntu` on real hosts. Test with disposable data and a noncritical drive before using real research/backup media. Run full apply twice and expect no changes on the second run within the existing apt cache interval. CI and mocks cannot certify physical hotplug, network outage behavior, or live cloud sync.
 
-## Rollback and completion
+## 10. Open inputs and rollback
 
-Record previous effective values before activation. Revert the feature commit or restore the previous Home Manager generation; because overrideConfig=false can retain removed KConfig keys, explicitly restore prior focus policy/delay/raise values and disable any new script plugin if needed. Remove only the feature's managed script link if still present, then log out/in. Verify normal focus and navigation. Do not alter native KWin packages.
+Before enabling real mounts, obtain NAS NFS export and version, Research protocol/source and authentication requirements, Archive/Backup per-host backend assignments, actual filesystem UUID/type and ownership requirements, current cloud sync roots/client state, and any existing mount/fstab/udisks rules. Collect these on trusted hosts; use Vault references or local configuration for private values. Confirm the proposed defaults above where they affect real data. A plan and disabled schema can proceed without guessing any of these inputs; enabling a location cannot.
 
-Review the final diff, report executed and unexecuted checks, document compatibility evidence and any residual limitations. No merge or live deployment without separate authorization.
+Rollback is split by ownership: stop sync clients and restore previous client configuration/data paths using the documented migration rollback; safely stop feature-owned automounts, unmount only after confirming no users, and remove only feature-managed units/rules/credentials after review. Preserve all data and unrelated mounts. Restore previous Home Manager generation as needed; it does not revert Ansible/systemd changes. Revert manifest/registration changes and restore prior encrypted Vault ciphertext if applicable, then apply the reviewed prior configuration. Never delete nonempty anchors or force unmount. Verify ordinary USB handling, old paths and client state before declaring rollback complete.
 
-
-## Execution record — Phase 2 feasibility gate (2026-12-22)
-
-Owner authorized implementation on this feature branch at `9a176245f882c96b301b9ef3f7431b43ee73712b`, using plan blob `b80718d0c1c4093425ade753d5ea40a60f88cf36`. Merge and live deployment remain unauthorized. The original scope above is unchanged.
-
-### Implementation checklist
-
-| Step | Status | Evidence |
-| --- | --- | --- |
-| 1. Verify native configuration | VERIFIED | Source-level verification only: KWin v6.6.4 schema, focus timer, pointer-enter logic and pinned plasma-manager writer inspected. No generated configuration or live settings tested. |
-| 2. Establish compositor-level pointer movement | BLOCKED | Native action exists, but activation origin is not exposed by the scripting API; reliable event discrimination, final-target handling and runtime guards cannot be proven. |
-| 3. Declarative integration and documentation | PENDING | Do not integrate a partial feature before resolving the feasibility gate. |
-| Static/build verification and host scope | PENDING | No feature source changes to verify. |
-| Live acceptance and rollback verification | BLOCKED | No target Wayland session available; deployment not authorized. |
-| Final review | PENDING | Feature implementation has not proceeded. |
-
-### Source inspection evidence
-
-- Ubuntu Resolute archive lists `kwin-wayland` 4:6.6.4-0ubuntu1 ([package](https://packages.ubuntu.com/resolute/kwin-wayland)); actual installed versions and downstream patches on the three hosts remain unverified.
-- [KWin v6.6.4 schema](https://github.com/KDE/kwin/blob/v6.6.4/src/kwin.kcfg#L87-L154), [pointer-enter logic](https://github.com/KDE/kwin/blob/v6.6.4/src/window.cpp#L2878-L2899), and [focus timer](https://github.com/KDE/kwin/blob/v6.6.4/src/workspace.cpp#L1640-L1658) confirm the proposed Windows keys and zero intentional delay. Preserve ClickRaise, focus-stealing prevention, SeparateScreenFocus and ActiveMouseScreen.
-- Pinned plasma-manager [KWin module](https://github.com/nix-community/plasma-manager/blob/a19a2a029fa180911bd89c554dca1616e10f4c1d/modules/kwin.nix) has no equivalent dedicated window focus-policy option. Its [config writer](https://github.com/nix-community/plasma-manager/blob/a19a2a029fa180911bd89c554dca1616e10f4c1d/script/write_config.py#L106-L139) serializes strings, integers and lowercase booleans. Use the existing raw KConfig group if integration is subsequently approved.
-- KWin [Zoom action](https://github.com/KDE/kwin/blob/v6.6.4/src/plugins/zoom/zoom.cpp#L114-L125) registers MoveMouseToFocus (Meta+F5), and [implementation](https://github.com/KDE/kwin/blob/v6.6.4/src/plugins/zoom/zoom.cpp#L548-L555) uses the current active window's frame center. [PlatformCursor](https://github.com/KDE/kwin/blob/v6.6.4/src/plugins/qpa/platformcursor.cpp#L24-L32) forwards QCursor positioning to the compositor pointer warp. This is source evidence, not a successful live warp.
-- [KGlobalAccel component](https://github.com/KDE/kglobalacceld/blob/v6.6.4/src/component.h#L154-L176) exposes invokeShortcut. Candidate on-host invocation: `qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut MoveMouseToFocus`. Actual service registration, action availability and warp behavior NOT RUN. [Bug 522070](https://bugs.kde.org/show_bug.cgi?id=522070) documents the 6.7 Zoom-related regression and core relocation fix; this does not certify 6.6 behavior. Bug 514884 was not accessible during this inspection.
-- [Workspace wrapper](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/workspace_wrapper.h#L30-L151) exposes read-only cursorPos and windowActivated(window), cursorPosChanged(), currentDesktopChanged(previous), but no activation-origin parameter or raw input event stream. [Wrapper implementation](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/workspace_wrapper.cpp#L39-L60) forwards the native signals. [Activation](https://github.com/KDE/kwin/blob/v6.6.4/src/activation.cpp#L223-L272) emits the same windowActivated signal without cause. A stationary mouse click and keyboard activation can produce the same observations; a taskbar click can activate a window outside the pointer. A geometry-only guard misses overlapping keyboard targets. The native [pointer input](https://github.com/KDE/kwin/blob/v6.6.4/src/pointer_input.cpp#L255-L323) handles button and motion events internally, but the inspected scripting wrapper does not expose them. Zero-delay focus is still scheduled by a timer. The [script D-Bus call](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/scripting.cpp#L349-L358) is asynchronous and the native action resolves the active window at execution, so stale requests are a potential race.
-- [TabBox accept](https://github.com/KDE/kwin/blob/v6.6.4/src/tabbox/tabbox.cpp#L966-L991) activates the selected client after closing the switcher; this is not a script-visible keyboard-origin guarantee. Actual ordering and cancel behavior remain untested.
-- Pinned [Nixpkgs Krohnkite recipe](https://github.com/NixOS/nixpkgs/blob/0239e8531fa85b5e6c75eb4bac462c20a9aae230/pkgs/kde/third-party/krohnkite/default.nix) confirms 0.9.11.1. The Codeberg tag and tree could not be accessed, so its pointer implementation is unverified. The current-version documentation correction is deferred with step 3; historical version references should remain historical.
-
-### Verification record
-
-| Check | Expected | Actual | Result |
-| --- | --- | --- | --- |
-| Source schema and serialization review | Exact Windows keys and values supported | Confirmed from pinned upstream source | PASS |
-| Source review of pointer action and Wayland path | Compositor-native center operation | Found; runtime availability not established | PASS (source only) |
-| Activation-cause discrimination | Distinguish mouse and keyboard even at identical cursor positions | Inspected interface lacks cause; geometry and motion heuristics cannot guarantee the contract | BLOCKED |
-| Krohnkite pinned source inspection | Determine existing pointer support | Codeberg source inaccessible; recipe version confirmed only | BLOCKED |
-| `nix fmt -- --ci`, `git diff --check`, `./scripts/check` | All pass; lock unchanged | NOT RUN; connector does not execute repository commands | NOT RUN |
-| Targeted KConfig evaluation and all-host scope | Three desktop hosts only, HPC excluded | No feature configuration integrated | NOT RUN |
-| `dpkg-query -W kwin-wayland`, `qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut MoveMouseToFocus` | Confirm actual installed version and native action behavior | No live Wayland session; action moves the pointer if available, so run only as an explicitly approved interactive diagnostic | NOT RUN |
-| All live acceptance scenarios above, `scripts/check-kubuntu`, `journalctl --user -b` and rollback | Expected behavior on target hardware | No deployment or live tests authorized or executed | NOT RUN |
-
-No acceptance criterion is claimed to pass from source inspection alone. No implementation code, dependency, lock, CI, shortcut, Ansible or HPC change has been made. The only change in this execution record is this plan documentation.
-
-### Decision and alternatives (not approved)
-
-Stop at the feasibility gate. The approved semantics cannot be guaranteed by the inspected focus/position-only scripting interface. No geometry-only or time-window heuristic is accepted as an exact implementation.
-
-1. Preserve exact scope: obtain a supported compositor-level activation-origin/keyboard-navigation hook, or evidence of an existing supported API that provides equivalent guarantees, and validate on a separately authorized Wayland test session. No compiled extension, native runtime replacement or privileged workaround is authorized.
-2. Explicitly amend scope to native immediate focus-follows-mouse only; keep manual MoveMouseToFocus as an optional existing shortcut. This is a reduced feature, not the approved full behavior.
-3. Explicitly amend scope to selected keyboard navigation integrations with known origins, accepting that other activation paths will not automatically center. Requires reviewing the existing shortcuts/scripts and validating the native action on the target. No duplicate shortcut registration or silent scope reduction.
-
-These alternatives have been assessed from source only, not runtime-tested. Await owner decision before further feature changes. Final outcome: BLOCKED.
-
-
-## Execution record — Option A continuation (2026-12-22)
-
-Owner selected continued full-scope feasibility investigation at `470b5ab3425066328dc99c10f86217d20811141a`. The approved behavior, runtime ownership, dependency restrictions, and acceptance criteria remain unchanged. No merge or deployment is authorized.
-
-### Additional source evidence
-
-- The archived [initial KDE bug 514884 report](https://www.mail-archive.com/kde-bugs-dist%40kde.org/msg1134542.html) and [January](https://mail-archive.com/kde-bugs-dist%40kde.org/msg1134857.html) and [April 2026](https://www.mail-archive.com/kde-bugs-dist%40kde.org/msg1165906.html) comments describe the same missing automatic keyboard-origin pointer-centering feature. The direct Bugzilla page remained inaccessible; the archive does not establish its current status. The [2023 fork-stable change](https://www.mail-archive.com/kde-doc-english%40kde.org/msg23936.html) added MouseFollowsFocus via native C++ changes, not a supported option in v6.6.4. Replacing or patching the distro compositor is outside scope.
-- Upstream [bug 522070](https://bugs.kde.org/show_bug.cgi?id=522070) is resolved fixed: the action was moved out of the Zoom effect in master and Plasma/6.7. This repairs action availability, not automatic activation-origin handling. At inspected upstream master `b7ae169f16711eaee47f8b644d6ace004fd2803d`, the [schema](https://github.com/KDE/kwin/blob/b7ae169f16711eaee47f8b644d6ace004fd2803d/src/kwin.kcfg) still has no MouseFollowsFocus entry, the [workspace wrapper](https://github.com/KDE/kwin/blob/b7ae169f16711eaee47f8b644d6ace004fd2803d/src/scripting/workspace_wrapper.h) still exposes windowActivated(window) without cause and cursorPos read-only, and [useractions.cpp](https://github.com/KDE/kwin/blob/b7ae169f16711eaee47f8b644d6ace004fd2803d/src/useractions.cpp) registers MoveMouseToFocus in core. No evidence that upgrading alone solves the approved behavior; no upgrade proposed.
-- In v6.6.4, [InputRedirection](https://github.com/KDE/kwin/blob/v6.6.4/src/input.h#L185-L245) has internal last-input-handler, key, button and modifier information, but the inspected [JS/QML script exports](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/scripting.cpp) do not expose that object. The [KWin D-Bus interface](https://github.com/KDE/kwin/blob/v6.6.4/src/dbusinterface.h#L40-L102) likewise provides no activation-origin API. [QML DBusCall](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/dbuscall.h) is an asynchronous method-call wrapper, not an input event subscription.
-- [Scripted effects](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/scriptedeffect.cpp#L256-L300) expose the effects handler. [EffectsHandler](https://github.com/KDE/kwin/blob/v6.6.4/src/effect/effecthandler.cpp#L225-L255) emits mouseChanged on position, button and modifier changes (event-driven in this source despite older documentation mentioning polling). It still forwards windowActivated without cause and lacks an exported general key-event/activation correlation hook. TabBox notifications do not supply a commit-origin field; input grabs would interfere with normal interaction. The effect JS globals also do not expose the ordinary script callDBus helper. Do not introduce an additional effect as a heuristic workaround.
-- [KGlobalAccel Component](https://github.com/KDE/kglobalacceld/blob/v6.6.4/src/component.h#L154-L176) exposes global shortcut pressed/repeated/released notifications with component, shortcut and timestamp, not activation origin or final target. [invokeShortcut](https://github.com/KDE/kglobalacceld/blob/v6.6.4/src/component.cpp#L185-L204) emits the same pressed event. Even a signal subscriber would not cover all keyboard-driven client activation or reliably identify the final target; replacing or duplicating shortcuts is not a full-scope solution.
-- Concrete counterexample, all v6.6.4: Plasma [Task.qml](https://github.com/KDE/plasma-desktop/blob/v6.6.4/applets/taskmanager/qml/Task.qml#L265-L268) keyboard handlers and [tap handler](https://github.com/KDE/plasma-desktop/blob/v6.6.4/applets/taskmanager/qml/Task.qml#L418-L422), plus [Meta+number activation](https://github.com/KDE/plasma-desktop/blob/v6.6.4/applets/taskmanager/qml/main.qml#L529-L539), converge on [TaskTools.activateTask](https://github.com/KDE/plasma-desktop/blob/v6.6.4/applets/taskmanager/qml/code/TaskTools.js). For an inactive ordinary task, [WaylandTasksModel::requestActivate](https://github.com/KDE/plasma-workspace/blob/v6.6.4/libtaskmanager/waylandtasksmodel.cpp#L1005-L1028) sends set_state(active, active). The [KWin protocol handler](https://github.com/KDE/kwin/blob/v6.6.4/src/wayland/plasmawindowmanagement.cpp#L695-L699) emits activeRequested(bool), and [Window](https://github.com/KDE/kwin/blob/v6.6.4/src/window.cpp#L1847-L1851) calls activateWindow(this, true). Neither request carries an input-origin argument. Keyboard and pointer paths must have different warp outcomes under this plan, but the script-visible activation has no causal information. Recent input, modifier state, geometry and shortcut timestamps cannot guarantee correct classification of delayed or interleaved requests.
-- Codeberg tag 0.9.11.1 remains inaccessible; bug 522070 reports Krohnkite's use of the native action, but is not evidence of the exact pinned implementation. No unverified mirror was substituted.
-
-### Continued feasibility verification
-
-| Check | Result | Evidence |
-| --- | --- | --- |
-| Native setting in deployed upstream version and inspected master | BLOCKED | No matching setting in either inspected schema. |
-| JS/QML activation-origin API | BLOCKED | Wrapper and exports lack causal metadata. |
-| Scripted effect alternative | BLOCKED | Extra pointer/modifier state is not activation origin; no complete keyboard hook. |
-| Global shortcut notification alternative | BLOCKED | No final target/origin guarantee or universal coverage. |
-| Task-manager activation counterexample | PASS (source analysis only) | Keyboard and pointer activation converge on the same origin-free protocol request. |
-| Pinned Krohnkite source | BLOCKED | Codeberg inaccessible. |
-| Native action availability, signal ordering, mixed scale, grabs and all live acceptance | NOT RUN | No target session available or deployment authorized. |
-| Static/build and generated configuration checks | NOT RUN | No feature source change; no repository execution through connector. |
-
-The previous implementation checklist remains unchanged: step 1 VERIFIED (source only), step 2 BLOCKED, step 3 and final/static checks PENDING, live acceptance BLOCKED. All live acceptance criteria remain unverified. No functional source, lock, dependency, shortcut, CI, Ansible or HPC change.
-
-### Decision
-
-Full scope remains blocked under the existing constraints. A supported upstream solution needs to preserve activation provenance through asynchronous requests (including task-manager activation), expose a committed target or implement the warp atomically in the compositor, and handle grabs, lock, modal and desktop-switch guards. A new native patch, alternate runtime, or narrowed feature is not authorized. The next viable full-scope path is evidence of a supported upstream implementation or API in a Kubuntu-provided KWin version, followed by separately authorized live validation. No upstream issue was filed or modified. No scope amendment requested or assumed. Final outcome: BLOCKED.
-
-## Owner-approved scope amendment — native focus follows mouse only (2026-12-22)
-
-The owner explicitly requested implementation of only focus follows mouse for now. This supersedes the earlier requirement to deliver automatic pointer centering in this implementation increment; the original requirements and feasibility findings remain above for future work. Merge and deployment remain unauthorized.
-
-- Implement native FocusFollowsMouse, DelayFocusInterval=0 and AutoRaise=false for the three desktop hosts. Preserve existing screen-focus settings, click-to-raise, focus-stealing prevention, shortcuts, rules and desktop history.
-- Defer all automatic pointer-centering requirements and associated script tests. Do not introduce any script, dependency, lock change, CI change or HPC configuration change. Do not use scripts/check-home-config.py.
-- Document behavior and rollback in README and architecture/validation notes. The current pinned Krohnkite recipe is 0.9.11.1; historical validation references remain unchanged.
-
-### Current implementation checklist
-
-| Step | Status | Evidence |
-| --- | --- | --- |
-| Native configuration compatibility | VERIFIED | Prior pinned-source inspection above. |
-| Native declarative integration | IMPLEMENTED — UNVERIFIED | Three keys added to existing shared Windows group; no other configuration changed. |
-| Automatic pointer centering | PENDING | Deferred by owner; prior feasibility blocker retained. |
-| Documentation | IMPLEMENTED — UNVERIFIED | README, architecture and validation notes updated. |
-| Static/build and targeted evaluation | PENDING | NOT RUN through connector; existing CI and developer commands below. |
-| Live acceptance and rollback | BLOCKED | No deployment authorized; no target session available. |
-
-### Verification and acceptance for this increment
-
-Source review confirms the shared desktop module is imported through home/common.nix for all three desktop hosts; bmrc-hpc uses a separate composition and imports only the desktop theme, not the shared desktop module. This is not a Nix evaluation. Run from repository root: nix fmt -- --ci; git diff --check; ./scripts/check. For each desktop host, inspect with nix eval --json .#homeConfigurations.HOST.config.programs.plasma.configFile.kwinrc.Windows (replace HOST); verify the three values and retained screen-focus keys. Verify HPC exclusion through its separate composition and existing flake checks. These commands are NOT RUN here. After separate deployment authorization, test hover focus without automatic raising, ordinary mouse interaction, existing keyboard navigation (without requiring centering), desktop switching, mixed-scale outputs, modal dialogs, fresh login and rollback on all available desktop hosts. All live acceptance remains NOT VERIFIED. No automatic pointer-centering acceptance is claimed. Final outcome for this increment: IMPLEMENTED BUT NOT FULLY VERIFIED.
+Review final diff and test evidence, record unresolved limitations and obtain separate approval before implementation, live deployment or merge.
