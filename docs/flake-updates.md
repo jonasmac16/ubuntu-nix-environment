@@ -2,7 +2,7 @@
 
 ## Configured-release CI (candidate implementation)
 
-Push/PR validation runs static Nix checks and a disposable official Ubuntu cloud-image guest per desktop profile. The guest image is selected from `kubuntu-settings.yml`, verified against signed checksums, and its OS identity is checked before installing and verifying `kubuntu-desktop`. The weekly latest-release workflow validates the exact candidate lock in the same guest matrix before creating a PR against `feat/kubuntu-release-tracking`, using a separate automation branch. The default-branch scheduler must call this workflow independently of the LTS update. No live Plasma or physical hardware claim is made. Actual CI execution and the default-branch orchestration remain pending.
+Push/PR validation runs static Nix checks and a disposable official Ubuntu cloud-image guest per desktop profile. The guest image is selected from `kubuntu-settings.yml`, verified against signed checksums, and its OS identity is checked before installing and verifying `kubuntu-desktop`. The weekly latest-release workflow validates the exact candidate lock in the same guest matrix before creating a PR against `feat/kubuntu-release-tracking`, using a separate automation branch. The default-branch scheduler calls this workflow independently of the LTS update. The LTS CI uses its own release settings and native runner, and retains its separate automation PR branch. No live Plasma or physical hardware claim is made. Initial CI runs have started; successful validation and weekly execution remain unverified.
 
 ## Historical LTS workflow description
 

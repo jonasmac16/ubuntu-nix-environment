@@ -23,6 +23,8 @@ environments. The HPC profile is not an Ansible inventory host.
 
 ## First deployment (Kubuntu)
 
+**Candidate only: do not deploy on production hosts until the configured-release validation gates in [PLAN.md](PLAN.md) and [docs/validation.md](docs/validation.md) are satisfied.**
+
 Start with a working desktop matching the version, codename and architecture in `kubuntu-settings.yml`, an administrator account named `jonas`, the matching local hostname and a tested fallback login (second admin account and TTY). For the retired Nix-Plasma setup, complete the [migration runbook](docs/kubuntu-migration.md) first.
 
 **Back up existing Bash startup files, GTK settings and KWin configuration before activation.** Managed files may be replaced without backups. Keep the Ansible Vault password available; see [vault usage](docs/vault.md).

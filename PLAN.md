@@ -288,7 +288,7 @@ Requirements:
 - **Future release iteration:** update version, release name and codename in the settings file; all consumers derive their active target from it.
 - **Repository role:** bootstrap, validate and provision workstation configuration on an already-installed matching Kubuntu OS.
 - **OS release upgrade:** external and administrator-controlled; not part of this branch.
-- **Current status:** implementation authorised; Step 1 target-VM verification deferred by owner; source implementation in progress. The configured release is not claimed compatible until acceptance criteria are evidenced.
+- **Current status:** implementation authorised; Source implementation committed; target VM, vendor/OEM and live desktop compatibility remain unverified. The configured release is not claimed compatible until acceptance criteria are evidenced.
 
 ## Implementation execution record
 
@@ -311,7 +311,7 @@ Requirements:
 | 5. Plasma and Home Manager | BLOCKED | Existing runtime ownership and pins preserved; live session and native plugin checks require target VM/hardware. |
 | 6. Tests and integration CI | IMPLEMENTED — UNVERIFIED | Fixture tests, signed release-image guest matrix and candidate-lock integration workflow added; no CI run verified. |
 | 7. Documentation | IMPLEMENTED — UNVERIFIED | Install, release iteration, ownership and historical evidence labels updated; live install not verified. |
-| 8. Dual-release CI maintenance | IN PROGRESS | Latest branch independent candidate-lock workflow added; default-branch scheduler and LTS CI still pending. |
+| 8. Dual-release CI maintenance | IMPLEMENTED — UNVERIFIED | Independent latest/LTS validation, default-branch weekly orchestration and separate candidate-lock PRs configured. Initial CI runs observed; weekly execution not run. |
 
 ### Step 1 verification record (2026-12-22)
 
@@ -349,3 +349,13 @@ systemctl status display-manager.service
 - NOT RUN: `bash scripts/check`, `bash scripts/ci-kubuntu-vm HOST` on a disposable Actions runner, weekly workflow, live desktop tests. No acceptance checkbox is marked passed.
 
 - Source review detected duplicated playbook sections introduced during automated text replacement; rebuilt the playbook from the inspected original with literal substitutions. Confirmed exactly two top-level plays and two pre-task sections by source inspection. YAML parsing, Ansible lint and execution remain NOT RUN.
+
+### Dual-release CI execution record
+
+- LTS CI-only commit: `0becf332060e8e5379b006ef12719ebbaa7a8c61` on `kubuntu`. Changed only CI workflows and their settings/loader; LTS deployment scripts, Ansible, Home Manager and lock remain unchanged. The LTS settings file is the CI release identity; the existing LTS runtime retains its historical fixed release guards under the owner-approved no-runtime-change boundary.
+- Feature source commit before this record: `84907a362a28d76b01919907675af69e56ab27a2`. The default branch's scheduled weekly workflow now independently calls the latest-release reusable workflow; LTS and latest candidate artifacts, target branches and automation PR branches are distinct. PR publication requires successful candidate validation and unchanged source HEAD. No automatic merge.
+- Observed feature CI run: https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/51028112234 — IN PROGRESS, static check and all three guest jobs started; no pass/fail conclusion available at inspection.
+- Observed LTS CI run: https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/51028182404 — IN PROGRESS, static check and integration settings job started; no pass/fail conclusion available at inspection.
+- Weekly workflow dispatch: NOT RUN. The connector can inspect runs but has no workflow-dispatch action. Run the default-branch Weekly flake lock update workflow manually in GitHub Actions or wait for its configured weekly schedule; verify both independent tracks and candidate PR targets. No dependency PR was created in this implementation session.
+- Acceptance status: all runtime and automated test acceptance criteria remain NOT VERIFIED or BLOCKED pending actual results. The historical IPU7 camera package mapping is explicitly blocked for the new target until official package, vendor suite and kernel/module ABI evidence is available. The feature is not safe to deploy on a production host yet.
+- Final outcome at inspection: PARTIALLY IMPLEMENTED. No changes to either `flake.lock`, Home Manager state version, desktop configuration or HPC runtime. No PR merged. No production host modified.

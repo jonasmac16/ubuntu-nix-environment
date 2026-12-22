@@ -12,7 +12,7 @@ load_kubuntu_settings() {
 }
 
 require_kubuntu_target() {
-  local ID= VERSION_ID= VERSION_CODENAME= UBUNTU_CODENAME=
+  local ID='' VERSION_ID='' VERSION_CODENAME='' UBUNTU_CODENAME=''
   load_kubuntu_settings || return 1
   # shellcheck disable=SC1091
   source /etc/os-release || return 1
