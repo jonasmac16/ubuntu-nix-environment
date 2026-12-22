@@ -604,3 +604,23 @@ No live test is claimed from static inspection or the isolated unit tests.
 - The Kubuntu integration settings-resolution job passed.
 - The separate `Apply Ansible on the configured LTS environment` job was still provisioning its disposable GitHub-hosted Ubuntu VM at last inspection. Its Ansible run is CI against a throwaway runner, not deployment to the owner's workstation. Its final result was not yet available when this record was updated.
 - No production host was touched. No merge or pull request was created.
+
+### Krohnkite minimum-size workaround
+
+The shared Plasma configuration adds a final KWin Window Rule with no
+window-class constraint (KWin's default match is Unimportant), window types
+`normal`, and `minsize=1,1` with `minsizerule=2` (Force). This is the
+declarative equivalent of Krohnkite's documented global minimum-geometry
+workaround, using the owner-requested non-zero 1 × 1 size. The pinned
+plasma-manager rule serializer emits the KWin `kwinrulesrc` entry; the
+upstream KWin schema defines `minsize` as a QSize and `minsizerule` as its
+rule mode.
+
+Sources:
+- [Krohnkite README — Setting Minimum Geometry Size](https://github.com/esjeon/krohnkite/blob/master/README.md)
+- [Pinned plasma-manager window-rules module](https://github.com/nix-community/plasma-manager/blob/a19a2a029fa180911bd89c554dca1616e10f4c1d/modules/window-rules.nix)
+- [KWin rulesettings.kcfg](https://github.com/KDE/kwin/blob/b7ae169f16711eaee47f8b644d6ace004fd2803d/src/rulesettings.kcfg)
+
+Status: IMPLEMENTED — UNVERIFIED. Nix evaluation and generated `kwinrulesrc`
+inspection have not yet been rerun. Live Krohnkite tile/resize behavior remains
+part of Kubuntu host acceptance.

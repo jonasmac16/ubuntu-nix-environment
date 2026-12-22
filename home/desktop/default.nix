@@ -158,6 +158,19 @@
           };
         };
       }
+      {
+        description = "Krohnkite: force minimum size for normal windows";
+        match = {
+          # Omitting window-class leaves KWin's class match set to
+          # Unimportant, applying this workaround to every normal window.
+          window-types = [ "normal" ];
+        };
+        apply.minsize = {
+          # QSize is serialized in KConfig as width,height.
+          value = "1,1";
+          apply = "force";
+        };
+      }
     ];
   };
 }

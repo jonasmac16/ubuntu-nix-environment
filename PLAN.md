@@ -189,3 +189,33 @@ The package build also runs the exact-interpreter import check, Python compilati
 ### Final outcome
 
 FAILED VERIFICATION. The declarative KDE helper and requested Vicinae launcher behavior are implemented in source but remain unverified. The required `scripts/check` CI step failed and the detailed diagnostic was unavailable through the connector. Native credential-paste privacy is BLOCKED. Live acceptance has not been performed. No merge, pull request or deployment has occurred.
+
+### Owner-approved follow-up — Krohnkite minimum-size rule (2026-12-22)
+
+The owner requested the Krohnkite global Window Rule workaround and specified
+that the forced minimum size must be `1 × 1` (not `0 × 0`). Added a final
+declarative Plasma Window Rule in `home/desktop/default.nix`:
+
+- Window class: Unimportant (the `window-class` matcher is omitted, allowing
+  KWin's default `UnimportantMatch`).
+- Window types: Normal Window.
+- Property: Minimum Size.
+- Mode: Force.
+- Value: `1,1` pixels.
+
+The rule uses the existing pinned plasma-manager `programs.plasma.window-rules`
+interface. Its serializer accepts scalar string values for KWin properties;
+KWin's pinned `rulesettings.kcfg` declares `minsize` as QSize and
+`minsizerule` as an integer rule mode. The generated KConfig serialization
+and actual tiling behavior still require Nix evaluation and live acceptance.
+
+Files changed by this follow-up:
+- `home/desktop/default.nix`: appended global normal-window forced minimum
+  size `1,1`.
+- `README.md`: documented declarative rule and equivalent manual UI steps.
+- `docs/validation.md`: recorded upstream/pinned-source evidence and remaining
+  validation.
+
+Status: IMPLEMENTED — UNVERIFIED. The existing CI failure #615 is unresolved;
+this follow-up has not been built or independently validated. No merge or
+deployment was performed.

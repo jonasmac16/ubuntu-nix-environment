@@ -145,6 +145,22 @@ explicit paste action only with awareness of this limitation.
 
 This feature has not been deployed or live-tested on the three workstations.
 
+
+### Krohnkite minimum-size workaround
+
+A global KWin Window Rule forces the minimum size of every normal window to
+`1 × 1` pixels. Its window-class match is left Unimportant, matching the
+Krohnkite recommendation while using a non-zero minimum so KWin never receives
+a zero-sized minimum geometry. The rule is declarative in
+`home/desktop/default.nix`; it does not change window classes, tiling layouts,
+or the existing focus policy.
+
+The equivalent manual setting is **System Settings → Window Management →
+Window Rules**: add a rule with Window class **Unimportant**, Window types
+**Normal Window**, then add **Minimum Size**, set its mode to **Force**, and
+set the dimensions to **1 × 1**. The Home Manager rule manages this globally,
+so do not add a duplicate manual rule.
+
 ## Updates and rollback
 
 For routine host updates, run `./scripts/update` as `jonas` from a clean `kubuntu` checkout. It verifies the branch is fast-forwardable, updates it from origin, then delegates once to `scripts/apply`. The full apply performs the conservative APT refresh, simulation and interactive upgrade using `apt-get --no-remove upgrade --with-new-pkgs`, followed by Ansible and the pinned Home Manager activation. The wrapper never performs a second package transaction. Held-back packages are left alone; reboot-required stops the deployment with status 75. It does not merge pending dependency PRs.
