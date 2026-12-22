@@ -1,0 +1,5 @@
+kubuntu:
+  version: "26.04"
+  release_name: "Resolute Raccoon"
+  ubuntu_codename: "resolute"
+  architecture: "amd64"

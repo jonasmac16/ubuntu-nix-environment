@@ -1,0 +1,189 @@
+---
+name: LTS Kubuntu integration
+on:
+  workflow_call:
+    inputs:
+      source_ref:
+        type: string
+        required: true
+      candidate_lock:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  settings:
+    runs-on: ubuntu-latest
+    outputs:
+      runner: ${{ steps.release.outputs.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source_ref }}
+          persist-credentials: false
+      - name: Resolve configured LTS runner
+        id: release
+        run: |
+          settings=$(python3 scripts/kubuntu-settings.py --format shell)
+          IFS=$'\t' read -r version name codename architecture _ <<<"$settings"
+          echo "runner=ubuntu-$version" >> "$GITHUB_OUTPUT"
+  kubuntu-integration:
+    name: Apply Ansible on the configured LTS environment
+    needs: settings
+    runs-on: ${{ needs.settings.outputs.runner }}
+    timeout-minutes: 180
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_ref }}
+          persist-credentials: false
+
+      - name: Download candidate flake.lock
+        if: inputs.candidate_lock
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: updated-flake-lock-lts
+          path: ${{ runner.temp }}/update-artifact
+
+      - name: Use the lock file that passed the Nix build
+        if: inputs.candidate_lock
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: cp "$RUNNER_TEMP/update-artifact/flake.lock" flake.lock
+
+      - name: Verify native runner identity before package changes
+        run: |
+          set -euo pipefail
+          settings=$(python3 scripts/kubuntu-settings.py --format shell)
+          IFS=$'\t' read -r version name codename architecture _ <<<"$settings"
+          . /etc/os-release
+          test "$ID" = ubuntu
+          test "$VERSION_ID" = "$version"
+          test "$VERSION_CODENAME" = "$codename"
+          test "$(dpkg --print-architecture)" = "$architecture"
+          printf 'LTS CI target: %s (%s), %s\n' "$version" "$name" "$codename"
+      - name: Fully update the configured Ubuntu VM and install Kubuntu desktop
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          set -euo pipefail
+          # Remove large preinstalled toolchains not used by this Kubuntu test.
+          sudo rm -rf /usr/share/dotnet /usr/local/share/powershell /opt/hostedtoolcache/CodeQL /usr/local/lib/android /usr/lib/mono
+          sudo apt-get clean
+          sudo apt-get update
+          sudo apt-get full-upgrade -y
+          echo "sddm shared/default-x-display-manager select sddm" | sudo debconf-set-selections
+          # Keep package post-install scripts from launching a greeter in this
+          # headless, disposable GitHub-hosted VM.
+          printf '%s\n' '#!/bin/sh' 'exit 101' | sudo tee /usr/sbin/policy-rc.d >/dev/null
+          sudo chmod 0755 /usr/sbin/policy-rc.d
+          sudo apt-get install -y kubuntu-desktop sddm
+          sudo dpkg-reconfigure -f noninteractive sddm
+          sudo rm -f /usr/sbin/policy-rc.d
+          sudo systemctl enable sddm.service NetworkManager.service
+          sudo systemctl start dbus.service NetworkManager.service
+          printf '/usr/bin/sddm\n' | sudo tee /etc/X11/default-display-manager >/dev/null
+          sudo systemctl daemon-reload
+          cat /etc/os-release
+          dpkg-query -W kubuntu-desktop plasma-workspace kwin-wayland sddm libqt6core6t64 libkf6coreaddons6
+          dpkg-query -W -f='${Status}\n' kubuntu-desktop | grep -q 'install ok installed'
+          df -h /
+
+      - name: Create isolated CI user and passwordless local privilege escalation
+        run: |
+          set -euo pipefail
+          sudo useradd --create-home --shell /bin/bash jonas
+          printf 'jonas ALL=(ALL) NOPASSWD:ALL\n' | sudo tee /etc/sudoers.d/90-jonas-ci >/dev/null
+          sudo chmod 0440 /etc/sudoers.d/90-jonas-ci
+          sudo visudo -cf /etc/sudoers.d/90-jonas-ci
+
+      - name: Install Nix for the integration run
+        uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31.11.2
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure read-only Cachix substituter
+        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: ubuntu-nix-environment
+          skipPush: true
+
+      - name: Prepare throwaway provisioning variables
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/kubuntu-ci-vars.yml" <<'EOF'
+          vault_ssh_hosts:
+            ci-dummy:
+              hostname: 192.0.2.10
+              user: ci-integration
+              port: 2222
+            ci-bmrc-one:
+              hostname: 192.0.2.11
+              user: ci-integration
+            ci-bmrc-two:
+              hostname: 192.0.2.12
+              user: ci-integration
+              port: 2223
+            ci-three-bmrc:
+              hostname: 192.0.2.13
+              user: ci-integration
+            ci-four-bmrc-test:
+              hostname: 192.0.2.14
+              user: ci-integration
+            ci-other:
+              hostname: bmrc.example.invalid
+              user: ci-integration
+          vault_home_wifi_ssid: "CI-Home-Network"
+          vault_home_wifi_password: "not-a-real-home-password"
+          vault_work_wifi_ssid: "CI-Work-Network"
+          vault_work_wifi_password: "not-a-real-work-password"
+          vault_anyconnect_gateway: "vpn.example.invalid"
+          vault_anyconnect_user_agent: "Kubuntu-Integration-Test"
+          vault_tailscale_authkey: ""
+          EOF
+          sudo install -o jonas -g jonas -d /home/jonas/ubuntu-nix-environment
+          # Keep the GitHub checkout runner-owned. Copy it into the CI user's
+          # home so every parent directory of the flake is traversable by Nix.
+          tar -C "$GITHUB_WORKSPACE" --exclude=.git --exclude=ansible/vault/secrets.vault -cf - . | sudo tar -xf - -C /home/jonas/ubuntu-nix-environment/
+          sudo chown -R jonas:jonas /home/jonas/ubuntu-nix-environment
+          sudo chown jonas:jonas "$RUNNER_TEMP/kubuntu-ci-vars.yml"
+          sudo chmod 0600 "$RUNNER_TEMP/kubuntu-ci-vars.yml"
+          sudo install -o jonas -g jonas -m 0600 \
+            "$RUNNER_TEMP/kubuntu-ci-vars.yml" /home/jonas/kubuntu-ci-vars.yml
+          if getent group nix-users >/dev/null; then
+            sudo usermod -aG nix-users jonas
+          fi
+
+      - name: Run the full Ansible playbook for each host profile
+        env:
+          NIX_CONFIG: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+        run: |
+          set -euo pipefail
+          repo=/home/jonas/ubuntu-nix-environment
+          cd "$repo"
+          nix_bin=/nix/var/nix/profiles/default/bin/nix
+          for host in workstation-orcrb laptop-xps laptop-xps-2in1; do
+            echo "::group::Ansible apply for $host"
+            sudo hostnamectl set-hostname "$host"
+            sudo -u jonas -H env \
+              HOME=/home/jonas USER=jonas LOGNAME=jonas \
+              PATH="/nix/var/nix/profiles/default/bin:/usr/bin:/bin" \
+              NIX_CONFIG="$NIX_CONFIG" \
+              "$nix_bin" develop --no-update-lock-file "path:$repo" --command \
+              ansible-playbook \
+                -i "$repo/.github/kubuntu-integration-inventory.yml" \
+                "$repo/ansible/site.yml" \
+                --limit "$host" \
+                -e "ansible_vault_file=/home/jonas/kubuntu-ci-vars.yml"
+            echo "::endgroup::"
+          done
+          # The GitHub checkout remains runner-owned for the PR action.
+
+      - name: Verify Kubuntu baseline after Ansible convergence
+        run: sudo bash scripts/check-kubuntu --preflight
+

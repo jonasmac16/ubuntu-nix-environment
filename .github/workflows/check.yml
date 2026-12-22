@@ -3,6 +3,7 @@ name: Native validation
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -47,3 +48,9 @@ jobs:
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: bash scripts/cache-home-manager-closures
+
+  kubuntu-integration:
+    uses: ./.github/workflows/lts-integration.yml
+    with:
+      source_ref: ${{ github.sha }}
+      candidate_lock: false
