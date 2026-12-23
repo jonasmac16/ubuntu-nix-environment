@@ -230,3 +230,19 @@ and full migration/activation remain pending. Do not deploy the incomplete
 feature branch.
 
 Run `python3 scripts/test-storage-enroll.py -v` for synthetic tests.
+
+### Explicit fstab adoption/migration candidate
+
+`storage/migration.py` adds a pure candidate preview and approval check
+for a single existing unambiguous source. Adoption retains the exact
+original fstab line and comments, including a recognized alias; it
+refuses policy differences instead of silently changing an active mount.
+Migration changes only the selected entry and refuses active old/new
+mounts, overlapping targets, system paths, bind/loop entries and Btrfs
+topology. The approval digest binds the exact original and candidate
+fstab bytes and observed mount targets; stale approvals are rejected.
+
+This is not yet a privileged migration command. The executor must verify
+actual mount identity, dependent services, unit ownership, safe anchors,
+distro validation, rollback and activation. No actual fstab is edited.
+Run `python3 scripts/test-storage-migration.py -v` for synthetic tests.
