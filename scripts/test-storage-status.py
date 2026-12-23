@@ -12,7 +12,7 @@ ROOT = '/home/test user/Storage'
 TARGET = ROOT + '/Archive'
 BACKEND = {'kind': 'internal', 'filesystem': 'ext4', 'source': 'fixture-uuid'}
 DEVICE = {'uuid': 'fixture-uuid', 'maj:min': '8:1', 'fstype': 'ext4'}
-MOUNT = Mount('42', '8:1', '/', TARGET, 'ext4', ('rw',))
+MOUNT = Mount('42', '8:1', '/', TARGET, 'ext4', ('rw',), '/dev/sda1')
 AUTOFS = Mount('41', '0:30', '/', TARGET, 'autofs', ('rw',))
 
 

@@ -199,9 +199,10 @@ mounts only. It checks exact target, filesystem type, unique UUID and
 major/minor identity, rejects bind subdirectory roots, checks access by
 directory descriptor and mount ID, then rechecks the mount table. It
 requires write access unless --read-only is explicitly requested.
-It never invokes mount, unmount, or a write probe. Vault references, NFS,
-Btrfs and sync roots fail closed until their runtime identity and
-migration interfaces are complete. Explicit mount attempts and safe
+It never invokes mount, unmount, or a write probe. Vault references and NFS/SMB/SSHFS can be verified against the root-owned
+runtime identity projection described below; absent or stale metadata
+fails closed. Btrfs and sync roots still fail closed until their
+verification interfaces are complete. Explicit mount attempts and safe
 eject are still pending. A mount can disappear or change after a check;
 the caller must handle I/O failures. Even explicit access can race a
 mount disappearing or block on a failing filesystem. No guarantee of
@@ -269,3 +270,23 @@ renderers and credential validation are implemented, but privileged
 credential publication and mount activation are not yet connected.
 Do not enable real shares until that implementation and its verification
 are complete. Nextcloud is explicitly deferred.
+
+### Runtime identity verification
+
+`storage/runtime_identity.py` defines a minimal non-secret projection
+for the selected host, bound to the SHA-256 of the public manifest.
+It contains only resolved endpoint strings and UUIDs for references,
+never credentials, and is intended for a root-owned 0644
+`/etc/unified-storage/identities.json` in a non-user-writable directory.
+The values are locally visible, like fstab and mountinfo; do not commit
+the file. The reader refuses stale, mismatched, insecure or malformed
+metadata. If absent, referenced sources remain unverified. The
+privileged publisher is still pending.
+
+The status/require commands now compare the exact mounted network
+source and filesystem type (NFS/NFS4, CIFS/SMB3, fuse.sshfs) against
+that projection, rejecting autofs-only and wrong/overlapping mounts.
+They conservatively reject non-root mountinfo roots and server
+aliases/referrals that do not match the configured source. Access
+checks still have a race with disconnect and can block on a failed
+network filesystem. No mount is attempted by status.

@@ -20,6 +20,7 @@ class Mount:
     target: str
     filesystem: str
     options: tuple
+    source: str = ""
 
 
 def unescape(value):
@@ -31,9 +32,9 @@ def parse_mounts(text):
     for line in text.splitlines():
         left, right = line.split(' - ', 1)
         fields = left.split()
-        fs = right.split()[0]
+        fs, source, _ = right.split(maxsplit=2)
         result.append(Mount(fields[0], fields[2], unescape(fields[3]),
-                            unescape(fields[4]), fs, tuple(fields[5].split(','))))
+                            unescape(fields[4]), fs, tuple(fields[5].split(',')), unescape(source)))
     return result
 
 
@@ -63,10 +64,26 @@ def classify(root, name, backend, mounts, devices):
     if len(actual) != 1:
         return 'wrong source', None
     mount = actual[0]
-    # Runtime identities for Vault references/NFS and Btrfs multi-device or
-    # subvolume verification are not yet provisioned. Never infer identity
-    # from a matching path or an fstab marker alone.
-    if backend['kind'] == 'nfs' or 'source' not in backend or backend['filesystem'] == 'btrfs':
+    # Never infer identity from a matching path or an fstab marker alone.
+    from manifest import NETWORK, ManifestError, network_source
+    if 'source' not in backend:
+        return 'identity unavailable', None
+    kind = backend['kind']
+    if kind in NETWORK:
+        expected_types = {'nfs': ('nfs', 'nfs4'), 'smb': ('cifs', 'smb3'),
+                          'sshfs': ('fuse.sshfs',)}
+        if mount.filesystem not in expected_types[kind] or mount.root != '/':
+            return 'wrong source', None
+        try:
+            source = network_source(kind, mount.source.removeprefix('sshfs#') if kind == 'sshfs'
+                                    else mount.source, name)
+            expected = network_source(kind, backend['source'], name)
+        except ManifestError:
+            return 'wrong source', None
+        if (source.casefold() != expected.casefold() if kind == 'smb' else source != expected):
+            return 'wrong source', None
+        return 'mounted expected source', mount
+    if backend['filesystem'] == 'btrfs':
         return 'identity unavailable', None
     filesystem = backend['filesystem']
     expected_type = 'ntfs3' if filesystem == 'ntfs' else filesystem
@@ -125,7 +142,8 @@ def require_location(root, name, backend, mounts, devices, writable=True,
 
 
 def main():
-    from manifest import ManifestError, load, validate
+    from manifest import ManifestError, load
+    from runtime_identity import read
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--manifest', required=True, type=Path)
@@ -141,7 +159,7 @@ def main():
         if (os.getuid() == 0 or socket.gethostname().split('.')[0] != args.host
                 or pwd.getpwuid(os.getuid()).pw_dir != args.home):
             raise ValueError('run as the configured personal account on the selected host')
-        effective = validate(load(args.manifest))[args.host]
+        effective = read(load(args.manifest), args.host)
         mounts = read_mounts()
         devices = read_devices() if any(b and b['kind'] in ('internal', 'portable')
                                         and 'source' in b for b in effective.values()) else []
