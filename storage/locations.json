@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "locations": {
+    "NAS": {
+      "backupExclude": true,
+      "backends": []
+    },
+    "Research": {
+      "backupExclude": true,
+      "backends": []
+    },
+    "OneDrive": {
+      "backupExclude": true,
+      "backends": []
+    },
+    "Nextcloud": {
+      "backupExclude": true,
+      "backends": []
+    },
+    "Archive": {
+      "backupExclude": true,
+      "backends": []
+    },
+    "Backup": {
+      "backupExclude": true,
+      "backends": []
+    },
+    "ExternalSSD": {
+      "backupExclude": true,
+      "backends": []
+    }
+  }
+}

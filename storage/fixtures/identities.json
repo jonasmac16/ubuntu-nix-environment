@@ -1,0 +1,5 @@
+{
+  "fixture-nas": "nas.example.invalid:/test export",
+  "fixture-archive": "archive.example.invalid:/test",
+  "fixture-portable": "ABCD-1234"
+}

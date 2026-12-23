@@ -214,3 +214,28 @@ Before enabling real mounts, obtain NAS NFS export and version, Research protoco
 Rollback is split by ownership: stop sync clients and restore previous client configuration/data paths using the documented migration rollback; safely stop feature-owned automounts, unmount only after confirming no users, and remove only feature-managed fstab entries/rules/credentials after review. Restore original adopted/migrated entries from the reviewed backup without clobbering unrelated subsequent administrator edits; validate fstab, reload systemd, restore prior mount state when safe and verify the actual source. Generated systemd units follow fstab; do not manually delete unrelated units. Preserve all data and unrelated mounts. Restore previous Home Manager generation as needed; it does not revert Ansible/systemd changes. Revert manifest/registration changes and restore prior encrypted Vault ciphertext if applicable, then apply the reviewed prior configuration. Never delete nonempty anchors or force unmount. Verify ordinary USB handling, old paths and client state before declaring rollback complete.
 
 Review final diff and test evidence, record unresolved limitations and obtain separate approval before implementation, live deployment or merge.
+
+## Execution record (2026-12-23)
+
+Approved implementation on `feat/unified-storage`. Starting HEAD
+`aa0db5f17badc1cb08d1043a2f586a199f41c787`; original plan blob `f2bfeedc4695a9356fd766ad68759212c3cf49b0`.
+Owner explicitly approved deferring physical host discovery and proceeding
+with synthetic fixtures and disabled defaults; no live deployment, device
+enrollment, cloud migration or production Vault changes authorized.
+
+| Step | Status | Evidence |
+| --- | --- | --- |
+| 0. Discovery | BLOCKED | Physical host inventory deferred by approved exception. Pinned source inspection: Home Manager b477e688fdb29844e805cc87dd2417875fbdb853, Nixpkgs 0239e8531fa85b5e6c75eb4bac462c20a9aae230, Ansible 14.6.0, ansible.posix 2.2.2 (release metadata), OneDrive 2.5.12. Actual target versions and runtime behavior not verified. |
+| 1. Manifest | IMPLEMENTED — UNVERIFIED | Versioned disabled manifest, pure validator, synthetic fixtures, focused tests and schema documentation. Local isolated Python 3.12.3 copy: seven unit tests passed, py_compile passed, synthetic findmnt parsing verified spaces and hash escaping. Exact committed blob identity and CI to be checked after publication. |
+| 2. Ansible | PENDING | No privileged provisioning yet. |
+| 3. Enrollment | PENDING | No device or Vault edits. |
+| 4. User integration | PENDING | Existing client unchanged. |
+| 5. Documentation and validation | PENDING | Initial schema documentation only; full static/build/integration checks pending. |
+| 6. Live acceptance | BLOCKED | Separate authorization and real Kubuntu hosts required. |
+
+Local isolated checks (not a full checkout): `python3 scripts/test-storage.py -v`
+and `python3 -m py_compile storage/manifest.py scripts/test-storage.py`.
+No Nix runtime available in that environment; `nix fmt -- --ci`,
+`./scripts/check`, flake evaluation and real-host checks NOT RUN locally.
+All live acceptance scenarios remain NOT VERIFIED. No production identities
+or credentials were used. No changes to flake.lock or HPC configuration.
