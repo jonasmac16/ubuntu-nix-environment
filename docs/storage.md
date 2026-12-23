@@ -80,8 +80,14 @@ directories with unexpected metadata, nonempty anchors, symlinks and
 mount conflicts are refused rather than repaired. A separately mounted
 home is allowed; autofs ancestry is refused. Check mode uses the same
 read-only preflight. No fstab edits or mount operations occur in this
-increment. Enabled backends are deliberately refused until the
-transaction/activation and migration workflows are implemented.
+increment. Enabled mount backends are deliberately refused until the
+transaction/activation and migration workflows are implemented. Explicitly
+assigned local sync backends can provision a real user-owned private
+sync root, either newly created or converted from an empty protected
+anchor. Existing safe user-owned sync directories are preserved without
+recursive metadata changes. Disabling a writable sync root refuses
+rather than changing its ownership or deleting data; review migration
+and cleanup separately.
 The home owner can rename entries in their home; these permissions protect
 against ordinary accidental writes, not a hostile local administrator.
 
@@ -129,8 +135,9 @@ client or creates the sync root. Resume the existing monitor only after
 checking remote/local consistency and verifying the actual client config.
 For rollback, stop the monitor and restore the reviewed previous client
 config/data and Home Manager generation; remove the local approval marker
-if migration is undone. The current incomplete Ansible implementation
-still refuses enabled backends, so do not enable or deploy this feature yet.
+if migration is undone. The current incomplete Ansible implementation supports local sync root
+provisioning but still refuses enabled mount backends. Do not enable or
+deploy this feature until the reviewed migration and verification gates pass.
 
 Upstream: [OneDrive 2.5.12 config](https://github.com/abraunegg/onedrive/blob/v2.5.12/config)
 and [usage](https://github.com/abraunegg/onedrive/blob/v2.5.12/docs/usage.md).

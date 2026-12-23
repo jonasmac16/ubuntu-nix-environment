@@ -1,7 +1,7 @@
-"""Protected directory provisioning for the disabled storage namespace.
+"""Protected directory provisioning for storage placeholders and local sync roots.
 
-No mount operations or fstab writes. Never repair existing metadata or follow
-symlinks. The local checkout and administrator are trusted; the home owner can
+No mount operations or fstab writes. Only empty protected anchors may be
+converted to explicitly enabled sync roots; never follow symlinks. The local checkout and administrator are trusted; the home owner can
 rename entries in their home, so this is protection against accidental writes,
 not a security boundary against a hostile local user.
 """
@@ -113,23 +113,76 @@ def create(parent, name, mode, owner, empty):
     require(inspect(parent, name, mode, owner, empty), 'new anchor disappeared')
 
 
-def provision(home_fd, home, names, check=False, read_mounts=mount_table, owner=(0, 0)):
-    """Create only missing root-owned placeholders; return whether changed.
+def sync_state(parent, name, owner, sync_owner):
+    """Inspect without repairing or traversing a mounted/symlinked path."""
+    try:
+        with directory(name, parent) as fd:
+            info = os.fstat(fd)
+            require(mount_id(fd) == mount_id(parent), 'unexpected mount at sync directory')
+            mode = stat.S_IMODE(info.st_mode)
+            identity = (info.st_uid, info.st_gid)
+            if identity == owner and mode == 0o555:
+                require(not os.listdir(fd), f'{name}: nonempty protected anchor; review manually')
+                return 'protected'
+            require(identity == sync_owner and mode & 0o700 == 0o700
+                    and not mode & 0o7022,
+                    f'{name}: existing sync directory has unexpected owner or mode; review manually')
+            return 'ready'
+    except FileNotFoundError:
+        return 'missing'
+
+
+def prepare_sync(parent, name, state, owner, sync_owner):
+    """Create or convert only an empty protected directory, never its data."""
+    require(sync_state(parent, name, owner, sync_owner) == state,
+            'sync directory changed since preflight')
+    if state == 'missing':
+        # Create a protected anchor first, then convert the verified empty
+        # directory by descriptor. A failure leaves a non-writable anchor.
+        create(parent, name, 0o555, owner, True)
+    with directory(name, parent) as fd:
+        info = os.fstat(fd)
+        require(mount_id(fd) == mount_id(parent)
+                and (info.st_uid, info.st_gid) == owner
+                and stat.S_IMODE(info.st_mode) == 0o555
+                and not os.listdir(fd), 'sync anchor changed; refusing conversion')
+        # Make it private while still root-owned, then transfer ownership.
+        # Never recursively modify metadata or touch existing sync data.
+        os.fchmod(fd, 0o700)
+        if owner != sync_owner:
+            os.fchown(fd, *sync_owner)
+        require((os.fstat(fd).st_uid, os.fstat(fd).st_gid) == sync_owner,
+                'sync ownership verification failed')
+    require(sync_state(parent, name, owner, sync_owner) == 'ready',
+            'sync directory verification failed')
+
+
+def provision(home_fd, home, names, check=False, read_mounts=mount_table, owner=(0, 0),
+              sync_names=(), sync_owner=None):
+    """Provision protected placeholders and explicitly enabled local sync roots.
 
     The caller supplies validated names and has already checked persistent
-    configuration. Check mode performs the same read-only preflight.
+    configuration. Check mode performs the same read-only preflight. No
+    sync client configuration, migration or monitor operation occurs here.
     """
     require(all(isinstance(n, str) and re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,63}', n)
                 for n in names) and len(names) == len(set(names)), 'unsafe storage names')
+    sync_names = set(sync_names)
+    require(sync_names <= set(names) and (not sync_names or sync_owner is not None),
+            'invalid sync directory selection')
     root = home + '/Storage'
     no_storage_mounts(root, read_mounts)
     exists = inspect(home_fd, 'Storage', 0o755, owner, False)
-    missing = list(names)
+    pending = {name: 'missing' for name in names}
     if exists:
         with directory('Storage', home_fd) as fd:
             require(mount_id(fd) == mount_id(home_fd), 'unexpected Storage mount')
-            missing = [n for n in names if not inspect(fd, n, 0o555, owner, True)]
-    changed = not exists or bool(missing)
+            for name in names:
+                if name in sync_names:
+                    pending[name] = sync_state(fd, name, owner, sync_owner)
+                else:
+                    pending[name] = 'ready' if inspect(fd, name, 0o555, owner, True) else 'missing'
+    changed = not exists or any(state != 'ready' for state in pending.values())
     if check or not changed:
         return changed
     no_storage_mounts(root, read_mounts)
@@ -137,9 +190,14 @@ def provision(home_fd, home, names, check=False, read_mounts=mount_table, owner=
         create(home_fd, 'Storage', 0o755, owner, False)
     with directory('Storage', home_fd) as fd:
         require(mount_id(fd) == mount_id(home_fd), 'unexpected Storage mount')
-        for name in missing:
+        for name, state in pending.items():
+            if state == 'ready':
+                continue
             no_storage_mounts(root, read_mounts)
-            create(fd, name, 0o555, owner, True)
+            if name in sync_names:
+                prepare_sync(fd, name, state, owner, sync_owner)
+            else:
+                create(fd, name, 0o555, owner, True)
     return changed
 
 
@@ -170,8 +228,9 @@ def main():
         account = pwd.getpwnam('jonas')
         require(account.pw_uid > 0 and account.pw_gid > 0, 'invalid personal account')
         effective = validate(load(args.manifest))[args.host]
-        require(all(backend is None for backend in effective.values()),
-                'enabled storage backend requires the completed provisioning and migration workflow')
+        require(all(backend is None or backend['kind'] == 'sync' for backend in effective.values()),
+                'enabled mount backend requires the completed provisioning and migration workflow')
+        sync_names = [name for name, backend in effective.items() if backend and backend['kind'] == 'sync']
         root = account.pw_dir + '/Storage'
         no_storage_mounts(root, mount_table)
         _, records = parse(Path('/etc/fstab').read_text())
@@ -179,7 +238,8 @@ def main():
                         for record in records), 'existing storage fstab entry; review before provisioning')
         check_units(account.pw_dir, list(effective))
         with account_home(account.pw_dir, account.pw_uid) as fd:
-            changed = provision(fd, account.pw_dir, list(effective), check=args.check)
+            changed = provision(fd, account.pw_dir, list(effective), check=args.check,
+                                sync_names=sync_names, sync_owner=(account.pw_uid, account.pw_gid))
         print(json.dumps({'changed': changed}))
     except (AnchorError, ManifestError, OSError, KeyError, subprocess.SubprocessError) as error:
         # Avoid exposing mount sources or secret identity values in logs.

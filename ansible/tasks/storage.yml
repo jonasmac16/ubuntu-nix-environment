@@ -1,7 +1,7 @@
 ---
-# The initial disabled namespace is safe to provision without identities.
-# Enabled backends fail closed until the mount transaction layer is complete.
-- name: Validate and provision protected disabled storage anchors
+# Protected anchors and explicitly assigned local sync roots need no identities.
+# Enabled mount backends fail closed until the transaction layer is complete.
+- name: Validate and provision protected storage anchors and local sync roots
   ansible.builtin.command:
     argv: >-
       {{ ['/usr/bin/python3', '-B', playbook_dir ~ '/../storage/anchors.py',
