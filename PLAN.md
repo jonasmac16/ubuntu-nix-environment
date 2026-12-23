@@ -226,8 +226,8 @@ enrollment, cloud migration or production Vault changes authorized.
 | Step | Status | Evidence |
 | --- | --- | --- |
 | 0. Discovery | BLOCKED | Physical host inventory deferred by approved exception. Pinned source inspection: Home Manager b477e688fdb29844e805cc87dd2417875fbdb853, Nixpkgs 0239e8531fa85b5e6c75eb4bac462c20a9aae230, Ansible 14.6.0, ansible.posix 2.2.2 (release metadata), OneDrive 2.5.12. Actual target versions and runtime behavior not verified. |
-| 1. Manifest | IMPLEMENTED — UNVERIFIED | Versioned disabled manifest, pure validator, synthetic fixtures, focused tests and schema documentation. Local isolated Python 3.12.3 copy: seven unit tests passed, py_compile passed, synthetic findmnt parsing verified spaces and hash escaping. Exact committed blob identity and CI to be checked after publication. |
-| 2. Ansible | PENDING | No privileged provisioning yet. |
+| 1. Manifest | IMPLEMENTED — UNVERIFIED | Versioned disabled manifest, pure validator, synthetic fixtures, focused tests and schema documentation. Local isolated Python 3.12.3 copy: seven unit tests passed, py_compile passed, synthetic findmnt parsing verified spaces and hash escaping. All five tested blobs matched the published Git tree. Commit d0213c0aca9418cd8f040567bfdf0423d2e185e1; CI run 51382664254 in progress. Flake-source evaluation remains pending. |
+| 2. Ansible | IN PROGRESS | Pure fstab candidate planner and renderer implemented; five focused fixture tests passed in isolated Python 3.12.3, py_compile passed; local util-linux 2.39.3 parsed generated synthetic candidate and systemd 255 escaped unit names. No privileged provisioning, adoption/migration transaction, or activation wired yet. |
 | 3. Enrollment | PENDING | No device or Vault edits. |
 | 4. User integration | PENDING | Existing client unchanged. |
 | 5. Documentation and validation | PENDING | Initial schema documentation only; full static/build/integration checks pending. |

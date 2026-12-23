@@ -46,3 +46,26 @@ services or cloud configuration on any host.
 General-home backup exclusions are relative to the home directory; Backup
 must always be excluded. No backup application is selected. The later
 storage guard must validate actual mounted identity, not merely existence.
+
+### Candidate planning (not provisioning)
+
+`storage/fstab.py` renders validated resolved backends and plans a candidate
+fstab in memory. Each owned entry has a preceding `# unified-storage: NAME`
+marker. Unrelated lines are preserved; an unmanaged source/target conflict
+requires explicit adoption or migration. An active owned mount cannot be
+changed or removed by this planner. The future privileged caller must
+cross-check distro findmnt parsing, resolve aliases and live identities,
+verify ownership/ancestry and foreign units, revalidate state, stage and
+verify the candidate, back up fstab, and manage systemd activation safely.
+This module alone does none of those operations.
+
+The provisional render policy uses nofail, a 30-second mount attempt
+timeout, a 5-second block-device timeout, hard NFS, and x-systemd.automount
+only for on-demand mounts. NTFS renders the explicit ntfs3 driver, pending
+target support verification; no silent driver fallback. The timeouts,
+driver, fsck policy and masks must be validated on the target before
+activation. They are not guarantees of bounded I/O on an already-mounted
+hard NFS share. No real mounts or fstab edits are performed by these tests.
+
+Run `python3 scripts/test-storage-fstab.py -v` in the pinned development
+shell on Linux (requires distro /usr/bin/systemd-escape).

@@ -2,6 +2,7 @@
 set -euo pipefail
 repo=$1
 python3 "$repo/scripts/test-storage.py"
+python3 "$repo/scripts/test-storage-fstab.py"
 python3 "$repo/scripts/test-deployment.py"
 python3 "$repo/scripts/test-system-upgrade.py"
 python3 "$repo/scripts/test-plasma-startup.py"
