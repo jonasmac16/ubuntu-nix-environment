@@ -192,7 +192,13 @@
               fixture = builtins.fromJSON (builtins.readFile ./storage/fixtures/locations.json);
               alternate = (homeFor host [ { unifiedStorage.manifest = fixture; } ]).config;
               enabled = host == "laptop-xps-2in1";
-              exclusions = builtins.fromJSON cfg.xdg.dataFile."unified-storage/backup-exclusions.json".text;
+              exclusionFile = cfg.xdg.dataFile."unified-storage/backup-exclusions.json";
+              exclusions = builtins.fromJSON exclusionFile.text;
+              expectedSettings = nixpkgs.lib.optionalAttrs enabled {
+                sync_dir = "/home/jonas/Storage/OneDrive";
+                resync = "false";
+                resync_auth = "false";
+              };
             in
             assert builtins.any (p: nixpkgs.lib.getName p == "storage") cfg.home.packages;
             assert cfg.programs.onedrive.enable;
@@ -203,15 +209,7 @@
             assert builtins.length exclusions.paths == 7;
             assert (alternate.xdg.configFile ? "onedrive/config") == enabled;
             assert (alternate.home.activation ? checkStorageOneDriveMigration) == enabled;
-            assert
-              if enabled then
-                alternate.programs.onedrive.settings == {
-                  sync_dir = "/home/jonas/Storage/OneDrive";
-                  resync = "false";
-                  resync_auth = "false";
-                }
-              else
-                alternate.programs.onedrive.settings == { };
+            assert alternate.programs.onedrive.settings == expectedSettings;
             pkgs.runCommand "storage-${host}-evaluation" { } "touch $out";
         }) hosts
         ++ [

@@ -273,3 +273,11 @@ done
 ./scripts/check
 git diff --check
 ```
+
+Diagnostic run [51400756566](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/51400756566)
+on a46375d8ebce362361c42308acdaf973f52e7074: targeted storage host scope
+and OneDrive settings Nix evaluation PASS (all four derivation paths);
+repository formatting step FAIL. Exact formatter diff unavailable through
+the connector. Simplified Nix expressions and multiline argument layout
+without changing validation or the manifest-driven design; formatter and
+evaluation must be rerun. No local nixfmt executable available.

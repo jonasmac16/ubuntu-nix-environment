@@ -8,31 +8,49 @@
 let
   manifest = config.unifiedStorage.manifest;
   locations = manifest.locations;
+  names = builtins.attrNames locations;
   personalHosts = [
     "workstation-orcrb"
     "laptop-xps"
     "laptop-xps-2in1"
   ];
-  selected = lib.filter (
-    backend: backend.hosts == "all-personal" || builtins.elem hostname backend.hosts
-  ) locations.OneDrive.backends;
+  forHost = backend: backend.hosts == "all-personal" || builtins.elem hostname backend.hosts;
+  selected = builtins.filter forHost locations.OneDrive.backends;
+  validName = name: builtins.match "[A-Za-z][A-Za-z0-9_-]{0,63}" name != null;
+  validHosts =
+    scope:
+    scope == "all-personal"
+    || (
+      builtins.isList scope
+      && scope != [ ]
+      && builtins.all (host: builtins.elem host personalHosts) scope
+    );
+  validOneDriveBackend =
+    backend: backend.kind == "sync" && backend.client == "onedrive" && validHosts backend.hosts;
   oneDriveConfigured =
     assert lib.assertMsg (builtins.length selected <= 1) "Overlapping OneDrive host assignments";
     builtins.any (backend: backend.kind == "sync" && backend.client == "onedrive") selected;
   manifestFile = pkgs.writeText "storage-locations.json" (builtins.toJSON manifest);
+  commandArgs = lib.escapeShellArgs [
+    "--manifest"
+    (toString manifestFile)
+    "--host"
+    hostname
+    "--home"
+    config.home.homeDirectory
+  ];
   storageCommand = pkgs.writeShellScriptBin "storage" ''
-    exec ${pkgs.python3}/bin/python3 -B ${../storage}/status.py ${lib.escapeShellArgs [
-      "--manifest"
-      (toString manifestFile)
-      "--host"
-      hostname
-      "--home"
-      config.home.homeDirectory
-    ]} "$@"
+    exec ${pkgs.python3}/bin/python3 -B ${../storage}/status.py ${commandArgs} "$@"
   '';
-  exclusions = map (name: "Storage/${name}") (
-    builtins.filter (name: locations.${name}.backupExclude) (builtins.attrNames locations)
-  );
+  migrationArgs = lib.escapeShellArgs [
+    hostname
+    config.home.homeDirectory
+    "${config.xdg.stateHome}/unified-storage/onedrive-migration-approved"
+    "${config.xdg.configHome}/onedrive/config"
+    (toString config.xdg.configFile."onedrive/config".source)
+  ];
+  excludedNames = builtins.filter (name: locations.${name}.backupExclude) names;
+  exclusions = map (name: "Storage/${name}") excludedNames;
 in
 {
   options.unifiedStorage.manifest = lib.mkOption {
@@ -49,25 +67,11 @@ in
         message = "Unsupported storage manifest version or host";
       }
       {
-        assertion = locations.Backup.backupExclude && builtins.all (
-          name: builtins.match "[A-Za-z][A-Za-z0-9_-]{0,63}" name != null
-        ) (builtins.attrNames locations);
+        assertion = locations.Backup.backupExclude && builtins.all validName names;
         message = "Invalid storage name or Backup exclusion";
       }
       {
-        assertion = builtins.all (
-          backend:
-          backend.kind == "sync"
-          && backend.client == "onedrive"
-          && (
-            backend.hosts == "all-personal"
-            || (
-              builtins.isList backend.hosts
-              && backend.hosts != [ ]
-              && builtins.all (host: builtins.elem host personalHosts) backend.hosts
-            )
-          )
-        ) locations.OneDrive.backends;
+        assertion = builtins.all validOneDriveBackend locations.OneDrive.backends;
         message = "Invalid OneDrive backend";
       }
     ];
@@ -82,14 +86,11 @@ in
     };
 
     home.activation = lib.mkIf oneDriveConfigured {
-      checkStorageOneDriveMigration = lib.hm.dag.entryBefore [ "checkLinkTargets" "writeBoundary" ] ''
-        ${pkgs.python3}/bin/python3 -B ${../storage/onedrive_guard.py} ${lib.escapeShellArgs [
-          hostname
-          config.home.homeDirectory
-          "${config.xdg.stateHome}/unified-storage/onedrive-migration-approved"
-          "${config.xdg.configHome}/onedrive/config"
-          (toString config.xdg.configFile."onedrive/config".source)
-        ]}
+      checkStorageOneDriveMigration = lib.hm.dag.entryBefore [
+        "checkLinkTargets"
+        "writeBoundary"
+      ] ''
+        ${pkgs.python3}/bin/python3 -B ${../storage/onedrive_guard.py} ${migrationArgs}
       '';
     };
 
