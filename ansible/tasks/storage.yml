@@ -1,0 +1,12 @@
+---
+# The initial disabled namespace is safe to provision without identities.
+# Enabled backends fail closed until the mount transaction layer is complete.
+- name: Validate and provision protected disabled storage anchors
+  ansible.builtin.command:
+    argv: >-
+      {{ ['/usr/bin/python3', '-B', playbook_dir ~ '/../storage/anchors.py',
+          '--manifest', playbook_dir ~ '/../storage/locations.json',
+          '--host', inventory_hostname] + (['--check'] if ansible_check_mode else []) }}
+  register: storage_anchor_result
+  changed_when: storage_anchor_result.rc == 0 and (storage_anchor_result.stdout | from_json).changed
+  check_mode: false

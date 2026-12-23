@@ -170,6 +170,12 @@ jobs:
           for host in workstation-orcrb laptop-xps laptop-xps-2in1; do
             echo "::group::Ansible apply for $host"
             sudo hostnamectl set-hostname "$host"
+            # Read-only preflight before the first apply; later hosts reuse the VM.
+            sudo /usr/bin/python3 -B "$repo/storage/anchors.py" \
+              --manifest "$repo/storage/locations.json" --host "$host" --check
+            if [[ $host == workstation-orcrb ]]; then
+              test ! -e /home/jonas/Storage
+            fi
             sudo -u jonas -H env \
               HOME=/home/jonas USER=jonas LOGNAME=jonas \
               PATH="/nix/var/nix/profiles/default/bin:/usr/bin:/bin" \
@@ -180,6 +186,14 @@ jobs:
                 "$repo/ansible/site.yml" \
                 --limit "$host" \
                 -e "ansible_vault_file=/home/jonas/kubuntu-ci-vars.yml"
+            test "$(stat -c %u:%g:%a /home/jonas/Storage)" = 0:0:755
+            for name in NAS Research OneDrive Nextcloud Archive Backup ExternalSSD; do
+              target="/home/jonas/Storage/$name"
+              test "$(stat -c %u:%g:%a "$target")" = 0:0:555
+              ! sudo -u jonas test -w "$target"
+            done
+            sudo /usr/bin/python3 -B "$repo/storage/anchors.py" \
+              --manifest "$repo/storage/locations.json" --host "$host" --check | grep -Fx '{"changed": false}'
             echo "::endgroup::"
           done
           # The GitHub checkout remains runner-owned for the PR action.

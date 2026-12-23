@@ -69,3 +69,48 @@ hard NFS share. No real mounts or fstab edits are performed by these tests.
 
 Run `python3 scripts/test-storage-fstab.py -v` in the pinned development
 shell on Linux (requires distro /usr/bin/systemd-escape).
+
+### Protected disabled namespace
+
+The desktop playbook imports `ansible/tasks/storage.yml` after Vault load.
+The initial implementation creates only missing root-owned directories
+(Storage 0755, disabled anchors 0555), after checking the selected local
+host, passwd account, mount table, fstab and systemd units. Existing
+directories with unexpected metadata, nonempty anchors, symlinks and
+mount conflicts are refused rather than repaired. A separately mounted
+home is allowed; autofs ancestry is refused. Check mode uses the same
+read-only preflight. No fstab edits or mount operations occur in this
+increment. Enabled backends are deliberately refused until the
+transaction/activation and migration workflows are implemented.
+The home owner can rename entries in their home; these permissions protect
+against ordinary accidental writes, not a hostile local administrator.
+
+Run `python3 scripts/test-storage-anchors.py -v` for disposable directory
+fixtures. CI also checks the disabled namespace on its throwaway VM.
+Do not deploy the incomplete feature branch to real machines.
+
+### OneDrive (abraunegg)
+
+The repository configuration file
+`home/applications/onedrive-abraunegg/config` is a migration template for
+the pinned 2.5.12 client. It uses `sync_dir = "~/Storage/OneDrive"` and
+explicitly disables automatic resync and resync authorization. It is not
+linked into the active configuration and does not start a monitor.
+The existing Home Manager package and Oxford OneDrive web app are retained.
+
+Before enabling the sync location on any host, inspect the current
+`onedrive --display-config` output locally (do not publish account details),
+the running monitor/service, existing sync root, pending changes and
+account state. Back up the client configuration/database and local data,
+stop the monitor, and obtain approval for the documented move/relink
+procedure. Merge the template settings into the existing writable
+`~/.config/onedrive/config` (or the actual client config directory) only
+after the new real user-owned directory is provisioned and verified.
+Preserve all other settings, account tokens, database and sync filters.
+Do not start a sync against an empty replacement directory or automatically
+invoke --resync. Use the pinned client's documented migration procedure
+and verify remote/local consistency before resuming. The template is
+not a migration or backup by itself.
+
+Upstream: [OneDrive 2.5.12 config](https://github.com/abraunegg/onedrive/blob/v2.5.12/config)
+and [usage](https://github.com/abraunegg/onedrive/blob/v2.5.12/docs/usage.md).
