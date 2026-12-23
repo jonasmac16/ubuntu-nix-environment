@@ -78,7 +78,14 @@ in
         family = "FiraCode Nerd Font Mono";
         size = 12;
       };
-      launcher_window.opacity = 0.98;
+      escape_key_behavior = "close_window";
+      close_on_focus_loss = true;
+      # Vicinae documents that close_on_focus_loss is ineffective with the
+      # default exclusive layer-shell keyboard interactivity.
+      launcher_window = {
+        opacity = 0.98;
+        layer_shell.keyboard_interactivity = "on_demand";
+      };
       providers."${extensionProvider}".preferences.rbwPath = "${pkgs.rbw}/bin/rbw";
       # The Wayland sensitive MIME hint is also recognized by Vicinae's own
       # clipboard service, which should not retain password-marked selections.
