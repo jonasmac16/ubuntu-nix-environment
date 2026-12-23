@@ -320,3 +320,16 @@ the fstab transaction, credential/runtime identity publication, safe
 anchors, locking and recovery. Distro generator option representation
 and actual mount/stop behavior still need target verification. Run
 `python3 -B scripts/test-storage-activation.py -v` for mocked tests.
+
+### Network fstab and activation transaction
+
+`storage/network_transaction.py` composes candidate publication and
+reviewed unit activation with stale-state checks, a read-only check
+mode, and rollback that stops only attempted units and restores the
+reviewed fstab snapshot. It retains the candidate if safe rollback
+cannot be verified (for example, a busy mount or subsequent administrator
+edit). Credential/runtime metadata publication, safe anchors, locking,
+package installation and full privileged preflight remain the caller's
+responsibility; this helper is not yet invoked by the playbook. Run
+`python3 -B scripts/test-storage-network-transaction.py -v` for disposable
+fstab and mocked systemd tests.
