@@ -267,7 +267,8 @@ See [network storage setup](storage-network.md) for the exact public
 manifest schema, encrypted Vault entries, server prerequisites, security
 policy, setup sequence, rotation and troubleshooting. The three protocol
 renderers and credential validation are implemented, but privileged
-credential publication and mount activation are not yet connected.
+credential publication and mount activation are not yet connected. Ansible
+now validates the runtime inputs in a read-only, no-log preflight.
 Do not enable real shares until that implementation and its verification
 are complete. Nextcloud is explicitly deferred.
 
@@ -290,3 +291,18 @@ They conservatively reject non-root mountinfo roots and server
 aliases/referrals that do not match the configured source. Access
 checks still have a race with disconnect and can block on a failed
 network filesystem. No mount is attempted by status.
+
+### Credential bundle staging
+
+`storage/credential_store.py` implements publication of a new complete
+0600 credential bundle in a trusted 0700 directory, with check mode,
+idempotence, and refusal of foreign or different existing files. It
+does not rotate or remove existing credentials. SSHFS keys are checked
+using distro ssh-keygen on anonymous Linux memory files (no persistent
+plaintext test file); host-key trust must still be established by the
+operator. The Ansible preflight passes runtime identity and credential
+mappings via stdin under no_log, validates the selected host and renders
+the candidate in memory, without writing credentials or mounting.
+The publication primitive is not yet connected to the privileged
+transaction. Run `python3 -B scripts/test-storage-credentials.py -v`
+for disposable fixtures including a generated test-only SSH key.

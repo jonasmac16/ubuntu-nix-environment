@@ -1,4 +1,19 @@
 ---
+- name: Validate runtime storage identities and credentials without logging secrets
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -B
+      - "{{ playbook_dir }}/../storage/preflight.py"
+      - --manifest
+      - "{{ playbook_dir }}/../storage/locations.json"
+      - --host
+      - "{{ inventory_hostname }}"
+    stdin: "{{ {'identities': storage_identities | default({}), 'credentials': storage_credentials | default({})} | to_json }}"
+  no_log: true
+  changed_when: false
+  check_mode: false
+
 # Protected anchors and explicitly assigned local sync roots need no identities.
 # Enabled mount backends fail closed until the transaction layer is complete.
 - name: Validate and provision protected storage anchors and local sync roots

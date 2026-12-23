@@ -2,8 +2,10 @@
 
 **Implementation status:** NFS, SMB3 and SSHFS manifest validation, fstab
 candidate rendering, credential serialization and migration preview are
-implemented. Privileged credential installation, fstab publication,
-systemd activation and live verification are not yet complete. The
+implemented. Read-only Ansible runtime validation and a root-only new credential
+bundle publication primitive are also implemented. Privileged transaction
+integration, credential rotation, fstab publication, systemd activation
+and live verification are not yet complete. The
 production manifest is disabled. Do not apply enabled examples yet.
 
 ## Ownership and prerequisites
@@ -160,6 +162,8 @@ Until the implementation is complete, use only synthetic fixtures:
 ```sh
 python3 -B scripts/test-storage.py -v
 python3 -B scripts/test-storage-network.py -v
+python3 -B scripts/test-storage-runtime.py -v
+python3 -B scripts/test-storage-credentials.py -v
 python3 -B scripts/test-storage-fstab.py -v
 python3 -B scripts/test-storage-migration.py -v
 ./scripts/check
@@ -180,8 +184,9 @@ and encrypted ciphertext, distribute to the intended hosts, and run
 `./scripts/apply "$(hostname -s)" --check --diff` before a reviewed full
 apply. Confirm no writable fallback when offline. Use the local
 `storage status`, `findmnt` and `systemctl status` for diagnostics;
-the current storage require command still fails closed for network
-identities. Never publish endpoint or credential details from logs.
+the storage require command checks exact network source/type against a
+root-owned runtime identity projection when available. Its privileged
+publisher is pending, so network identities still fail closed by default. Never publish endpoint or credential details from logs.
 
 ## 4. Rotation, removal and recovery
 
