@@ -114,3 +114,28 @@ not a migration or backup by itself.
 
 Upstream: [OneDrive 2.5.12 config](https://github.com/abraunegg/onedrive/blob/v2.5.12/config)
 and [usage](https://github.com/abraunegg/onedrive/blob/v2.5.12/docs/usage.md).
+
+### Atomic fstab publication primitive (not yet connected to apply)
+
+`storage/transaction.py` stages candidate bytes in the trusted fstab
+directory, invokes a required validation callback, checks the reviewed
+file identity/content for stale edits, retains a 0600 backup in a 0700
+directory, preserves the original UID/GID/mode and atomically replaces
+the file. A rollback must use the post-publication snapshot as its
+expected state, so later administrator edits are not overwritten.
+The helper is tested against disposable files only and does not reload
+systemd or mount/unmount anything. The privileged caller must provide
+serialization, trusted ancestry, mount-state revalidation, recovery
+reporting (including errors after rename), and distro candidate
+verification. Noncooperating external editors can race the last
+comparison and rename. Extended metadata such as ACLs/xattrs has not
+been validated; refuse unsupported metadata before live publication.
+
+Local util-linux 2.39.3 returned exit 1 with
+`unreachable on boot required source` for an absent synthetic UUID
+even with nofail. A synthetic NFS entry verified successfully without
+network access. Do not blanket-ignore findmnt errors; verify target
+semantics and distinguish only specifically expected missing devices.
+No actual /etc/fstab was modified.
+
+Run `python3 scripts/test-storage-transaction.py -v`.
