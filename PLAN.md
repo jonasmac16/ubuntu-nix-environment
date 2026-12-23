@@ -1,200 +1,221 @@
-# PLAN.md — Sway-like window focus and pointer navigation
+# PLAN.md — Desktop immediate paste (Klipper, Emojier and Vicinae/rbw)
 
 ## Status and scope
 
 - Base branch: `kubuntu`
-- Base commit: `0becf332060e8e5379b006ef12719ebbaa7a8c61`
-- Feature branch: `feat/sway-like-window-focus`
-- Owner approved the requirements and creation of this plan. Implementation, merge and live deployment are not yet authorized.
-- Replace the inherited root plan on this feature branch only.
+- Base commit: `d7f837f1fe18c6c5378b263fdad2256bd0016a96`
+- Feature branch: `feat/desktop-auto-paste`
+- Owner approved the requirements and creation of this feature branch and plan. Implementation was explicitly authorized on 2026-12-22; merge and live deployment remain separately unauthorized.
+- Replace the inherited root plan on this feature branch only; preserve the prior plan and history on kubuntu.
 
 ## Approved behavior
 
-1. Moving the pointer into a focusable window focuses it immediately, without an intentional delay or automatic raising.
-2. Non-pointer window navigation moves the pointer to the center of the newly focused window. This applies to all navigation, not just Krohnkite: directional and sequential focus, Alt+Tab, desktop switching, move-and-follow, and other explicit keyboard-driven activation.
-3. Ordinary mouse-driven focus must not recenter the pointer. Preserve normal click, drag, menu, launcher and modal-dialog interactions.
-4. Apply to workstation-orcrb, laptop-xps and laptop-xps-2in1; exclude bmrc-hpc.
-5. Do not use, modify, revive or add CI calls to scripts/check-home-config.py.
+1. Selecting an entry in KDE Klipper immediately pastes it into the intended application without an additional manual paste shortcut.
+2. Selecting an emoji in KDE Emojier closes the picker and pastes the selection into the intended application.
+3. Use vasi/kde-auto-paste for these two sources only. Retain its upstream Shift+Insert keyboard mechanism through the RemoteDesktop portal, including explicit first-use keyboard approval and persistent approval where supported.
+4. Independently enable or configure the existing Vicinae Bitwarden (rbw) "Paste to Frontmost App" functionality using native Vicinae and extension settings/options where available. Do not route Vicinae or credentials through kde-auto-paste, add Vicinae to its source detection, or introduce a new clipboard watcher or keyboard injection mechanism for Vicinae.
+5. Apply to workstation-orcrb, laptop-xps and laptop-xps-2in1; exclude bmrc-hpc.
+6. Preserve ordinary copy-only actions, clipboard privacy, existing shortcuts, window management and desktop ownership. Never auto-submit credentials or paste on ordinary clipboard changes.
 
 ## Repository findings
 
-- home/desktop/default.nix enables plasma-manager with overrideConfig=false and owns kwinrc Windows and Script-krohnkite settings. SeparateScreenFocus=true and ActiveMouseScreen=false are currently declared; preserve them unless source and runtime evidence establish a necessary change.
-- home/desktop/kwin/keybindings.nix binds KrohnkiteFocusNext/Prev to Meta+J/K and directional focus to Meta+Arrow. Alt+Tab and Meta+Ctrl+S use native Walk Through Windows. Preserve all bindings.
-- home/desktop/kwin/workspaces.nix owns virtual desktop profiles; desktop-auto-back-and-forth.nix and move-follow.nix implement additional desktop navigation. Do not duplicate their shortcut registration or history tracking.
-- home/desktop/extensions.nix installs Krohnkite as a data-only user KWin package from pkgs.kdePackages.krohnkite. The locked Nixpkgs revision 0239e8531fa85b5e6c75eb4bac462c20a9aae230 packages version 0.9.11.1; docs/validation.md still references 0.9.9.2. Verify and correct the relevant version note.
-- plasma-manager is pinned at a19a2a029fa180911bd89c554dca1616e10f4c1d.
-- AGENTS.md requires Kubuntu ownership of KWin, Plasma, Qt and KF6, and declarative user settings through Home Manager. No additional desktop runtime or native Nix plugin may be injected.
-- scripts/check runs supported static checks and nix flake check without changing flake.lock. The old snapshot diagnostic scripts/check-home-config.py is explicitly out of scope.
+- AGENTS.md defines Kubuntu 26.04 LTS (Resolute), distro-owned Plasma/KWin/Qt/KF6/portals and Home Manager ownership of user applications, declarative preferences and services. No additional Nix-built native extension may be loaded into distro Plasma; Panel Colorizer is the sole existing exception. A standalone Python process and data-only KWin JavaScript communicating over the session bus are compatible in principle, subject to runtime verification.
+- flake.nix composes all three desktop hosts through home/common.nix and home/desktop/default.nix. bmrc-hpc is separately composed and must not acquire the service, package or graphical dependencies.
+- home/desktop/default.nix enables plasma-manager with overrideConfig=false. The recently merged native focus policy is FocusFollowsMouse, DelayFocusInterval=0, AutoRaise=false, SeparateScreenFocus=true, ActiveMouseScreen=false. Preserve it; it makes correct destination tracking particularly important.
+- home/desktop/extensions.nix and flake.nix establish pinned data-only extension patterns. home/desktop/startup.nix owns a narrow Plasma environment exception and a distro qdbus shim; do not extend either to introduce new runtime paths.
+- home/desktop/vicinae.nix already enables the NixGL-wrapped Vicinae package, graphical-session.target user service, rbw, extension provider preference rbwPath, and clipboard preference ignorePasswords=true. Preserve the SSH agent setup and VICINAE_WL_COPY environment.
+- Vicinae is pinned at ed0e22a9e3466d5fb8020d53b408cbe2ec183184; vicinae-extensions at c27cc657ec6a16f24c8b202bfbd3d9c600fdf632.
+- patches/vicinae-bitwarden-sensitive-clipboard.patch changes copy actions to a single wl-copy --sensitive offer, passing credentials over stdin rather than command arguments. It deliberately avoids an intermediate unmarked offer. It does NOT change the native paste branch (Clipboard.paste(value)). Therefore copy privacy cannot be assumed to prove paste privacy.
+- scripts/check runs scripts/check-static in the pinned dev shell and nix flake check, with lock-file immutability and git diff --check. The flake builds all selected host configurations. scripts/check-kubuntu is the read-only on-host checker. Do not revive the deprecated configuration snapshot checks or scripts/check-home-config.py.
 
-## Implementation design and feasibility gate
+## Upstream findings and source pin
 
-### 1. Verify native configuration
+kde-auto-paste: https://github.com/vasi/kde-auto-paste
 
-Inspect the pinned plasma-manager KWin module and Kubuntu KWin 6.6 source (including the actual target package version where available). Confirm the serialization and semantics of FocusPolicy=FocusFollowsMouse, DelayFocusInterval=0 and AutoRaise=false in kwinrc [Windows]. Prefer supported native plasma-manager options when equivalent; otherwise use programs.plasma.configFile.kwinrc.Windows. Explicitly manage these values because overrideConfig=false preserves unspecified settings. Do not change click-to-raise or focus-stealing prevention without evidence and owner approval.
+Pinned vendored revision: 0bab93dfe231b79fb53ad913020de76e00473112. BSD-2-Clause license. The exact upstream revision is preserved under home/desktop/kde-auto-paste with provenance in UPSTREAM.md; no moving branch or login-time network fetch is used.
 
-### 2. Establish compositor-level pointer movement
+- [README](https://github.com/vasi/kde-auto-paste/blob/0bab93dfe231b79fb53ad913020de76e00473112/README.md): Plasma Wayland, dbus-python, PyGObject, first-use consent, Klipper and Emojier support.
+- [auto_paste.py](https://github.com/vasi/kde-auto-paste/blob/0bab93dfe231b79fb53ad913020de76e00473112/auto_paste.py): subscribes to org.kde.klipper /klipper clipboardHistoryUpdated; recognizes org.kde.plasmashell with localized Clipboard Popup caption and org.kde.plasma.emojier; uses asyncio and GLibEventLoop; handles one pending paste at a time. Waits for a non-source window, obtains keyboard permission, waits for the selected target to settle for 100 ms, sends Shift+Insert with 30 ms intervals and checks target identity before each event; releases held keys on interruption.
+- [support/focus.js](https://github.com/vasi/kde-auto-paste/blob/0bab93dfe231b79fb53ad913020de76e00473112/support/focus.js) and [support/kwin_scripts.py](https://github.com/vasi/kde-auto-paste/blob/0bab93dfe231b79fb53ad913020de76e00473112/support/kwin_scripts.py): load a data-only focus watcher through org.kde.KWin /Scripting and unload it on shutdown. The watcher reports window class, caption, identity and window flags to ca.vasilevsky.AutoPaste. Emojier uses a separate temporary close script.
+- [support/keyboard_portal.py](https://github.com/vasi/kde-auto-paste/blob/0bab93dfe231b79fb53ad913020de76e00473112/support/keyboard_portal.py): requests keyboard-only RemoteDesktop access, persist_mode=2, caches the restore token at `$XDG_CACHE_HOME/kde-auto-paste/restore_token` (default ~/.cache), writes it via a temporary file and atomic replacement, and handles portal session closure. Permission denial is a failure, not authorization to bypass the portal.
+- [install.py](https://github.com/vasi/kde-auto-paste/blob/0bab93dfe231b79fb53ad913020de76e00473112/install.py): imperatively writes auto-paste.service, PartOf=graphical-session.target, After=plasma-kwin_wayland.service plasma-plasmashell.service, WantedBy=plasma-workspace.target, Restart=on-failure, RestartSec=3. Do not run this installer.
 
-Prefer a supported native KWin mouse-follows-focus option if available in the deployed version and if it meets the approved semantics. Otherwise investigate a single data-only KWin script under home/desktop/kwin/ and import it from home/desktop/default.nix, following existing XDG package conventions.
+Vicinae/rbw pinned source:
+- [Extension manifest](https://github.com/vicinaehq/extensions/blob/c27cc657ec6a16f24c8b202bfbd3d9c600fdf632/extensions/bitwarden/package.json) exposes only rbwPath as an extension-level preference. There is no verified extension setting to make paste the default action.
+- [Browse Vault](https://github.com/vicinaehq/extensions/blob/c27cc657ec6a16f24c8b202bfbd3d9c600fdf632/extensions/bitwarden/src/browse-vault.tsx) already exposes a "Paste to Frontmost App" section with Paste Password, Paste Username and Paste TOTP Code. performAction(..., "paste") calls Clipboard.paste(value) then closeMainWindow(). The Copy to Clipboard section is currently first. Do not assume a native setting exists to reorder actions or set the default; investigate the pinned Vicinae application.
 
-Candidate mechanism: KWin's MoveMouseToFocus global action, invoked via its supported shortcut/D-Bus interface from the compositor integration. Verify the exact action identifier, invocation API, Wayland support, center geometry, activation timing and availability in KWin 6.6. Inspect pinned Krohnkite source for existing pointer support, but do not assume it exists or patch Krohnkite as the primary solution: the scope includes native and other script-driven navigation.
+## Implementation design and feasibility gates
 
-References for investigation:
-- https://invent.kde.org/plasma/kwin/-/tree/v6.6.0
-- https://github.com/NixOS/nixpkgs/blob/0239e8531fa85b5e6c75eb4bac462c20a9aae230/pkgs/kde/third-party/krohnkite/default.nix
-- https://codeberg.org/anametologin/Krohnkite
-- https://bugs.kde.org/show_bug.cgi?id=514884
-- https://bugs.kde.org/show_bug.cgi?id=522070 (reported regression in KWin 6.7; verify applicability, do not assume 6.6 is unaffected)
+### 1. Verify native interfaces and runtime compatibility
 
-Prove that the mechanism can distinguish pointer-driven focus from non-pointer navigation, or safely avoid warping when the pointer is already inside the selected window. The latter alone is insufficient if keyboard navigation must center a pointer already inside an overlapping target; explicitly test that case. Do not claim exact behavior if the scripting API cannot distinguish activation causes. Verify actual signal ordering and avoid focus oscillation, repeated warps, stale queued actions, and recentering on intermediate Alt+Tab selections. Do not add a focus delay to hide races.
+- Inspect the pinned Nixpkgs and Home Manager sources and the Kubuntu 26.04 packages/Plasma 6.6 interfaces. Verify the Python version, dbus-python, PyGObject including gi.events.GLibEventLoop and GLibUnix, GLib typelib availability and isolated runtime closure. Test imports with the exact interpreter used by the service.
+- Verify distro KWin's loadScript/unloadScript/run and windowActivated/activeWindow/internalId APIs, localized Klipper popup detection and clipboardHistoryUpdated behavior (including selecting the first/current item). Verify the KDE RemoteDesktop backend supports keyboard-only SelectDevices, Start, NotifyKeyboardKeysym and restoration on the actual Wayland session. Inspect portal versions and existing systemd targets, not guessed service names.
+- Check whether a package already exists at the pinned Nixpkgs revision. If appropriate, use it only after confirming equivalent upstream source, runtime and license. Otherwise package the exact approved source with a dedicated Nix Python environment and preserve support/ layout including JS assets. No pip install, mutable checkout, network fetch at login, global GI/Qt paths, sudo, ydotool, kdotool, uinput or replacement desktop stack.
+- Verify that focus follows mouse, Krohnkite and popup dismissal do not cause wrong-window paste. Upstream selects the first non-source window after the popup; it does not explicitly remember the pre-popup destination and waits without a timeout. It also relies on clipboard-history notifications while the source is focused. These are potential races, not proven guarantees. Verify cancellation, first-use permission dialog focus, changed clipboard contents, rapid selections, target closure, lock/logout and failure recovery. A delayed or wrong-window paste is not acceptable. If upstream cannot meet safe behavior, report the exact failure and propose a minimal upstream-compatible guard or alternative for owner approval before changing semantics.
+- Do not silently substitute Ctrl+V for Shift+Insert or promise universal app compatibility. Test terminal and GUI applications separately.
 
-For workspace changes, wait for the final valid active window on the destination desktop, not a stale or hidden window. Empty desktops should leave the pointer unchanged. Exclude desktop surfaces, docks, tooltips, menus and other non-window targets; handle legitimate floating windows and modal dialogs without breaking interaction. Avoid warping during pointer grabs, dragging, locking or interactive move/resize. Use compositor coordinates and verify mixed-scale multi-output behavior.
+### 2. Declarative kde-auto-paste integration
 
-If native support or the script API cannot reliably meet the approved semantics on Wayland, stop and report the blocker with tested alternatives and tradeoffs for owner approval. Do not silently narrow scope to Krohnkite, substitute X11 tools, introduce virtual input devices, privileged daemons, polling, or a compiled KWin extension. No new dependency or lock update without explicit justification and approval.
+- Prefer a native Home Manager module if one exists at the pin; otherwise add home/desktop/klipper-auto-paste.nix, imported by home/desktop/default.nix. Keep both Klipper and Emojier enabled. Do not change their global shortcuts, KConfig history settings or normal clipboard behavior.
+- Prefer the repository's existing explicit pinned non-flake input pattern for the upstream source (flake.nix plus the minimal corresponding flake.lock addition), or a fixed-output fetch in the dedicated module if that avoids unnecessary flake inputs. Record the choice, revision and hash. Only add the dependency needed for this feature; no unrelated lock refresh or stateVersion change.
+- Package the helper and its Python dependencies in a self-contained Nix closure, with JS assets available beside the support modules. Include the license and retain upstream provenance. Do not put Python/GLib paths into Plasma's global environment or modify the native extension startup script.
+- Declare one Home Manager systemd user unit (prefer upstream name auto-paste.service), mirroring verified Plasma startup and shutdown ordering. Use an absolute ExecStart pointing to the pinned interpreter and packaged entry point. Tie the service to the graphical session and Plasma workspace target, and ensure it is not started on HPC or non-Wayland sessions. Verify the exact Home Manager unit option syntax and target semantics. Use bounded failure handling; avoid repeated permission dialogs or restart storms. Ensure stop/restart/logout unloads the named KWin scripts and releases keys.
+- Do not invoke install.py, run systemctl enable from activation scripts, overwrite an unmanaged unit silently, or create a second instance. Check for an existing manual installation and document migration/recovery if present.
+- Portal approval must remain user-controlled. Keep the token in private writable cache, never Nix store, Git, logs or declarative settings. Verify permissions, revocation and behavior when a token expires, is absent or is rejected. No credentials or clipboard payloads in logs. No new system-level services or APT changes are expected; report any verified missing distro prerequisite before proposing a narrowly scoped Ansible change.
 
-### 3. Declarative integration
+### 3. Native Vicinae/rbw integration (independent of kde-auto-paste)
 
-- Make the smallest coherent change to the shared desktop module; keep the existing Windows settings and shortcuts unless a verified conflict requires a documented adjustment.
-- If a script is necessary, package only metadata and JS/QML assets through xdg.dataFile under kwin/scripts, enable its plugin through kwinrc, and preserve distro runtime ownership. Keep source reviewable and deterministic; use fail-closed checks for any necessary pinned-source patch.
-- Keep existing desktop history, window rules, layouts, launcher behavior and host profiles intact. No Ansible or HPC changes are expected.
-- Document behavior, limitations and recovery in README.md and relevant architecture/validation notes.
+- Inspect Vicinae at its pinned revision: settings schema, provider/action preferences, native Clipboard.paste implementation and Wayland backend, frontmost-window restoration, any native permission prompts and action ordering/shortcut support. Confirm exact preference keys and value types before adding settings to home/desktop/vicinae.nix. Do not invent a setting, update Vicinae or extension pins without approval, or change the extension's action code to emulate a nonexistent preference.
+- If an existing native setting enables or prioritizes "Paste to Frontmost App", use it declaratively, with explicit paste actions for password, username and TOTP and copy-only actions still available. If no setting is available, document the existing native actions and how to select them. Report the limitation if making paste the default is not possible with supported settings; do not implement a custom fallback.
+- Verify the existing Clipboard.paste path works on Kubuntu Wayland, restores the intended frontmost application (including the rbw unlock/pinentry flow), and never auto-submits. The existing sensitive-copy patch does not cover this path. Inspect whether native paste creates an unmarked clipboard offer, retains the secret in Klipper or Vicinae history, or exposes it in logs/arguments. Test with disposable dummy credentials, never a real vault secret. Preserve wl-copy --sensitive, VICINAE_WL_COPY, providers.clipboard.preferences.ignorePasswords and rbwPath. If the native paste path cannot meet the existing privacy boundary, stop that portion and report the blocker; do not bypass privacy with another injection or clipboard mechanism.
+- Do not connect Vicinae to kde-auto-paste, extend the helper's clipboard-source recognition, add new credential monitoring, or alter the existing sensitive-copy patch merely to force paste. Confirm no duplicate paste when both applications are running.
+
+### 4. Documentation and scope
+
+- Update README.md and relevant docs/validation.md or the existing desktop runbook with feature behavior, first-use portal consent, Shift+Insert limitations, service diagnostics, disable/revoke/rollback steps, native Vicinae action usage and any unsupported default-action setting.
+- Keep host-specific changes, Plasma settings, existing shortcuts, launcher behavior, native KDE binaries, SSH agent configuration and HPC composition unchanged unless a verified conflict is separately approved.
+- Review the diff for the smallest coherent change and document the exact pin, package/runtime choice and native Vicinae setting (if any).
 
 ## Validation
 
 ### Static and build checks
 
-Use nix fmt (or nix fmt -- --ci for checking), git diff --check and ./scripts/check. Preserve flake.lock. Evaluate/build all managed host configurations using the existing flake checks. If a script is introduced, add narrowly scoped tests for its event/guard logic and package metadata using the supported static test infrastructure; mock compositor calls only to test logic, not to claim Wayland functionality. Use targeted evaluation or generated KConfig inspection for the new settings without reviving deprecated snapshot diagnostics. Verify desktop scope and HPC exclusion. Do not use scripts/check-home-config.py.
+- Inspect pinned source and service unit; verify Python import and syntax checks, packaged support JS and license, and source hash. Add focused tests for any new packaging or logic using the existing supported test infrastructure; mocks do not certify Wayland behavior.
+- Verify generated unit and its session ordering, ExecStart, restart behavior and desktop-only scope with targeted Nix evaluation and unit inspection. Verify no service/package in bmrc-hpc, no extra native Plasma runtime paths, no unrelated lock changes and no duplicate desktop service.
+- Verify native Vicinae configuration against its actual pinned schema and preserve existing sensitive-copy patch and tests. Do not add a preference that the application ignores.
+- Run nix fmt (or nix fmt -- --ci for checking), git diff --check and ./scripts/check after the deliberate dependency addition. The latter runs static checks and nix flake check without changing the lock; all host activation packages must build. Do not revive scripts/check-home-config.py or deprecated preference snapshot checks.
+- If any system prerequisite changes are approved, also run the applicable Ansible syntax/lint/check-mode checks. Do not claim a live test from static or mocked results.
 
-### Live acceptance (Kubuntu Plasma Wayland)
+### Live acceptance (separately authorized deployment)
 
-After separately authorized deployment on a provisioned test host using scripts/apply HOST --home-only and fresh login, run scripts/check-kubuntu and inspect journalctl --user -b. Verify actual installed KWin version and effective kwinrc values.
+Use a provisioned Kubuntu Plasma Wayland host or VM; record actual Plasma/KWin/portal versions. If no system changes are needed, use `./scripts/apply HOST --home-only` only after deployment authorization and prerequisite verification. Otherwise use the normal apply workflow. Fresh login, run `./scripts/check-kubuntu`, inspect `systemctl --user status auto-paste.service` and `journalctl --user -u auto-paste.service -b` without logging clipboard data.
 
 | Scenario | Expected result |
 | --- | --- |
-| Move pointer between tiled or floating windows | Immediate focus; no recentering or automatic raise |
-| Meta+J/K and all four Meta+Arrow directions | Selected window gains focus; pointer centers once |
-| Alt+Tab / Meta+Ctrl+S | Final selected window receives focus and pointer; cancel does not cause unwanted warp |
-| Keyboard focus into overlapping window already containing pointer | Pointer centers as requested, without focus oscillation |
-| Numbered desktops, next/previous, Meta+Z and move-and-follow | Pointer centers on final focused window when one exists |
-| Empty desktop or no eligible window | No invalid warp or error |
-| Rapid repeated navigation | Final focus and pointer agree; no stale warps or loops |
-| Multiple monitors and mixed scaling | Correct target center in compositor coordinates; no unintended output switch |
-| Click, drag, resize, menus, launchers, pinentry, lock/unlock | Normal interaction; no unsolicited recentering or focus theft |
-| Fresh login and repeated activation | Settings persist; no duplicate shortcuts or script instances |
-| Existing layouts, shortcuts, window rules and desktop history | No regression |
+| Klipper history via existing keyboard shortcut; select by keyboard and mouse | Exactly one paste into intended application; no extra paste key |
+| First/current and older history entries; Unicode and multiline text | Correct selected content, including repeated selection where upstream supports it |
+| Emojier selection by keyboard/mouse | Picker closes and selected emoji is pasted once |
+| Open and cancel either picker; ordinary copy/paste | No unsolicited paste; clipboard history behavior unchanged |
+| Initial portal consent, approval, denial/cancel, revocation | Explicit user control; no bypass, unexpected delayed paste or prompt loop |
+| Restart, logout/login, reboot, token restore | One session-bound helper; remembered permission where supported; no stale scripts or held keys |
+| Rapid selection, target closes, focus changes, lock/unlock, clipboard changes | No wrong-window or stale paste; no stuck modifiers; report upstream limitations |
+| Focus-follows-mouse, tiled/floating windows, multi-output and mixed scaling | Correct target; no change to KWin focus or layout policy |
+| Kate, Firefox, Konsole and other representative Wayland/XWayland clients | Verify Shift+Insert compatibility; document exceptions rather than silently changing key sequence |
+| Vicinae native Paste Password/Username/TOTP with disposable credentials | Intended frontmost app receives field once, no auto-submit, no kde-auto-paste involvement |
+| Vicinae native copy actions and paste privacy | Sensitive copies remain marked; neither history retains dummy secrets; no secret in logs/arguments |
+| Vicinae rbw locked vault, unlock/pinentry, cancel, focus change | No paste to pinentry, launcher or unintended app; normal unlock flow |
+| Repeated activation and both helpers running | Idempotent service configuration; no duplicate pastes or regressions |
+| bmrc-hpc | No desktop helper, graphical service or dependency introduced |
 
-Test on all three desktop hosts where available; record unavailable hardware/session checks as unverified. CI and mocked tests cannot certify actual compositor input behavior.
+Test on all three desktop hosts where available, including touchscreen selection on laptop-xps-2in1 where applicable. Record unavailable host/VM tests as unverified. CI cannot certify portal approval, focus, clipboard privacy or real keyboard injection.
 
 ## Rollback and completion
 
-Record previous effective values before activation. Revert the feature commit or restore the previous Home Manager generation; because overrideConfig=false can retain removed KConfig keys, explicitly restore prior focus policy/delay/raise values and disable any new script plugin if needed. Remove only the feature's managed script link if still present, then log out/in. Verify normal focus and navigation. Do not alter native KWin packages.
+- Before activation, record any pre-existing auto-paste unit and portal permission state, and the effective Vicinae settings without secret values.
+- Stop/disable the feature user service for immediate recovery; use the normal Home Manager rollback or revert the feature configuration to remove its managed unit and source. Verify the KWin focus/emoji-close scripts are unloaded (only remove feature-owned scripts if cleanup failed). Log out/in if needed; do not alter native KWin packages.
+- Revoke the helper's keyboard permission through the supported portal controls where available; remove only its cached restore token if explicitly desired. Deleting the token alone is not proof of portal revocation.
+- Revert only feature-specific Vicinae settings, preserving the existing sensitive-copy patch, provider preferences, rbw and SSH agent integration. Do not clear the user's vault or unrelated clipboard state.
+- Verify ordinary Klipper/Emojier selection, manual paste, Vicinae copy actions and desktop focus still work.
+- Report source-level evidence, implementation changes, executed/unexecuted checks, live results and any blockers. No merge or live deployment without separate authorization.
 
-Review the final diff, report executed and unexecuted checks, document compatibility evidence and any residual limitations. No merge or live deployment without separate authorization.
+## Execution record
 
+Implementation authorized 2026-12-22. The following changes were made on this feature branch only; no merge or deployment was performed.
 
-## Execution record — Phase 2 feasibility gate (2026-12-22)
+### Owner-approved clarification
 
-Owner authorized implementation on this feature branch at `9a176245f882c96b301b9ef3f7431b43ee73712b`, using plan blob `b80718d0c1c4093425ade753d5ea40a60f88cf36`. Merge and live deployment remain unauthorized. The original scope above is unchanged.
+- The owner approved a fail-closed destination guard that remembers the pre-picker application and cancels instead of selecting another window if that exact destination is unavailable.
+- The owner requested Vicinae to close on Escape and focus loss. The pinned settings keys are `escape_key_behavior = "close_window"` and `close_on_focus_loss = true`. Because the pinned Vicinae documentation says focus-loss closing is ineffective with exclusive layer-shell keyboard interactivity, `launcher_window.layer_shell.keyboard_interactivity = "on_demand"` is also set.
+- This Vicinae launcher behavior does not resolve the separate credential-paste clipboard privacy gate. The native Bitwarden paste action remains explicit; no unsupported default-action preference or custom credential injection was introduced.
 
 ### Implementation checklist
 
 | Step | Status | Evidence |
 | --- | --- | --- |
-| 1. Verify native configuration | VERIFIED | Source-level verification only: KWin v6.6.4 schema, focus timer, pointer-enter logic and pinned plasma-manager writer inspected. No generated configuration or live settings tested. |
-| 2. Establish compositor-level pointer movement | BLOCKED | Native action exists, but activation origin is not exposed by the scripting API; reliable event discrimination, final-target handling and runtime guards cannot be proven. |
-| 3. Declarative integration and documentation | PENDING | Do not integrate a partial feature before resolving the feasibility gate. |
-| Static/build verification and host scope | PENDING | No feature source changes to verify. |
-| Live acceptance and rollback verification | BLOCKED | No target Wayland session available; deployment not authorized. |
-| Final review | PENDING | Feature implementation has not proceeded. |
+| Pin upstream source and retain license | VERIFIED (source inspection) | Vendored revision 0bab93dfe231b79fb53ad913020de76e00473112; BSD-2-Clause license and provenance record. |
+| Add fail-closed destination guard | IMPLEMENTED — UNVERIFIED | New FocusGuard captures pre-picker target by KWin internal ID; bounded five-second focus return; no fallback to another window; five unit tests included. |
+| Package Python/GLib runtime | IMPLEMENTED — UNVERIFIED | Nix Python environment uses pinned Nixpkgs dbus-python and pygobject3; package build includes import, py_compile and unittest checks. Those package checks have not been executed here. |
+| Add declarative desktop service | IMPLEMENTED — UNVERIFIED | Home Manager user unit scoped to shared desktop module, Wayland condition, Plasma ordering, graphical-session lifecycle and restart rate limit. |
+| Configure Vicinae close behavior | IMPLEMENTED — UNVERIFIED | Escape closes launcher; focus loss closes launcher; layer-shell keyboard interactivity set to on_demand as required by pinned config documentation. |
+| Certify native Bitwarden paste privacy | BLOCKED | Native Clipboard.paste path temporarily offers unmarked clipboard content; sensitive-copy patch does not cover it. Requires separate privacy-preserving fix/evidence. |
+| Document feature and recovery | IMPLEMENTED — UNVERIFIED | README and docs/validation.md updated. |
+| Static/build verification | FAILED | Push-triggered Native validation workflow #615 ran `bash scripts/check` in `Lint and build every host` and returned failure. The connector exposed job-level conclusion but not the detailed log; root cause remains undetermined. |
+| Live acceptance | BLOCKED | No deployment authorization or live Kubuntu session test. |
+| HPC exclusion | VERIFIED (composition inspection) | The desktop module is not imported by the separate bmrc-hpc composition. |
 
-### Source inspection evidence
+### Repository changes
 
-- Ubuntu Resolute archive lists `kwin-wayland` 4:6.6.4-0ubuntu1 ([package](https://packages.ubuntu.com/resolute/kwin-wayland)); actual installed versions and downstream patches on the three hosts remain unverified.
-- [KWin v6.6.4 schema](https://github.com/KDE/kwin/blob/v6.6.4/src/kwin.kcfg#L87-L154), [pointer-enter logic](https://github.com/KDE/kwin/blob/v6.6.4/src/window.cpp#L2878-L2899), and [focus timer](https://github.com/KDE/kwin/blob/v6.6.4/src/workspace.cpp#L1640-L1658) confirm the proposed Windows keys and zero intentional delay. Preserve ClickRaise, focus-stealing prevention, SeparateScreenFocus and ActiveMouseScreen.
-- Pinned plasma-manager [KWin module](https://github.com/nix-community/plasma-manager/blob/a19a2a029fa180911bd89c554dca1616e10f4c1d/modules/kwin.nix) has no equivalent dedicated window focus-policy option. Its [config writer](https://github.com/nix-community/plasma-manager/blob/a19a2a029fa180911bd89c554dca1616e10f4c1d/script/write_config.py#L106-L139) serializes strings, integers and lowercase booleans. Use the existing raw KConfig group if integration is subsequently approved.
-- KWin [Zoom action](https://github.com/KDE/kwin/blob/v6.6.4/src/plugins/zoom/zoom.cpp#L114-L125) registers MoveMouseToFocus (Meta+F5), and [implementation](https://github.com/KDE/kwin/blob/v6.6.4/src/plugins/zoom/zoom.cpp#L548-L555) uses the current active window's frame center. [PlatformCursor](https://github.com/KDE/kwin/blob/v6.6.4/src/plugins/qpa/platformcursor.cpp#L24-L32) forwards QCursor positioning to the compositor pointer warp. This is source evidence, not a successful live warp.
-- [KGlobalAccel component](https://github.com/KDE/kglobalacceld/blob/v6.6.4/src/component.h#L154-L176) exposes invokeShortcut. Candidate on-host invocation: `qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut MoveMouseToFocus`. Actual service registration, action availability and warp behavior NOT RUN. [Bug 522070](https://bugs.kde.org/show_bug.cgi?id=522070) documents the 6.7 Zoom-related regression and core relocation fix; this does not certify 6.6 behavior. Bug 514884 was not accessible during this inspection.
-- [Workspace wrapper](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/workspace_wrapper.h#L30-L151) exposes read-only cursorPos and windowActivated(window), cursorPosChanged(), currentDesktopChanged(previous), but no activation-origin parameter or raw input event stream. [Wrapper implementation](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/workspace_wrapper.cpp#L39-L60) forwards the native signals. [Activation](https://github.com/KDE/kwin/blob/v6.6.4/src/activation.cpp#L223-L272) emits the same windowActivated signal without cause. A stationary mouse click and keyboard activation can produce the same observations; a taskbar click can activate a window outside the pointer. A geometry-only guard misses overlapping keyboard targets. The native [pointer input](https://github.com/KDE/kwin/blob/v6.6.4/src/pointer_input.cpp#L255-L323) handles button and motion events internally, but the inspected scripting wrapper does not expose them. Zero-delay focus is still scheduled by a timer. The [script D-Bus call](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/scripting.cpp#L349-L358) is asynchronous and the native action resolves the active window at execution, so stale requests are a potential race.
-- [TabBox accept](https://github.com/KDE/kwin/blob/v6.6.4/src/tabbox/tabbox.cpp#L966-L991) activates the selected client after closing the switcher; this is not a script-visible keyboard-origin guarantee. Actual ordering and cancel behavior remain untested.
-- Pinned [Nixpkgs Krohnkite recipe](https://github.com/NixOS/nixpkgs/blob/0239e8531fa85b5e6c75eb4bac462c20a9aae230/pkgs/kde/third-party/krohnkite/default.nix) confirms 0.9.11.1. The Codeberg tag and tree could not be accessed, so its pointer implementation is unverified. The current-version documentation correction is deferred with step 3; historical version references should remain historical.
+- Added `home/desktop/kde-auto-paste/` with the pinned upstream helper, support assets, license, provenance note, fail-closed guard and unit tests.
+- Added `home/desktop/klipper-auto-paste.nix` and imported it from `home/desktop/default.nix`.
+- Updated `home/desktop/vicinae.nix` with the approved Escape and focus-loss settings and the required on-demand layer-shell mode.
+- Updated README.md and docs/validation.md with operation, limitations, diagnostics and rollback.
+- No flake input or lock-file change, Ansible change, HPC change, or live deployment was made.
 
 ### Verification record
 
 | Check | Expected | Actual | Result |
 | --- | --- | --- | --- |
-| Source schema and serialization review | Exact Windows keys and values supported | Confirmed from pinned upstream source | PASS |
-| Source review of pointer action and Wayland path | Compositor-native center operation | Found; runtime availability not established | PASS (source only) |
-| Activation-cause discrimination | Distinguish mouse and keyboard even at identical cursor positions | Inspected interface lacks cause; geometry and motion heuristics cannot guarantee the contract | BLOCKED |
-| Krohnkite pinned source inspection | Determine existing pointer support | Codeberg source inaccessible; recipe version confirmed only | BLOCKED |
-| `nix fmt -- --ci`, `git diff --check`, `./scripts/check` | All pass; lock unchanged | NOT RUN; connector does not execute repository commands | NOT RUN |
-| Targeted KConfig evaluation and all-host scope | Three desktop hosts only, HPC excluded | No feature configuration integrated | NOT RUN |
-| `dpkg-query -W kwin-wayland`, `qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut MoveMouseToFocus` | Confirm actual installed version and native action behavior | No live Wayland session; action moves the pointer if available, so run only as an explicitly approved interactive diagnostic | NOT RUN |
-| All live acceptance scenarios above, `scripts/check-kubuntu`, `journalctl --user -b` and rollback | Expected behavior on target hardware | No deployment or live tests authorized or executed | NOT RUN |
+| Upstream source/license inspection | Exact pinned revision and valid BSD-2-Clause retention | Verified from upstream repository files | PASS (source inspection) |
+| Focus-guard unit tests | Original target retained; no target or different picker fails closed | Five tests passed in a temporary local validation copy; the package-build invocation itself remains unrun | PASS (isolated unit tests) |
+| Focus-guard/test syntax | Guard and tests compile | `python3 -m py_compile` completed successfully for FocusGuard and its test module in the temporary validation copy | PASS |
+| Exact packaged Python/GLib imports | dbus, GLibEventLoop, GLib and GLibUnix import in service interpreter | Package build check authored; no Nix build run | NOT RUN |
+| Helper/support Python syntax | All packaged helper and support modules compile | Package build check authored; auto_paste.py and portal modules not compiled here | NOT RUN |
+| Home Manager unit and host scope | Wayland-only desktop unit; no HPC service | Source composition reviewed; Nix evaluation not run | NOT RUN |
+| Vicinae setting schema | Exact enum and boolean values accepted by pinned build | Names/options confirmed in pinned config docs; Nix evaluation and live behavior not run | NOT RUN |
+| Credential paste privacy | No unmarked clipboard offer retained by history or logs | Source inspection shows temporary ordinary clipboard offer; unresolved | BLOCKED |
+| nix fmt -- --ci | No formatting changes | Not run | NOT RUN |
+| git diff --check | No whitespace errors | Not run | NOT RUN |
+| `bash scripts/check` (GitHub Actions Native validation #615) | Static checks and all host activation builds pass with lock unchanged | Step `Lint and build every host` failed; underlying log was not retrievable through the connector | FAIL |
+| Live Klipper/Emojier/Vicinae tests | Acceptance matrix passes on three hosts | No deployment performed | BLOCKED |
 
-No acceptance criterion is claimed to pass from source inspection alone. No implementation code, dependency, lock, CI, shortcut, Ansible or HPC change has been made. The only change in this execution record is this plan documentation.
+Executed local checks against a temporary validation copy of the authored guard and tests:
 
-### Decision and alternatives (not approved)
+```sh
+python3 -m unittest discover -s /tmp/desktop-auto-paste-check/home/desktop/kde-auto-paste/tests -v
+python3 -m py_compile /tmp/desktop-auto-paste-check/home/desktop/kde-auto-paste/support/focus_guard.py /tmp/desktop-auto-paste-check/home/desktop/kde-auto-paste/tests/test_focus_guard.py
+```
 
-Stop at the feasibility gate. The approved semantics cannot be guaranteed by the inspected focus/position-only scripting interface. No geometry-only or time-window heuristic is accepted as an exact implementation.
+All five unit tests passed; the syntax check passed. These checks do not certify the Nix-packaged interpreter or a live Wayland session.
 
-1. Preserve exact scope: obtain a supported compositor-level activation-origin/keyboard-navigation hook, or evidence of an existing supported API that provides equivalent guarantees, and validate on a separately authorized Wayland test session. No compiled extension, native runtime replacement or privileged workaround is authorized.
-2. Explicitly amend scope to native immediate focus-follows-mouse only; keep manual MoveMouseToFocus as an optional existing shortcut. This is a reduced feature, not the approved full behavior.
-3. Explicitly amend scope to selected keyboard navigation integrations with known origins, accepting that other activation paths will not automatically center. Requires reviewing the existing shortcuts/scripts and validating the native action on the target. No duplicate shortcut registration or silent scope reduction.
+Run from repository root after fetching the branch:
+```sh
+nix fmt -- --ci
+git diff --check
+./scripts/check
+```
 
-These alternatives have been assessed from source only, not runtime-tested. Await owner decision before further feature changes. Final outcome: BLOCKED.
+The package build also runs the exact-interpreter import check, Python compilation and FocusGuard unit tests. Live tests must remain separate and require deployment authorization.
 
+### Final outcome
 
-## Execution record — Option A continuation (2026-12-22)
+FAILED VERIFICATION. The declarative KDE helper and requested Vicinae launcher behavior are implemented in source but remain unverified. The required `scripts/check` CI step failed and the detailed diagnostic was unavailable through the connector. Native credential-paste privacy is BLOCKED. Live acceptance has not been performed. No merge, pull request or deployment has occurred.
 
-Owner selected continued full-scope feasibility investigation at `470b5ab3425066328dc99c10f86217d20811141a`. The approved behavior, runtime ownership, dependency restrictions, and acceptance criteria remain unchanged. No merge or deployment is authorized.
+### Owner-approved follow-up — Krohnkite minimum-size rule (2026-12-22)
 
-### Additional source evidence
+The owner requested the Krohnkite global Window Rule workaround and specified
+that the forced minimum size must be `1 × 1` (not `0 × 0`). Added a final
+declarative Plasma Window Rule in `home/desktop/default.nix`:
 
-- The archived [initial KDE bug 514884 report](https://www.mail-archive.com/kde-bugs-dist%40kde.org/msg1134542.html) and [January](https://mail-archive.com/kde-bugs-dist%40kde.org/msg1134857.html) and [April 2026](https://www.mail-archive.com/kde-bugs-dist%40kde.org/msg1165906.html) comments describe the same missing automatic keyboard-origin pointer-centering feature. The direct Bugzilla page remained inaccessible; the archive does not establish its current status. The [2023 fork-stable change](https://www.mail-archive.com/kde-doc-english%40kde.org/msg23936.html) added MouseFollowsFocus via native C++ changes, not a supported option in v6.6.4. Replacing or patching the distro compositor is outside scope.
-- Upstream [bug 522070](https://bugs.kde.org/show_bug.cgi?id=522070) is resolved fixed: the action was moved out of the Zoom effect in master and Plasma/6.7. This repairs action availability, not automatic activation-origin handling. At inspected upstream master `b7ae169f16711eaee47f8b644d6ace004fd2803d`, the [schema](https://github.com/KDE/kwin/blob/b7ae169f16711eaee47f8b644d6ace004fd2803d/src/kwin.kcfg) still has no MouseFollowsFocus entry, the [workspace wrapper](https://github.com/KDE/kwin/blob/b7ae169f16711eaee47f8b644d6ace004fd2803d/src/scripting/workspace_wrapper.h) still exposes windowActivated(window) without cause and cursorPos read-only, and [useractions.cpp](https://github.com/KDE/kwin/blob/b7ae169f16711eaee47f8b644d6ace004fd2803d/src/useractions.cpp) registers MoveMouseToFocus in core. No evidence that upgrading alone solves the approved behavior; no upgrade proposed.
-- In v6.6.4, [InputRedirection](https://github.com/KDE/kwin/blob/v6.6.4/src/input.h#L185-L245) has internal last-input-handler, key, button and modifier information, but the inspected [JS/QML script exports](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/scripting.cpp) do not expose that object. The [KWin D-Bus interface](https://github.com/KDE/kwin/blob/v6.6.4/src/dbusinterface.h#L40-L102) likewise provides no activation-origin API. [QML DBusCall](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/dbuscall.h) is an asynchronous method-call wrapper, not an input event subscription.
-- [Scripted effects](https://github.com/KDE/kwin/blob/v6.6.4/src/scripting/scriptedeffect.cpp#L256-L300) expose the effects handler. [EffectsHandler](https://github.com/KDE/kwin/blob/v6.6.4/src/effect/effecthandler.cpp#L225-L255) emits mouseChanged on position, button and modifier changes (event-driven in this source despite older documentation mentioning polling). It still forwards windowActivated without cause and lacks an exported general key-event/activation correlation hook. TabBox notifications do not supply a commit-origin field; input grabs would interfere with normal interaction. The effect JS globals also do not expose the ordinary script callDBus helper. Do not introduce an additional effect as a heuristic workaround.
-- [KGlobalAccel Component](https://github.com/KDE/kglobalacceld/blob/v6.6.4/src/component.h#L154-L176) exposes global shortcut pressed/repeated/released notifications with component, shortcut and timestamp, not activation origin or final target. [invokeShortcut](https://github.com/KDE/kglobalacceld/blob/v6.6.4/src/component.cpp#L185-L204) emits the same pressed event. Even a signal subscriber would not cover all keyboard-driven client activation or reliably identify the final target; replacing or duplicating shortcuts is not a full-scope solution.
-- Concrete counterexample, all v6.6.4: Plasma [Task.qml](https://github.com/KDE/plasma-desktop/blob/v6.6.4/applets/taskmanager/qml/Task.qml#L265-L268) keyboard handlers and [tap handler](https://github.com/KDE/plasma-desktop/blob/v6.6.4/applets/taskmanager/qml/Task.qml#L418-L422), plus [Meta+number activation](https://github.com/KDE/plasma-desktop/blob/v6.6.4/applets/taskmanager/qml/main.qml#L529-L539), converge on [TaskTools.activateTask](https://github.com/KDE/plasma-desktop/blob/v6.6.4/applets/taskmanager/qml/code/TaskTools.js). For an inactive ordinary task, [WaylandTasksModel::requestActivate](https://github.com/KDE/plasma-workspace/blob/v6.6.4/libtaskmanager/waylandtasksmodel.cpp#L1005-L1028) sends set_state(active, active). The [KWin protocol handler](https://github.com/KDE/kwin/blob/v6.6.4/src/wayland/plasmawindowmanagement.cpp#L695-L699) emits activeRequested(bool), and [Window](https://github.com/KDE/kwin/blob/v6.6.4/src/window.cpp#L1847-L1851) calls activateWindow(this, true). Neither request carries an input-origin argument. Keyboard and pointer paths must have different warp outcomes under this plan, but the script-visible activation has no causal information. Recent input, modifier state, geometry and shortcut timestamps cannot guarantee correct classification of delayed or interleaved requests.
-- Codeberg tag 0.9.11.1 remains inaccessible; bug 522070 reports Krohnkite's use of the native action, but is not evidence of the exact pinned implementation. No unverified mirror was substituted.
+- Window class: Unimportant (the `window-class` matcher is omitted, allowing
+  KWin's default `UnimportantMatch`).
+- Window types: Normal Window.
+- Property: Minimum Size.
+- Mode: Force.
+- Value: `1,1` pixels.
 
-### Continued feasibility verification
+The rule uses the existing pinned plasma-manager `programs.plasma.window-rules`
+interface. Its serializer accepts scalar string values for KWin properties;
+KWin's pinned `rulesettings.kcfg` declares `minsize` as QSize and
+`minsizerule` as an integer rule mode. The generated KConfig serialization
+and actual tiling behavior still require Nix evaluation and live acceptance.
 
-| Check | Result | Evidence |
-| --- | --- | --- |
-| Native setting in deployed upstream version and inspected master | BLOCKED | No matching setting in either inspected schema. |
-| JS/QML activation-origin API | BLOCKED | Wrapper and exports lack causal metadata. |
-| Scripted effect alternative | BLOCKED | Extra pointer/modifier state is not activation origin; no complete keyboard hook. |
-| Global shortcut notification alternative | BLOCKED | No final target/origin guarantee or universal coverage. |
-| Task-manager activation counterexample | PASS (source analysis only) | Keyboard and pointer activation converge on the same origin-free protocol request. |
-| Pinned Krohnkite source | BLOCKED | Codeberg inaccessible. |
-| Native action availability, signal ordering, mixed scale, grabs and all live acceptance | NOT RUN | No target session available or deployment authorized. |
-| Static/build and generated configuration checks | NOT RUN | No feature source change; no repository execution through connector. |
+Files changed by this follow-up:
+- `home/desktop/default.nix`: appended global normal-window forced minimum
+  size `1,1`.
+- `README.md`: documented declarative rule and equivalent manual UI steps.
+- `docs/validation.md`: recorded upstream/pinned-source evidence and remaining
+  validation.
 
-The previous implementation checklist remains unchanged: step 1 VERIFIED (source only), step 2 BLOCKED, step 3 and final/static checks PENDING, live acceptance BLOCKED. All live acceptance criteria remain unverified. No functional source, lock, dependency, shortcut, CI, Ansible or HPC change.
-
-### Decision
-
-Full scope remains blocked under the existing constraints. A supported upstream solution needs to preserve activation provenance through asynchronous requests (including task-manager activation), expose a committed target or implement the warp atomically in the compositor, and handle grabs, lock, modal and desktop-switch guards. A new native patch, alternate runtime, or narrowed feature is not authorized. The next viable full-scope path is evidence of a supported upstream implementation or API in a Kubuntu-provided KWin version, followed by separately authorized live validation. No upstream issue was filed or modified. No scope amendment requested or assumed. Final outcome: BLOCKED.
-
-## Owner-approved scope amendment — native focus follows mouse only (2026-12-22)
-
-The owner explicitly requested implementation of only focus follows mouse for now. This supersedes the earlier requirement to deliver automatic pointer centering in this implementation increment; the original requirements and feasibility findings remain above for future work. Merge and deployment remain unauthorized.
-
-- Implement native FocusFollowsMouse, DelayFocusInterval=0 and AutoRaise=false for the three desktop hosts. Preserve existing screen-focus settings, click-to-raise, focus-stealing prevention, shortcuts, rules and desktop history.
-- Defer all automatic pointer-centering requirements and associated script tests. Do not introduce any script, dependency, lock change, CI change or HPC configuration change. Do not use scripts/check-home-config.py.
-- Document behavior and rollback in README and architecture/validation notes. The current pinned Krohnkite recipe is 0.9.11.1; historical validation references remain unchanged.
-
-### Current implementation checklist
-
-| Step | Status | Evidence |
-| --- | --- | --- |
-| Native configuration compatibility | VERIFIED | Prior pinned-source inspection above. |
-| Native declarative integration | IMPLEMENTED — UNVERIFIED | Three keys added to existing shared Windows group; no other configuration changed. |
-| Automatic pointer centering | PENDING | Deferred by owner; prior feasibility blocker retained. |
-| Documentation | IMPLEMENTED — UNVERIFIED | README, architecture and validation notes updated. |
-| Static/build and targeted evaluation | PENDING | NOT RUN through connector; existing CI and developer commands below. |
-| Live acceptance and rollback | BLOCKED | No deployment authorized; no target session available. |
-
-### Verification and acceptance for this increment
-
-Source review confirms the shared desktop module is imported through home/common.nix for all three desktop hosts; bmrc-hpc uses a separate composition and imports only the desktop theme, not the shared desktop module. This is not a Nix evaluation. Run from repository root: nix fmt -- --ci; git diff --check; ./scripts/check. For each desktop host, inspect with nix eval --json .#homeConfigurations.HOST.config.programs.plasma.configFile.kwinrc.Windows (replace HOST); verify the three values and retained screen-focus keys. Verify HPC exclusion through its separate composition and existing flake checks. These commands are NOT RUN here. After separate deployment authorization, test hover focus without automatic raising, ordinary mouse interaction, existing keyboard navigation (without requiring centering), desktop switching, mixed-scale outputs, modal dialogs, fresh login and rollback on all available desktop hosts. All live acceptance remains NOT VERIFIED. No automatic pointer-centering acceptance is claimed. Final outcome for this increment: IMPLEMENTED BUT NOT FULLY VERIFIED.
+Status: IMPLEMENTED — UNVERIFIED. The existing CI failure #615 is unresolved;
+this follow-up has not been built or independently validated. No merge or
+deployment was performed.

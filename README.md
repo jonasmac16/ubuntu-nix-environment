@@ -94,6 +94,73 @@ Window focus follows the mouse immediately, without automatic raising. Keyboard 
 
 See [architecture](docs/architecture.md#desktop-and-workspaces) for workspace templates and configuration locations.
 
+
+## Immediate paste from Klipper and Emojier
+
+On the three desktop hosts, the Home Manager-managed `auto-paste.service`
+uses the pinned, vendored
+[kde-auto-paste source](https://github.com/vasi/kde-auto-paste/tree/0bab93dfe231b79fb53ad913020de76e00473112)
+to paste Klipper selections and Emojier choices with the upstream Shift+Insert
+RemoteDesktop-portal keyboard mechanism. The helper is Wayland-only, is tied to
+the Plasma graphical session, and requests keyboard permission from the user.
+The portal's restore token remains in the user's private cache, never in the
+Nix store or repository.
+
+The helper records the application that was focused when the picker opened.
+It cancels rather than guessing if that exact window cannot regain focus within
+a bounded wait. It does not paste ordinary clipboard changes and does not
+change Klipper/Emojier shortcuts or ordinary manual copy/paste. Shift+Insert
+compatibility still depends on the destination application.
+
+Inspect the user service with:
+
+```sh
+systemctl --user status auto-paste.service
+journalctl --user -u auto-paste.service -b
+```
+
+For immediate recovery, run
+`systemctl --user disable --now auto-paste.service`. Remove the managed module
+from Home Manager for a persistent configuration rollback. Revoke keyboard
+permission through the desktop portal controls where available; deleting
+`~/.cache/kde-auto-paste/restore_token` removes only the helper's cached restore
+token and is not proof that the portal grant was revoked.
+
+Vicinae is configured to close on Escape and focus loss. The latter requires
+Wayland layer-shell keyboard interactivity `on_demand` rather than the
+default `exclusive` mode. The Bitwarden extension retains explicit
+Paste Password, Paste Username and Paste TOTP actions; Copy actions remain
+available. No setting exists in the pinned extension to make Paste the default
+action.
+
+**Credential-paste privacy remains unresolved.** The pinned native
+`Clipboard.paste()` path creates a temporary ordinary clipboard offer and
+later restores the previous clipboard; the current sensitive-copy patch does
+not mark this paste offer as concealed. Do not treat this configuration as
+certification that credentials cannot enter Klipper or other clipboard
+history. The existing paste action is not routed through kde-auto-paste, and
+no credential watcher or alternative injection path is added. Until that
+privacy boundary is verified or corrected in the native application, use the
+explicit paste action only with awareness of this limitation.
+
+This feature has not been deployed or live-tested on the three workstations.
+
+
+### Krohnkite minimum-size workaround
+
+A global KWin Window Rule forces the minimum size of every normal window to
+`1 × 1` pixels. Its window-class match is left Unimportant, matching the
+Krohnkite recommendation while using a non-zero minimum so KWin never receives
+a zero-sized minimum geometry. The rule is declarative in
+`home/desktop/default.nix`; it does not change window classes, tiling layouts,
+or the existing focus policy.
+
+The equivalent manual setting is **System Settings → Window Management →
+Window Rules**: add a rule with Window class **Unimportant**, Window types
+**Normal Window**, then add **Minimum Size**, set its mode to **Force**, and
+set the dimensions to **1 × 1**. The Home Manager rule manages this globally,
+so do not add a duplicate manual rule.
+
 ## Updates and rollback
 
 For routine host updates, run `./scripts/update` as `jonas` from a clean `kubuntu` checkout. It verifies the branch is fast-forwardable, updates it from origin, then delegates once to `scripts/apply`. The full apply performs the conservative APT refresh, simulation and interactive upgrade using `apt-get --no-remove upgrade --with-new-pkgs`, followed by Ansible and the pinned Home Manager activation. The wrapper never performs a second package transaction. Held-back packages are left alone; reboot-required stops the deployment with status 75. It does not merge pending dependency PRs.
