@@ -1,9 +1,0 @@
-# abraunegg/onedrive 2.5.12 - unified storage migration template.
-# Merge the sync_dir setting into the existing client config only after
-# the documented migration and explicit approval. Do not copy this over
-# existing configuration, tokens, database, sync_list or account state.
-# This file is NOT installed as ~/.config/onedrive/config by Home Manager.
-sync_dir = "~/Storage/OneDrive"
-# Do not request or authorize an automatic full resynchronization.
-resync = "false"
-resync_auth = "false"

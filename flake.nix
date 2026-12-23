@@ -184,6 +184,47 @@
           name = hostname;
           value = self.homeConfigurations.${hostname}.activationPackage;
         }) (hosts ++ [ "bmrc-hpc" ])
+        ++ map (host: {
+          name = "storage-${host}";
+          value =
+            let
+              cfg = self.homeConfigurations.${host}.config;
+              fixture = builtins.fromJSON (builtins.readFile ./storage/fixtures/locations.json);
+              alternate = (homeFor host [ { unifiedStorage.manifest = fixture; } ]).config;
+              enabled = host == "laptop-xps-2in1";
+              exclusions = builtins.fromJSON cfg.xdg.dataFile."unified-storage/backup-exclusions.json".text;
+            in
+            assert cfg.programs.onedrive.enable;
+            assert cfg.programs.onedrive.settings == { };
+            assert !(cfg.xdg.configFile ? "onedrive/config");
+            assert !(cfg.home.activation ? checkStorageOneDriveMigration);
+            assert builtins.elem "Storage/Backup" exclusions.paths;
+            assert builtins.length exclusions.paths == 7;
+            assert (alternate.xdg.configFile ? "onedrive/config") == enabled;
+            assert (alternate.home.activation ? checkStorageOneDriveMigration) == enabled;
+            assert
+              if enabled then
+                alternate.programs.onedrive.settings == {
+                  sync_dir = "/home/jonas/Storage/OneDrive";
+                  resync = "false";
+                  resync_auth = "false";
+                }
+              else
+                alternate.programs.onedrive.settings == { };
+            pkgs.runCommand "storage-${host}-evaluation" { } "touch $out";
+        }) hosts
+        ++ [
+          {
+            name = "storage-hpc-exclusion";
+            value =
+              let
+                cfg = self.homeConfigurations.bmrc-hpc.config;
+              in
+              assert !(cfg.xdg.dataFile ? "unified-storage/backup-exclusions.json");
+              assert !(cfg.home.activation ? checkStorageOneDriveMigration);
+              pkgs.runCommand "storage-hpc-exclusion" { } "touch $out";
+          }
+        ]
         ++ builtins.concatLists (
           map (
             hostname:

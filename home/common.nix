@@ -2,7 +2,7 @@
 {
   imports = [
     ./desktop
-    # ./network-shares.nix # NAS shares remain disabled.
+    ./storage.nix
     ./applications
     ./shell
     ./terminal
@@ -25,9 +25,6 @@
   # these paths still aborts activation and needs manual resolution; the
   # forced paths are prefix-matched by Home Manager.
   home.file = {
-    # NAS mounts remain disabled; enable alongside ansible/site.yml.
-    # "NAS-NFS".source = config.lib.file.mkOutOfStoreSymlink "/mnt/nas/nfs";
-    # "NAS-SMB".source = config.lib.file.mkOutOfStoreSymlink "/mnt/nas/smb";
     ".bashrc".force = true;
     ".profile".force = true;
     ".bash_profile".force = true;

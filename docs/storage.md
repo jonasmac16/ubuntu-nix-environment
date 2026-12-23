@@ -91,29 +91,59 @@ Do not deploy the incomplete feature branch to real machines.
 
 ### OneDrive (abraunegg)
 
-The repository configuration file
-`home/applications/onedrive-abraunegg/config` is a migration template for
-the pinned 2.5.12 client. It uses `sync_dir = "~/Storage/OneDrive"` and
-explicitly disables automatic resync and resync authorization. It is not
-linked into the active configuration and does not start a monitor.
-The existing Home Manager package and Oxford OneDrive web app are retained.
+The desktop-only `home/storage.nix` reads `storage/locations.json`.
+The existing package declaration in productivity.nix and Oxford OneDrive
+web app remain. On an assigned host the native Home Manager module
+generates `$XDG_CONFIG_HOME/onedrive/config` from
+`programs.onedrive.settings`: the absolute home-relative Storage/OneDrive
+path, resync=false and resync_auth=false. There is no separate checked-in
+client config, duplicate package or new monitor service. Unassigned hosts
+receive no managed client configuration. No real backend is enabled.
 
-Before enabling the sync location on any host, inspect the current
-`onedrive --display-config` output locally (do not publish account details),
-the running monitor/service, existing sync root, pending changes and
-account state. Back up the client configuration/database and local data,
-stop the monitor, and obtain approval for the documented move/relink
-procedure. Merge the template settings into the existing writable
-`~/.config/onedrive/config` (or the actual client config directory) only
-after the new real user-owned directory is provisioned and verified.
-Preserve all other settings, account tokens, database and sync filters.
-Do not start a sync against an empty replacement directory or automatically
-invoke --resync. Use the pinned client's documented migration procedure
-and verify remote/local consistency before resuming. The template is
-not a migration or backup by itself.
+Before enabling, inspect the existing client configuration, account,
+monitor/service, sync root and pending changes locally. Back up the client
+configuration/database and local data, stop the monitor, and obtain
+separate approval for the pinned client's documented move/relink procedure.
+Reconcile every existing non-secret setting with the native module before
+replacing its config; do not commit account credentials or private settings.
+Keep tokens, databases and sync filters in their original mutable client
+state. If a setting cannot safely be made public, stop and review the
+configuration design. Do not start a sync against an empty replacement
+directory or automatically invoke --resync.
+
+After the separately authorized migration, the real user-owned writable
+sync directory must exist under the protected Storage root. Review the
+generated config and move the backed-up unmanaged config out of its active
+path manually. Only after verifying the migrated data and stopping the
+client, record local approval in a regular user-owned 0600 file at
+`$XDG_STATE_HOME/unified-storage/onedrive-migration-approved` (default
+`~/.local/state/unified-storage/onedrive-migration-approved`). Its contents
+are exactly two newline-terminated lines: the short host name and the
+absolute OneDrive sync directory. This marker is an operator attestation,
+not proof of successful cloud migration. Never commit it. The read-only
+Home Manager pre-write guard refuses missing/mismatched approval, unsafe
+paths, mount conflicts, protected placeholders and unmanaged or different
+existing configs. It allows an identical prior store link; changed settings
+require manual reconciliation. No activation code moves data, starts a
+client or creates the sync root. Resume the existing monitor only after
+checking remote/local consistency and verifying the actual client config.
+For rollback, stop the monitor and restore the reviewed previous client
+config/data and Home Manager generation; remove the local approval marker
+if migration is undone. The current incomplete Ansible implementation
+still refuses enabled backends, so do not enable or deploy this feature yet.
 
 Upstream: [OneDrive 2.5.12 config](https://github.com/abraunegg/onedrive/blob/v2.5.12/config)
 and [usage](https://github.com/abraunegg/onedrive/blob/v2.5.12/docs/usage.md).
+
+### Backup exclusion projection
+
+Home Manager generates `$XDG_DATA_HOME/unified-storage/backup-exclusions.json`
+(default `~/.local/share/unified-storage/backup-exclusions.json`) with schema
+version 1, relativeTo=home and paths derived from each location's
+backupExclude flag. It never traverses Storage. Backup is mandatory;
+no backup tool consumes this file automatically. A future consumer must
+explicitly apply these exclusions and verify source/destination identity
+before copying or deleting data. The storage guard is still pending.
 
 ### Atomic fstab publication primitive (not yet connected to apply)
 
