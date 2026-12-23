@@ -194,6 +194,7 @@
               enabled = host == "laptop-xps-2in1";
               exclusions = builtins.fromJSON cfg.xdg.dataFile."unified-storage/backup-exclusions.json".text;
             in
+            assert builtins.any (p: nixpkgs.lib.getName p == "storage") cfg.home.packages;
             assert cfg.programs.onedrive.enable;
             assert cfg.programs.onedrive.settings == { };
             assert !(cfg.xdg.configFile ? "onedrive/config");
@@ -220,6 +221,7 @@
               let
                 cfg = self.homeConfigurations.bmrc-hpc.config;
               in
+              assert !(builtins.any (p: nixpkgs.lib.getName p == "storage") cfg.home.packages);
               assert !(cfg.xdg.dataFile ? "unified-storage/backup-exclusions.json");
               assert !(cfg.home.activation ? checkStorageOneDriveMigration);
               pkgs.runCommand "storage-hpc-exclusion" { } "touch $out";

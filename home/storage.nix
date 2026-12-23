@@ -19,6 +19,17 @@ let
   oneDriveConfigured =
     assert lib.assertMsg (builtins.length selected <= 1) "Overlapping OneDrive host assignments";
     builtins.any (backend: backend.kind == "sync" && backend.client == "onedrive") selected;
+  manifestFile = pkgs.writeText "storage-locations.json" (builtins.toJSON manifest);
+  storageCommand = pkgs.writeShellScriptBin "storage" ''
+    exec ${pkgs.python3}/bin/python3 -B ${../storage}/status.py ${lib.escapeShellArgs [
+      "--manifest"
+      (toString manifestFile)
+      "--host"
+      hostname
+      "--home"
+      config.home.homeDirectory
+    ]} "$@"
+  '';
   exclusions = map (name: "Storage/${name}") (
     builtins.filter (name: locations.${name}.backupExclude) (builtins.attrNames locations)
   );
@@ -81,6 +92,8 @@ in
         ]}
       '';
     };
+
+    home.packages = [ storageCommand ];
 
     # Pure manifest projection; no traversal of mountpoints or backup job.
     xdg.dataFile."unified-storage/backup-exclusions.json".text = builtins.toJSON {

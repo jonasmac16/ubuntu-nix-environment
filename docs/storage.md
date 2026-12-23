@@ -143,7 +143,8 @@ version 1, relativeTo=home and paths derived from each location's
 backupExclude flag. It never traverses Storage. Backup is mandatory;
 no backup tool consumes this file automatically. A future consumer must
 explicitly apply these exclusions and verify source/destination identity
-before copying or deleting data. The storage guard is still pending.
+before copying or deleting data. The initial guard below is deliberately
+limited; do not use it as a general backup integration yet.
 
 ### Atomic fstab publication primitive (not yet connected to apply)
 
@@ -169,3 +170,29 @@ semantics and distinguish only specifically expected missing devices.
 No actual /etc/fstab was modified.
 
 Run `python3 scripts/test-storage-transaction.py -v`.
+
+### Read-only storage commands (initial implementation)
+
+The desktop-only Home Manager package exposes `storage status` and
+`storage require NAME [--read-only]`. The status command uses the kernel
+mount table and, only for public UUID registrations, distro lsblk metadata.
+It never walks Storage or attempts to mount a location. It distinguishes
+unconfigured, absent, automount armed, mounted expected source, wrong or
+overlapping source, and identity unavailable. It reports sync roots as
+unverified and does not probe accessibility on status.
+
+The require command initially verifies public UUID ext4/exFAT/NTFS3
+mounts only. It checks exact target, filesystem type, unique UUID and
+major/minor identity, rejects bind subdirectory roots, checks access by
+directory descriptor and mount ID, then rechecks the mount table. It
+requires write access unless --read-only is explicitly requested.
+It never invokes mount, unmount, or a write probe. Vault references, NFS,
+Btrfs and sync roots fail closed until their runtime identity and
+migration interfaces are complete. Explicit mount attempts and safe
+eject are still pending. A mount can disappear or change after a check;
+the caller must handle I/O failures. Even explicit access can race a
+mount disappearing or block on a failing filesystem. No guarantee of
+bounded I/O is made.
+
+Run `python3 scripts/test-storage-status.py -v` for synthetic mount-table
+and guard tests. No physical devices were used.
