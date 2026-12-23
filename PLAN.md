@@ -226,11 +226,11 @@ enrollment, cloud migration or production Vault changes authorized.
 | Step | Status | Evidence |
 | --- | --- | --- |
 | 0. Discovery | BLOCKED | Physical host inventory deferred by approved exception. Pinned source inspection: Home Manager b477e688fdb29844e805cc87dd2417875fbdb853, Nixpkgs 0239e8531fa85b5e6c75eb4bac462c20a9aae230, Ansible 14.6.0, ansible.posix 2.2.2 (release metadata), OneDrive 2.5.12. Actual target versions and runtime behavior not verified. |
-| 1. Manifest | IMPLEMENTED — UNVERIFIED | Versioned disabled manifest, pure validator, synthetic fixtures, focused tests and schema documentation. Local isolated Python 3.12.3 copy: seven unit tests passed, py_compile passed, synthetic findmnt parsing verified spaces and hash escaping. All five tested blobs matched the published Git tree. Commit d0213c0aca9418cd8f040567bfdf0423d2e185e1; CI runs 51382664254 and 51383111994 completed successfully (Native validation, including full Nix/static and disposable Kubuntu Ansible integration). Manifest now consumed by desktop Home Manager; fixture and HPC-exclusion flake checks added, CI pending. |
-| 2. Ansible | IN PROGRESS | Pure fstab candidate planner and renderer implemented; five focused fixture tests passed in isolated Python 3.12.3, py_compile passed; local util-linux 2.39.3 parsed generated synthetic candidate and systemd 255 escaped unit names. Disabled-anchor provisioning wired after Vault load; enabled backends explicitly refused until the remaining transaction and activation layer is complete. Seven focused anchor fixture tests passed in isolated Python 3.12.3; py_compile passed. CI adds read-only preflight, root ownership, non-writability and repeat-check assertions. Anchor commit b54e0dada2e643d692f55d5c374e001b0aa99c66; CI run 51396848982 static/Nix check job passed; disposable Kubuntu integration still in progress at last inspection. Atomic fstab publication/rollback primitive added; six disposable-file tests passed and py_compile passed in isolated Python 3.12.3. Local util-linux 2.39.3 findmnt --verify reported an error for an absent synthetic UUID even with nofail; NFS synthetic source verified without network access. Target-version-aware validation of expected missing devices, live identity checks, adoption/migration and activation remain pending. |
+| 1. Manifest | IMPLEMENTED — UNVERIFIED | Versioned disabled manifest, pure validator, synthetic fixtures, focused tests and schema documentation. Local isolated Python 3.12.3 copy: seven unit tests passed, py_compile passed, synthetic findmnt parsing verified spaces and hash escaping. All five tested blobs matched the published Git tree. Commit d0213c0aca9418cd8f040567bfdf0423d2e185e1; CI runs 51382664254 and 51383111994 completed successfully (Native validation, including full Nix/static and disposable Kubuntu Ansible integration). Manifest now consumed by desktop Home Manager; fixture and HPC-exclusion flake checks added; new CI static/build step failed, manifest evaluation not yet verified. |
+| 2. Ansible | IN PROGRESS | Pure fstab candidate planner and renderer implemented; five focused fixture tests passed in isolated Python 3.12.3, py_compile passed; local util-linux 2.39.3 parsed generated synthetic candidate and systemd 255 escaped unit names. Disabled-anchor provisioning wired after Vault load; enabled backends explicitly refused until the remaining transaction and activation layer is complete. Seven focused anchor fixture tests passed in isolated Python 3.12.3; py_compile passed. CI adds read-only preflight, root ownership, non-writability and repeat-check assertions. Anchor commit b54e0dada2e643d692f55d5c374e001b0aa99c66; CI run 51396848982 completed successfully, including disposable Kubuntu integration. Atomic fstab publication/rollback primitive added; six disposable-file tests passed and py_compile passed in isolated Python 3.12.3. Local util-linux 2.39.3 findmnt --verify reported an error for an absent synthetic UUID even with nofail; NFS synthetic source verified without network access. Target-version-aware validation of expected missing devices, live identity checks, adoption/migration and activation remain pending. |
 | 3. Enrollment | PENDING | No device or Vault edits. |
-| 4. User integration | IN PROGRESS | Owner explicitly approved manifest-driven native Home Manager settings in place of the standalone OneDrive template. Template removed; desktop-only module derives host assignments, sync path and backup exclusions. Read-only pre-write migration guard requires local host/path approval, real user-owned sync root and reconciled config. Six disposable-path tests passed and py_compile passed in isolated Python 3.12.3; Nix evaluation/build not run locally (Nix unavailable). Fixture host selection and HPC exclusion flake checks added. No live migration, monitor start or enabled backend. Initial storage status and require commands added with seven passing synthetic mount-table/access tests and py_compile in isolated Python 3.12.3. Public UUID ext4/exFAT/NTFS3 guard only; Vault/NFS/Btrfs/sync identities fail closed, mount attempt/eject and Nextcloud remain pending. Nix packaging/host-scope checks pending CI. Live acceptance remains blocked. |
-| 5. Documentation and validation | PENDING | Initial schema documentation only; full static/build/integration checks pending. |
+| 4. User integration | FAILED | Owner explicitly approved manifest-driven native Home Manager settings in place of the standalone OneDrive template. Template removed; desktop-only module derives host assignments, sync path and backup exclusions. Read-only pre-write migration guard requires local host/path approval, real user-owned sync root and reconciled config. Six disposable-path tests passed and py_compile passed in isolated Python 3.12.3; Nix evaluation/build not run locally (Nix unavailable). Fixture host selection and HPC exclusion flake checks added. No live migration, monitor start or enabled backend. Initial storage status and require commands added with seven passing synthetic mount-table/access tests and py_compile in isolated Python 3.12.3. Public UUID ext4/exFAT/NTFS3 guard only; Vault/NFS/Btrfs/sync identities fail closed, mount attempt/eject and Nextcloud remain pending. Nix packaging/host-scope checks failed in the full CI step; exact failure cause unavailable. Live acceptance remains blocked. |
+| 5. Documentation and validation | IN PROGRESS | Schema, OneDrive migration, backup and status documentation updated; full CI verification failed for the new user integration. Added separately named formatting and storage evaluation diagnostics without removing the existing full check. |
 | 6. Live acceptance | BLOCKED | Separate authorization and real Kubuntu hosts required. |
 
 Local isolated checks (not a full checkout): `python3 scripts/test-storage.py -v`
@@ -241,3 +241,35 @@ All live acceptance scenarios remain NOT VERIFIED. No production identities
 or credentials were used. No changes to flake.lock or HPC configuration.
 
 Approved design amendment: use `storage/locations.json` as the only storage inventory; native `programs.onedrive.settings` generates the client config, with no separate repository config file. Existing package and web app preserved. Local migration approval is required before activation; no real host assignments changed.
+
+### User integration verification record (2026-12-23)
+
+- Commit 79527646754d3a3c5120bb00bea39ca235090e79: six OneDrive
+  migration guard tests and Python compilation PASS in a disposable local
+  Python 3.12.3 copy. Both tested blob SHAs matched the committed tree.
+- Commit 05a39afc3ffe7bd2413fe2f6a6d0ccb53995baf4: seven status/require
+  fixture tests and Python compilation PASS in the same isolated environment.
+  Both tested blob SHAs matched the committed tree. No actual mount or
+  cloud client was accessed.
+- Native validation [51400047249](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/51400047249)
+  and [51400431988](https://github.com/jonasmac16/ubuntu-nix-environment/actions/runs/51400431988):
+  `Lint and build every host` (bash scripts/check) FAILED. The exact
+  failing command/output is unavailable: connector rejected job log and
+  annotation endpoints. Do not infer the cause. Integration jobs were
+  still running at inspection. Separate formatting and targeted Nix
+  evaluation steps added for diagnosis; existing full check retained.
+- Local Nix evaluation, nix fmt -- --ci, full scripts/check and real-host
+  acceptance NOT RUN (Nix unavailable locally, live deployment not
+  authorized). Required checks remain unresolved. Do not deploy.
+
+To reproduce from the feature branch checkout:
+
+```sh
+nix fmt -- --ci
+for check in storage-workstation-orcrb storage-laptop-xps storage-laptop-xps-2in1 storage-hpc-exclusion; do
+  nix eval --no-update-lock-file --raw ".#checks.x86_64-linux.$check.drvPath"
+  printf '\n'
+done
+./scripts/check
+git diff --check
+```
