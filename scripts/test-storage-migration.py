@@ -62,6 +62,13 @@ class MigrationTests(unittest.TestCase):
             with self.assertRaises(ManifestError):
                 approved(changed, HOME, 'Archive', DESIRED, [], resolve, p.approval)
 
+    def test_preserve_other_owned_entries_and_separate_home(self):
+        other = Entry('UUID=other-data', HOME + '/Storage/Backup', 'ext4', 'defaults,nofail')
+        prefix = BASE + 'UUID=home /home ext4 defaults 0 2\n' + MARKER + 'Backup\n' + other.line()
+        old = replace(DESIRED, target='/mnt/archive')
+        p = self.plan(prefix + old.line(), [other.target, '/home'])
+        self.assertEqual(p.text, prefix + MARKER + 'Archive\n' + DESIRED.line())
+
 
 if __name__ == '__main__':
     unittest.main()

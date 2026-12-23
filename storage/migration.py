@@ -77,6 +77,10 @@ def preview(text, home, name, desired, active_targets, resolve_alias):
     for other in records:
         if other == record or other.entry.target == '/':
             continue
+        # A separately mounted home is a normal ancestor of Storage, not
+        # an overlapping data mount. Never exempt a Storage-root mount.
+        if other.entry.target in ('/home', home) and below(target, other.entry.target):
+            continue
         require(not overlap(other.entry.target, old.target)
                 and not overlap(other.entry.target, target),
                 'overlapping persistent mount; review manually')
@@ -107,7 +111,9 @@ def preview(text, home, name, desired, active_targets, resolve_alias):
     # A matching alias in an adopted entry is retained, not normalized.
     # The normal convergence planner must not be allowed to silently
     # rewrite it while active; compare against the adopted effective entry.
-    candidate(result, home, {name: owned[0].entry}, active_targets, resolve_alias)
+    desired_owned = {r.owner: r.entry for r in final if r.owner is not None}
+    require(candidate(result, home, desired_owned, active_targets, resolve_alias) == result,
+            'candidate would alter unrelated managed entries')
     digest = hashlib.sha256(json.dumps(
         [text, result, list(active_targets), name, operation],
         ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
