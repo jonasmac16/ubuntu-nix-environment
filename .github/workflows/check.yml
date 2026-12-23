@@ -19,7 +19,16 @@ jobs:
           # Public substituter for every build; never daemon-upload arbitrary
           # intermediate outputs. Trusted jobs explicitly push runtime roots.
           skipPush: true
+      - name: Run focused storage Python tests
+        run: |
+          set -euo pipefail
+          for test in scripts/test-storage*.py; do
+            python3 -B "$test" -v
+          done
+          bash -n scripts/storage-enroll
+
       - name: Check repository formatting
+        if: success() || failure()
         env:
           NIX_CONFIG: accept-flake-config = true
         run: nix fmt --no-update-lock-file -- --ci

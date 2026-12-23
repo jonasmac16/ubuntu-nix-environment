@@ -196,3 +196,37 @@ bounded I/O is made.
 
 Run `python3 scripts/test-storage-status.py -v` for synthetic mount-table
 and guard tests. No physical devices were used.
+
+### Drive enrollment (initial public-UUID workflow)
+
+`./scripts/storage-enroll discover` lists local partition metadata; keep
+that output local. `./scripts/storage-enroll list` prints redacted scopes.
+For example, preview an existing partition (replace the device path with
+a locally verified selection):
+
+```sh
+./scripts/storage-enroll enroll Archive --internal --device /dev/sdX1 --public-uuid --dry-run
+./scripts/storage-enroll enroll ExternalSSD --portable --device /dev/sdX1 --vault --dry-run
+./scripts/storage-enroll unenroll Archive --dry-run
+```
+
+Public UUID publication requires explicit --public-uuid and confirmation
+(or --yes); the default Vault mode currently supports preview only and
+refuses publication. The public workflow rechecks the selected partition,
+mount and fstab state and probes the actual filesystem with blkid -p before
+writing. If the account cannot read the device, --probe-with-sudo explicitly
+allows a noninteractive sudo invocation of the read-only probe. It does not
+run the entire helper as root. The helper rejects system/swap backing disks,
+ambiguous topology, duplicate UUIDs, unsupported devices and foreign target
+conflicts. Btrfs enrollment is refused until topology/subvolume verification
+is available. Existing unambiguous fstab entries are identified as requiring
+adoption or migration, not changed. The helper never mounts, formats, moves
+data, edits fstab or commits/pushes. Public registration is written atomically
+with a stale-state check; a noncooperating editor can still race the final
+comparison and rename. Unenrollment removes public block registrations only
+and retains the logical name as disabled; all affected hosts require review
+and safe cleanup. Encrypted Vault publication, interactive device selection,
+and full migration/activation remain pending. Do not deploy the incomplete
+feature branch.
+
+Run `python3 scripts/test-storage-enroll.py -v` for synthetic tests.
