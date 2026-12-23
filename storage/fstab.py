@@ -5,7 +5,7 @@ import posixpath
 import re
 import subprocess
 
-from manifest import fstab_escape, nfs_source, require
+from manifest import NETWORK, fstab_escape, network_source, require
 
 MARKER = "# unified-storage: "
 NAME = r"[A-Za-z][A-Za-z0-9_-]{0,63}"
@@ -83,7 +83,7 @@ def render(home, name, backend, uid, gid):
     """Render a validated, resolved mount backend; not a live capability check."""
     require(type(uid) is int and uid > 0 and type(gid) is int and gid > 0, "invalid account UID/GID")
     kind = backend["kind"]
-    require(kind in ("internal", "portable", "nfs") and "source" in backend,
+    require(kind in NETWORK | {"internal", "portable"} and "source" in backend,
             "mount backend must be resolved")
     policy = backend["mountPolicy"]
     require(policy in ("always", "on-demand"), "invalid mount policy")
@@ -95,6 +95,26 @@ def render(home, name, backend, uid, gid):
         source = backend["source"]
         opts.extend(["_netdev", "hard", "vers=" + backend["nfsVersion"]])
         dump = pass_no = 0
+    elif kind in ("smb", "sshfs"):
+        from network import credential_paths
+        paths = credential_paths(name, kind)
+        source = backend["source"]
+        dump = pass_no = 0
+        opts.extend(["_netdev", "nosuid", "nodev"])
+        if kind == "smb":
+            filesystem = "cifs"
+            opts.extend(["vers=" + backend["smbVersion"], "seal",
+                         "credentials=" + paths["credentials"], f"uid={uid}", f"gid={gid}",
+                         "forceuid", "forcegid", "file_mode=0600", "dir_mode=0700"])
+        else:
+            filesystem = "fuse.sshfs"
+            opts.extend(["allow_other", "default_permissions", f"uid={uid}", f"gid={gid}", "umask=0077",
+                         "ssh_command=/usr/bin/ssh -F /dev/null",
+                         "IdentityFile=" + paths["identity"], "UserKnownHostsFile=" + paths["known_hosts"],
+                         "GlobalKnownHostsFile=/dev/null", "StrictHostKeyChecking=yes",
+                         "BatchMode=yes", "IdentitiesOnly=yes", "IdentityAgent=none",
+                         "PasswordAuthentication=no", "KbdInteractiveAuthentication=no",
+                         "ConnectTimeout=10", "ServerAliveInterval=15", "ServerAliveCountMax=3"])
     else:
         filesystem = backend["filesystem"]
         source = "UUID=" + backend["source"]
@@ -103,7 +123,7 @@ def render(home, name, backend, uid, gid):
     options = backend["options"]
     for key, option in (("readOnly", "ro"), ("nosuid", "nosuid"), ("nodev", "nodev"),
                         ("noexec", "noexec"), ("noatime", "noatime")):
-        if options.get(key):
+        if options.get(key) and option not in opts:
             opts.append(option)
     if filesystem in ("exfat", "ntfs"):
         # NTFS uses the explicit kernel driver; availability must be checked
@@ -126,7 +146,12 @@ def source_key(entry, resolve_alias):
     if entry.source.startswith("UUID="):
         return ("uuid", entry.source[5:].lower())
     if entry.filesystem in ("nfs", "nfs4"):
-        return ("nfs", nfs_source(entry.source, "fstab"))
+        return ("nfs", network_source("nfs", entry.source, "fstab"))
+    if entry.filesystem in ("cifs", "smb3"):
+        return ("smb", network_source("smb", entry.source, "fstab").casefold())
+    if entry.filesystem in ("fuse.sshfs", "sshfs"):
+        source = entry.source.removeprefix("sshfs#")
+        return ("sshfs", network_source("sshfs", source, "fstab"))
     if entry.source.startswith(("LABEL=", "PARTUUID=", "PARTLABEL=", "/dev/")):
         uuid = resolve_alias(entry.source)
         require(isinstance(uuid, str) and uuid, "unresolved fstab device alias; review before changing storage")

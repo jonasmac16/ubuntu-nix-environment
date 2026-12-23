@@ -26,7 +26,7 @@ Set -e vault_provisioning_enabled=false to skip vault tasks; supply an
 explicit vault option or environment configuration if avoiding the prompt.
 No production credentials are required by CI.
 
-NAS SMB/NFS definitions are copied as commented tasks in
+Legacy NAS SMB/NFS definitions are copied as commented tasks in
 ansible/tasks/network-shares.yml, with commented variables in
 ansible/group_vars/all/network-shares.yml and example disabled Home Manager
 links in home/network-shares.nix. No shares are mounted or enabled.
@@ -64,3 +64,15 @@ The first bootstrap/development shell may still use upstream caches before
 Ansible runs. No cache write token belongs on a host. To disable the cache,
 remove the managed block manually and restart nix-daemon; removing the Vault
 variable alone does not remove existing trust.
+
+
+## Unified storage credentials
+
+Use the existing encrypted Vault for unattended system-level mounts.
+See [network storage setup](storage-network.md) for `storage_identities`
+(endpoint/UUID references) and `storage_credentials` (SMB login or
+dedicated SSHFS key and verified host key). These are runtime-only
+variables, never Nix inputs. Bitwarden remains the user-space password
+authority; systemd must not depend on an unlocked Bitwarden session.
+Do not edit production Vault or enable shares until the storage feature
+is complete and separately authorized for deployment.

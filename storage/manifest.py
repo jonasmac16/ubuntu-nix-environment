@@ -7,12 +7,13 @@ import re
 from pathlib import Path
 
 HOSTS = ("workstation-orcrb", "laptop-xps", "laptop-xps-2in1")
-CANONICAL = {
-    "NAS": {"nfs"}, "Research": {"nfs"}, "OneDrive": {"sync"},
-    "Nextcloud": {"sync"}, "Archive": {"internal", "portable", "nfs"},
-    "Backup": {"internal", "portable", "nfs"}, "ExternalSSD": {"portable"},
-}
+NETWORK = {"nfs", "smb", "sshfs"}
 BLOCK = {"internal", "portable"}
+CANONICAL = {
+    "NAS": NETWORK, "Research": NETWORK, "OneDrive": {"sync"},
+    "Nextcloud": {"sync"}, "Archive": BLOCK | NETWORK,
+    "Backup": BLOCK | NETWORK, "ExternalSSD": {"portable"},
+}
 UUID_PATTERNS = {
     "ext4": r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}",
     "btrfs": r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}",
@@ -81,6 +82,29 @@ def nfs_source(value, context):
     return f"{server}:{export}"
 
 
+def network_source(kind, value, context):
+    """Canonical endpoint only; no password, port, shell or mount options."""
+    if kind == "nfs":
+        return nfs_source(value, context)
+    require(isinstance(value, str), f"{context}: invalid network source")
+    if kind == "smb":
+        match = re.fullmatch(r"//([A-Za-z0-9][A-Za-z0-9.-]*)/([^/\x00-\x1f\x7f\\,#]+)", value)
+        require(match is not None, f"{context}: invalid SMB source")
+        server, share = match.groups()
+        require(share not in (".", "..") and share == share.strip(),
+                f"{context}: invalid SMB share")
+        server = nfs_source(server + ":/", context).split(":", 1)[0]
+        return f"//{server}/{share}"
+    require(kind == "sshfs", f"{context}: unsupported network source")
+    # Deliberately restrict SSHFS to port 22 and DNS/IPv4. No SSH config
+    # aliases, embedded passwords, proxy commands, or arbitrary options.
+    match = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_.-]*)@([A-Za-z0-9][A-Za-z0-9.-]*):(/[A-Za-z0-9_./ -]*)", value)
+    require(match is not None, f"{context}: invalid SSHFS source")
+    user, server, path = match.groups()
+    normalized = nfs_source(server + ":" + path, context)
+    return user + "@" + normalized
+
+
 def fstab_escape(value):
     """Escape fields, never accept arbitrary fstab lines or shell fragments."""
     require(isinstance(value, str) and not any(ord(c) < 32 or ord(c) == 127 for c in value),
@@ -122,16 +146,22 @@ def validate(manifest, identities=None):
         for backend in location["backends"]:
             require(isinstance(backend, dict), f"{name}: invalid backend")
             kind = backend.get("kind")
-            require(isinstance(kind, str) and kind in CANONICAL.get(name, BLOCK),
+            require(isinstance(kind, str) and kind in CANONICAL.get(name, BLOCK | NETWORK),
                     f"{name}: unsupported backend")
             required = {"kind", "hosts"}
             optional = set()
             if kind in BLOCK:
                 required |= {"filesystem"}
                 optional |= {"uuid", "identityRef", "mountPolicy", "options", "dump", "passNo"}
-            elif kind == "nfs":
-                required |= {"sourceRef", "nfsVersion"}
+            elif kind in NETWORK:
+                required |= {"sourceRef"}
                 optional |= {"mountPolicy", "options"}
+                if kind == "nfs":
+                    required.add("nfsVersion")
+                elif kind == "smb":
+                    required |= {"smbVersion", "credentialRef"}
+                else:
+                    required.add("credentialRef")
             else:
                 required |= {"client"}
             fields(backend, required, optional, name)
@@ -144,6 +174,7 @@ def validate(manifest, identities=None):
             normalized = dict(backend, hosts=list(hosts))
             source = None
             if kind == "sync":
+                require(name != "Nextcloud", "Nextcloud integration deferred; leave disabled")
                 require(backend["client"] == name.lower(), f"{name}: invalid sync client")
             else:
                 policy = backend.get("mountPolicy", "always" if kind == "internal" else "on-demand")
@@ -189,15 +220,26 @@ def validate(manifest, identities=None):
                 else:
                     ref = backend["sourceRef"]
                     require(matches(r"[A-Za-z][A-Za-z0-9_-]{0,63}", ref), f"{name}: invalid source reference")
-                    require(backend["nfsVersion"] in ("3", "4", "4.0", "4.1", "4.2"), f"{name}: invalid NFS version")
-                    source = ("nfs-ref", ref) if identities is None else ("nfs", nfs_source(identities.get(ref), name))
-                if source[0] in ("uuid", "nfs"):
+                    if kind == "nfs":
+                        require(backend["nfsVersion"] in ("3", "4", "4.0", "4.1", "4.2"), f"{name}: invalid NFS version")
+                    else:
+                        require(matches(r"[A-Za-z][A-Za-z0-9_-]{0,63}", backend["credentialRef"]),
+                                f"{name}: invalid credential reference")
+                        if kind == "smb":
+                            require(backend["smbVersion"] in ("3.0", "3.1.1"), f"{name}: SMB3 required")
+                        # These backends must retain local permission checks.
+                        require(not any(options.get(k) is False for k in ("nosuid", "nodev")),
+                                f"{name}: authenticated network mount requires nosuid and nodev")
+                    source = (kind + "-ref", ref) if identities is None else (
+                        kind, network_source(kind, identities.get(ref), name))
+                if source[0] in NETWORK | {"uuid"}:
                     normalized["source"] = source[1]
             for host in hosts:
                 require(effective[host][name] is None, f"{name}: overlapping host backends")
                 if source is not None:
-                    require(source not in seen_sources[host], f"{name}: duplicate source on {host}")
-                    seen_sources[host].add(source)
+                    collision = (source[0], source[1].casefold()) if source[0] == "smb" else source
+                    require(collision not in seen_sources[host], f"{name}: duplicate source on {host}")
+                    seen_sources[host].add(collision)
                 effective[host][name] = normalized
     return effective
 

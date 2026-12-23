@@ -18,9 +18,14 @@ kinds and their additional fields are:
   dump is 0 and fsck pass is 2 for ext4, 0 otherwise. Filesystem support
   and actual fsck behavior still require target verification.
 - `nfs`: `sourceRef`, `nfsVersion` (3, 4, 4.0, 4.1, 4.2 as a string), optional
-  `mountPolicy` (default on-demand). No SMB/SSHFS without separate need.
+  `mountPolicy` (default on-demand).
+- `smb`: `sourceRef`, `credentialRef`, `smbVersion` (3.0 or 3.1.1), optional
+  `mountPolicy` (default on-demand). SMB3 encryption required.
+- `sshfs`: `sourceRef`, `credentialRef`, optional `mountPolicy` (default
+  on-demand). Dedicated SSH key and verified host key required.
 - `sync`: `client` (onedrive or nextcloud matching the location); enabling
   a manifest entry alone is not permission to migrate or start a client.
+  Nextcloud is deferred: keep its backend list empty.
 
 Mount backends may specify an optional `options` object with boolean
 readOnly, nosuid, nodev, noexec, noatime; Btrfs may specify a relative
@@ -31,7 +36,8 @@ review of their filesystem-specific semantics. UUIDs are normalized to
 lowercase for ext4/Btrfs and uppercase for exFAT/NTFS.
 
 At runtime, `storage_identities` maps reference names to filesystem UUIDs
-or NFS server:/export strings. Do not commit actual private values or
+or NFS, SMB and SSHFS endpoint strings. Authenticated network credentials
+are stored separately in `storage_credentials` in the encrypted Vault. Do not commit actual private values or
 pass this mapping to Nix. The public validator checks references without
 resolving them; the runtime validator requires every reference to resolve
 and rejects duplicate physical identities. No production Vault change
@@ -253,3 +259,13 @@ This is not yet a privileged migration command. The executor must verify
 actual mount identity, dependent services, unit ownership, safe anchors,
 distro validation, rollback and activation. No actual fstab is edited.
 Run `python3 scripts/test-storage-migration.py -v` for synthetic tests.
+
+## Network shares: NFS, SMB and SSHFS
+
+See [network storage setup](storage-network.md) for the exact public
+manifest schema, encrypted Vault entries, server prerequisites, security
+policy, setup sequence, rotation and troubleshooting. The three protocol
+renderers and credential validation are implemented, but privileged
+credential publication and mount activation are not yet connected.
+Do not enable real shares until that implementation and its verification
+are complete. Nextcloud is explicitly deferred.

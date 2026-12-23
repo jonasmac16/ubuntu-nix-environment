@@ -57,12 +57,14 @@ def preview(text, home, name, desired, active_targets, resolve_alias):
     require(desired.target == target, 'unexpected desired target')
     lines, records = parse(text)
     key = source_key(desired, resolve_alias)
-    require(key[0] in ('uuid', 'nfs'), 'unsupported migration source')
+    require(key[0] in ('uuid', 'nfs', 'smb', 'sshfs'), 'unsupported migration source')
     matches = []
     for record in records:
         entry = record.entry
         alias = entry.source.startswith(('UUID=', 'LABEL=', 'PARTUUID=', 'PARTLABEL=', '/dev/'))
-        if (key[0] == 'uuid' and alias) or (key[0] == 'nfs' and entry.filesystem in ('nfs', 'nfs4')):
+        network_types = {'nfs': ('nfs', 'nfs4'), 'smb': ('cifs', 'smb3'),
+                         'sshfs': ('fuse.sshfs', 'sshfs')}
+        if (key[0] == 'uuid' and alias) or entry.filesystem in network_types.get(key[0], ()):
             if source_key(entry, resolve_alias) == key:
                 matches.append(record)
     require(len(matches) == 1, 'expected one unambiguous existing fstab source')

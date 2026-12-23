@@ -11,6 +11,13 @@ Reproducible Kubuntu 26.04 LTS (amd64) workstations using Ansible for system pro
 | `laptop-xps-2in1` | Dell XPS 13 7390 convertible | minimal |
 | `bmrc-hpc` | BMRC x86_64 Linux cluster (logical host) | headless CLI |
 
+## Unified storage (feature in development)
+
+See the [storage setup guide](docs/storage.md) and [network shares runbook](docs/storage-network.md)
+for the shared manifest, internal/portable drive enrollment, NFS, SMB3,
+SSHFS, OneDrive migration and backup exclusions. Do not deploy the
+incomplete feature branch. Nextcloud is deferred; HPC is excluded.
+
 ## BMRC HPC deployment
 
 Follow the [BMRC runbook](docs/bmrc-hpc.md) for approved storage, bootstrap,
