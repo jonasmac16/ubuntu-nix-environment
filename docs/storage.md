@@ -306,3 +306,17 @@ the candidate in memory, without writing credentials or mounting.
 The publication primitive is not yet connected to the privileged
 transaction. Run `python3 -B scripts/test-storage-credentials.py -v`
 for disposable fixtures including a generated test-only SSH key.
+
+### Network activation orchestration (mock fixtures, not connected to apply)
+
+`storage/activation.py` checks generated systemd unit ownership, source,
+target, filesystem and required mount options, refuses native/overridden
+units, starts only the automount trigger for on-demand policy, and starts
+only the mount unit for always policy. It does not restart unchanged
+active units. It records attempted units for rollback; rollback stops
+only those units, never forces an unmount, and refuses automatic recovery
+if an automount has been accessed. The privileged caller must coordinate
+the fstab transaction, credential/runtime identity publication, safe
+anchors, locking and recovery. Distro generator option representation
+and actual mount/stop behavior still need target verification. Run
+`python3 -B scripts/test-storage-activation.py -v` for mocked tests.

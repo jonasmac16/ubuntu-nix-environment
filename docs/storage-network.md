@@ -3,9 +3,9 @@
 **Implementation status:** NFS, SMB3 and SSHFS manifest validation, fstab
 candidate rendering, credential serialization and migration preview are
 implemented. Read-only Ansible runtime validation and a root-only new credential
-bundle publication primitive are also implemented. Privileged transaction
-integration, credential rotation, fstab publication, systemd activation
-and live verification are not yet complete. The
+bundle publication primitive are also implemented. Network systemd activation/rollback orchestration is implemented with
+mocked test fixtures, but not wired to the privileged transaction. Credential
+rotation, actual fstab publication and live verification remain pending. The
 production manifest is disabled. Do not apply enabled examples yet.
 
 ## Ownership and prerequisites
@@ -164,6 +164,7 @@ python3 -B scripts/test-storage.py -v
 python3 -B scripts/test-storage-network.py -v
 python3 -B scripts/test-storage-runtime.py -v
 python3 -B scripts/test-storage-credentials.py -v
+python3 -B scripts/test-storage-activation.py -v
 python3 -B scripts/test-storage-fstab.py -v
 python3 -B scripts/test-storage-migration.py -v
 ./scripts/check
