@@ -114,11 +114,12 @@ def verify_candidate(path, missing=()):
     if not records:
         return
     parsed = json.loads(run(['--fstab', '--tab-file', str(path), '--json',
-                             '--list', '--output', 'SOURCE,TARGET,FSTYPE']))['filesystems']
+                             '--list', '--output', 'SOURCE,TARGET,FSTYPE,OPTIONS']))['filesystems']
     require(len(parsed) == len(records), 'fstab parser disagreement')
     for row, record in zip(parsed, records):
         require(row['target'] == record.entry.target and row['fstype'] == record.entry.filesystem
-                and row['source'] == record.entry.source, 'fstab parser disagreement')
+                and row['source'] == record.entry.source and row['options'] == record.entry.options,
+                'fstab parser disagreement')
     if not missing:
         run(['--verify', '--tab-file', str(path)])
         return

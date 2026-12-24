@@ -319,7 +319,9 @@ def main():
                 data = vault.read(vault_path)
                 require(snapshot(vault_path, os.getuid()) == vault_before, 'Vault changed while reading')
                 if args.public_uuid:
-                    validate(updated, data.get('storage_identities', {}))
+                    identities = data.get('storage_identities', {})
+                    require(isinstance(identities, dict), 'invalid Vault identity mapping')
+                    validate(updated, identities)
                     def checked():
                         recheck()
                         require(snapshot(vault_path, os.getuid()) == vault_before, 'Vault changed; repeat preview')
@@ -327,7 +329,10 @@ def main():
                 else:
                     new_data = update_identity(manifest, updated, data, args.name, selected['uuid'])
                     if new_data == data:
-                        changed = publish_manifest(path, expected, updated, recheck)
+                        def checked():
+                            recheck()
+                            require(snapshot(vault_path, os.getuid()) == vault_before, 'Vault changed; repeat preview')
+                        changed = publish_manifest(path, expected, updated, checked)
                     else:
                         changed = publish_pair(vault_path, vault_before, vault, new_data,
                                                lambda: publish_manifest(path, expected, updated, recheck), recheck,

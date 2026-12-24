@@ -91,9 +91,9 @@ host, passwd account, mount table, fstab and systemd units. Existing
 directories with unexpected metadata, nonempty anchors, symlinks and
 mount conflicts are refused rather than repaired. A separately mounted
 home is allowed; autofs ancestry is refused. Check mode uses the same
-read-only preflight. No fstab edits or mount operations occur in this
-increment. Enabled mount backends are deliberately refused until the
-transaction/activation and migration workflows are implemented. Explicitly
+read-only preflight. The anchor helper itself does not edit fstab or mount anything. The
+privileged convergence helper now integrates it for enabled backends;
+actual enabled-backend verification is pending. Explicitly
 assigned local sync backends can provision a real user-owned private
 sync root, either newly created or converted from an empty protected
 anchor. Existing safe user-owned sync directories are preserved without
@@ -147,9 +147,8 @@ client or creates the sync root. Resume the existing monitor only after
 checking remote/local consistency and verifying the actual client config.
 For rollback, stop the monitor and restore the reviewed previous client
 config/data and Home Manager generation; remove the local approval marker
-if migration is undone. The current incomplete Ansible implementation supports local sync root
-provisioning but still refuses enabled mount backends. Do not enable or
-deploy this feature until the reviewed migration and verification gates pass.
+if migration is undone. Do not enable or deploy until the reviewed
+migration and verification gates pass.
 
 Upstream: [OneDrive 2.5.12 config](https://github.com/abraunegg/onedrive/blob/v2.5.12/config)
 and [usage](https://github.com/abraunegg/onedrive/blob/v2.5.12/docs/usage.md).
@@ -165,7 +164,7 @@ explicitly apply these exclusions and verify source/destination identity
 before copying or deleting data. The initial guard below is deliberately
 limited; do not use it as a general backup integration yet.
 
-### Atomic fstab publication primitive (not yet connected to apply)
+### Atomic fstab publication primitive
 
 `storage/transaction.py` stages candidate bytes in the trusted fstab
 directory, invokes a required validation callback, checks the reviewed
@@ -194,22 +193,21 @@ Run `python3 scripts/test-storage-transaction.py -v`.
 
 The desktop-only Home Manager package exposes `storage status` and
 `storage require NAME [--read-only]`. The status command uses the kernel
-mount table and, only for public UUID registrations, distro lsblk metadata.
+mount table and, for resolved UUID registrations, distro lsblk metadata.
 It never walks Storage or attempts to mount a location. It distinguishes
 unconfigured, absent, automount armed, mounted expected source, wrong or
 overlapping source, and identity unavailable. It reports sync roots as
 unverified and does not probe accessibility on status.
 
-The require command initially verifies public UUID ext4/exFAT/NTFS3
-mounts only. It checks exact target, filesystem type, unique UUID and
+The require command verifies resolved UUID ext4/exFAT/NTFS3 mounts. It checks exact target, filesystem type, unique UUID and
 major/minor identity, rejects bind subdirectory roots, checks access by
 directory descriptor and mount ID, then rechecks the mount table. It
 requires write access unless --read-only is explicitly requested.
 It never invokes mount, unmount, or a write probe. Vault references and NFS/SMB/SSHFS can be verified against the root-owned
 runtime identity projection described below; absent or stale metadata
 fails closed. Btrfs and sync roots still fail closed until their
-verification interfaces are complete. Explicit mount attempts and safe
-eject are still pending. A mount can disappear or change after a check;
+verification interfaces are complete. Explicit administrator eject and
+remount are provided by storage-control below. A mount can disappear or change after a check;
 the caller must handle I/O failures. Even explicit access can race a
 mount disappearing or block on a failing filesystem. No guarantee of
 bounded I/O is made.
@@ -217,7 +215,7 @@ bounded I/O is made.
 Run `python3 scripts/test-storage-status.py -v` for synthetic mount-table
 and guard tests. No physical devices were used.
 
-### Drive enrollment (initial public-UUID workflow)
+### Drive enrollment
 
 `./scripts/storage-enroll discover` lists local partition metadata; keep
 that output local. `./scripts/storage-enroll list` prints redacted scopes.
@@ -231,8 +229,8 @@ a locally verified selection):
 ```
 
 Public UUID publication requires explicit --public-uuid and confirmation
-(or --yes); the default Vault mode currently supports preview only and
-refuses publication. The public workflow rechecks the selected partition,
+(or --yes); Vault mode is the default and uses the encrypted transaction
+below. Both workflows recheck the selected partition,
 mount and fstab state and probes the actual filesystem with blkid -p before
 writing. If the account cannot read the device, --probe-with-sudo explicitly
 allows a noninteractive sudo invocation of the read-only probe. It does not
@@ -243,8 +241,8 @@ is available. Existing unambiguous fstab entries are identified as requiring
 adoption or migration, not changed. The helper never mounts, formats, moves
 data, edits fstab or commits/pushes. Public registration is written atomically
 with a stale-state check; a noncooperating editor can still race the final
-comparison and rename. Unenrollment removes public block registrations only
-and retains the logical name as disabled; all affected hosts require review
+comparison and rename. Unenrollment removes block registrations and retains the logical name as
+disabled; all affected hosts require review
 and safe cleanup. Encrypted Vault publication and interactive device selection are now implemented; see the later setup sections. Do not deploy the incomplete
 feature branch.
 
@@ -261,9 +259,8 @@ mounts, overlapping targets, system paths, bind/loop entries and Btrfs
 topology. The approval digest binds the exact original and candidate
 fstab bytes and observed mount targets; stale approvals are rejected.
 
-This is not yet a privileged migration command. The executor must verify
-actual mount identity, dependent services, unit ownership, safe anchors,
-distro validation, rollback and activation. No actual fstab is edited.
+The separate inactive-only executor below uses this preview. The operator
+must stop consumers and review dependent services before execution.
 Run `python3 scripts/test-storage-migration.py -v` for synthetic tests.
 
 ## Network shares: NFS, SMB and SSHFS
@@ -271,9 +268,9 @@ Run `python3 scripts/test-storage-migration.py -v` for synthetic tests.
 See [network storage setup](storage-network.md) for the exact public
 manifest schema, encrypted Vault entries, server prerequisites, security
 policy, setup sequence, rotation and troubleshooting. The three protocol
-renderers and credential validation are implemented, but privileged
-credential publication and mount activation are not yet connected. Ansible
-now validates the runtime inputs in a read-only, no-log preflight.
+renderers, credential validation, credential publication and mount
+activation are connected through Ansible. Runtime inputs are validated
+in a read-only, no-log preflight.
 Do not enable real shares until that implementation and its verification
 are complete. Nextcloud is explicitly deferred.
 
@@ -286,8 +283,8 @@ never credentials, and is intended for a root-owned 0644
 `/etc/unified-storage/identities.json` in a non-user-writable directory.
 The values are locally visible, like fstab and mountinfo; do not commit
 the file. The reader refuses stale, mismatched, insecure or malformed
-metadata. If absent, referenced sources remain unverified. The
-privileged publisher is still pending.
+metadata. If absent, referenced sources remain unverified. Ansible
+publishes the projection after successful activation.
 
 The status/require commands now compare the exact mounted network
 source and filesystem type (NFS/NFS4, CIFS/SMB3, fuse.sshfs) against
@@ -311,7 +308,7 @@ the candidate in memory, without writing credentials or mounting.
 The publication primitive is connected to the initial privileged transaction. Run `python3 -B scripts/test-storage-credentials.py -v`
 for disposable fixtures including a generated test-only SSH key.
 
-### Network activation orchestration (mock fixtures, not connected to apply)
+### Mount activation orchestration
 
 `storage/activation.py` checks generated systemd unit ownership, source,
 target, filesystem and required mount options, refuses native/overridden
@@ -334,7 +331,7 @@ reviewed fstab snapshot. It retains the candidate if safe rollback
 cannot be verified (for example, a busy mount or subsequent administrator
 edit). Credential/runtime metadata publication, safe anchors, locking,
 package installation and full privileged preflight remain the caller's
-responsibility; this helper is not yet invoked by the playbook. Run
+responsibility; the privileged convergence helper now invokes it. Run
 `python3 -B scripts/test-storage-network-transaction.py -v` for disposable
 fstab and mocked systemd tests.
 
@@ -397,3 +394,46 @@ Anchors and data are retained. Review unused root-only credential bundles
 and encrypted identity references separately after all affected hosts are
 cleaned up; never remove a credential still used by any mount. Reapply to
 refresh runtime metadata. These paths remain subject to CI and live gates.
+
+
+## Enrollment readiness and staged rollout
+
+The following sequence is the intended runbook **after** the verification
+gate passes and live enrollment is separately authorized. Do not use it
+against real data before then.
+
+1. On a trusted checkout, finish formatting and run `./scripts/check`.
+   Review the latest focused, encrypted Vault CLI, enabled-backend and
+   full Kubuntu CI jobs. No failed or unverified required check may be
+   treated as passed.
+2. Collect read-only host inventory: `hostname -s`, `id`,
+   `lsblk --json --paths --output NAME,TYPE,FSTYPE,UUID,SIZE,MOUNTPOINTS`,
+   `findmnt --fstab`, `findmnt --kernel`, `systemctl --version`,
+   `findmnt --version`. Keep private endpoints and UUIDs local. Inspect
+   existing mounts, udisks behavior, backup jobs and OneDrive state.
+3. Register one noncritical source first. For drives, preview
+   `./scripts/storage-enroll enroll NAME --portable --vault --dry-run`
+   (use --internal for a host-local drive); select the verified partition.
+   For network shares follow [storage-network.md](storage-network.md).
+   Review the manifest and encrypted Vault ciphertext before committing.
+4. Distribute the reviewed configuration. Run
+   `./scripts/apply HOST --check --diff` and resolve any conflicts.
+   Use the separate migration preview/approval if needed. Then run
+   `./scripts/apply HOST --skip-system-upgrade` only with live authorization.
+5. Verify `storage status` without accessing all targets. For a selected
+   on-demand mount, deliberately access it only after checking server or
+   device availability, then use `storage require NAME` (or --read-only).
+   Confirm source, permissions, no writable fallback, no duplicate KDE
+   mount and correct behavior after disconnect/reconnect. Test safe eject
+   and rollback before enrolling valuable data.
+6. Repeat on other assigned hosts only after the first host passes. Do
+   not enable OneDrive until its separate migration is reviewed; leave
+   Nextcloud disabled.
+
+Remaining limitations: Btrfs topology/subvolume verification is not
+implemented; credential rotation requires manual reviewed cleanup;
+active/alias adoption requires manual reconciliation; physical boot,
+hotplug, network connectivity, KDE interaction and live recovery have not
+been verified. The initial implementation supports ext4, exFAT and NTFS3
+subject to actual target support. No formatting or partitioning command
+is part of enrollment.

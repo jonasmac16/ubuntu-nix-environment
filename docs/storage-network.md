@@ -170,11 +170,12 @@ python3 -B scripts/test-storage-migration.py -v
 ./scripts/check
 ```
 
-The final workflow will validate resolved identities and credentials
+The provisioning workflow validates resolved identities and credentials
 without logging them, check existing fstab/mounts/units and anchors,
 stage and verify the candidate, install only needed packages and
 credential files, then reload systemd and mount/arm only the selected
-units. Existing entries require explicit adoption/migration; routine
+units. Check mode does not create anchors or activate mounts; full distro
+candidate validation follows anchor creation during an authorized apply. Existing entries require explicit adoption/migration; routine
 apply must never relocate a live mount. The current feature supports fresh enabled mount backends through Ansible, pending verification. Do not manually uncomment the old
 network-shares tasks or run mount -a.
 
