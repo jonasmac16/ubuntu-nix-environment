@@ -212,11 +212,43 @@ def inspect_state(home, effective, entries, text, systemd, mounts, tree):
     return result, active, absent
 
 
+def reviewed_migration(home, name, entries, text, systemd, mounts, tree):
+    """Local inactive-only migration/adoption, bound to the preview digest."""
+    from migration import preview
+    require(name in entries, 'migration requires a registered mount backend')
+    devices, _ = flatten(tree)
+    def resolve(source):
+        found = alias_matches(source, devices)
+        return devices[found[0]].get('uuid') if len(found) == 1 else None
+    result = preview(text, home, name, entries[name], [m.target for m in mounts], resolve)
+    require(not result.active, 'stop consumers and old mount/automount before migration')
+    # Existing old units must be inactive and generated from fstab, not
+    # a native unit or override. No implicit unmount or service shutdown.
+    for suffix in ('mount', 'automount'):
+        unit = unit_name(result.old_target, suffix)
+        info = systemd.show(unit)
+        if info.get('LoadState') != 'not-found':
+            require(info.get('LoadState') == 'loaded' and info.get('SourcePath') == '/etc/fstab'
+                    and info.get('FragmentPath') in tuple(str(Path('/run/systemd') / d / unit)
+                        for d in ('generator', 'generator.early', 'generator.late'))
+                    and not info.get('DropInPaths') and info.get('Where') == result.old_target
+                    and info.get('ActiveState') in ('inactive', 'failed'),
+                    'old unit is active or foreign; review manually')
+    # Exact adopted line must remain convergent. Aliases/options that
+    # differ from the declared candidate need explicit reconciliation.
+    _, records = parse(result.text)
+    require(next(r.entry for r in records if r.owner == name) == entries[name],
+            'adopted entry differs from declared canonical source/options; reconcile locally')
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--manifest', required=True, type=Path)
     parser.add_argument('--host', required=True, choices=HOSTS)
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--migration')
+    parser.add_argument('--approval')
     args = parser.parse_args()
     try:
         require(os.geteuid() == 0 and socket.gethostname().split('.')[0] == args.host,
@@ -237,8 +269,17 @@ def main():
             text = expected.content.decode()
             initial_mounts = read_mounts()
             initial_tree = discover() if any(b and b['kind'] in BLOCK for b in effective.values()) else {'blockdevices': []}
-            result, active, absent = inspect_state(home, effective, entries, text, systemd,
+            require(not args.approval or args.migration, 'approval requires a migration name')
+            planned_text = text
+            if args.migration:
+                migration = reviewed_migration(home, args.migration, entries, text, systemd,
+                                               initial_mounts, initial_tree)
+                if not args.check:
+                    require(args.approval == migration.approval, 'migration approval missing or stale')
+                planned_text = migration.text
+            result, active, absent = inspect_state(home, effective, entries, planned_text, systemd,
                                                    initial_mounts, initial_tree)
+            require(result == text or not active, 'stop all existing storage units before fstab changes')
             def revalidate():
                 current_mounts = read_mounts()
                 # Compare relevant mount table entries without probing targets.
@@ -249,6 +290,11 @@ def main():
                 if any(b and b['kind'] in BLOCK for b in effective.values()):
                     require(discover() == initial_tree, 'device state changed; repeat review')
                 require(load(args.manifest) == manifest, 'manifest changed; repeat review')
+                if args.migration:
+                    require(current_mounts == initial_mounts, 'migration mount state changed; repeat preview')
+                    require(reviewed_migration(home, args.migration, entries, text, systemd,
+                                               current_mounts, initial_tree).approval == migration.approval,
+                            'migration approval changed')
             with account_home(home, uid) as fd:
                 anchor_change = provision(fd, home, list(effective), check=True,
                                           sync_names=sync_names, sync_owner=(uid, gid),
@@ -280,7 +326,12 @@ def main():
                 if args.check:
                     # No writes or automount access. Full distro validation
                     # follows creation of protected anchors in real apply.
-                    print(json.dumps({'changed': bool(changed)}))
+                    output = {'changed': bool(changed)}
+                    if args.migration:
+                        output['migration'] = {'name': migration.name, 'operation': migration.operation,
+                                               'oldTarget': migration.old_target, 'newTarget': migration.new_target,
+                                               'approval': migration.approval}
+                    print(json.dumps(output))
                     return 0
                 revalidate()
                 require(snapshot(FSTAB) == expected, 'fstab changed; repeat review')

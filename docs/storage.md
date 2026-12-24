@@ -1,4 +1,10 @@
-# Unified storage: manifest (implementation in progress)
+# Unified storage setup (implementation and verification in progress)
+
+**Do not enroll real storage yet.** The privileged path, encrypted enrollment,
+reviewed migration and safe eject are implemented in the branch, but enabled
+backend CI and real-host acceptance remain outstanding. The latest sections
+below describe the current commands; earlier component descriptions record
+implementation constraints. Nextcloud remains disabled.
 
 The public version-1 manifest is `storage/locations.json`. Each location
 has a case-sensitive safe name, `backupExclude` (boolean), and a list of
@@ -239,8 +245,7 @@ data, edits fstab or commits/pushes. Public registration is written atomically
 with a stale-state check; a noncooperating editor can still race the final
 comparison and rename. Unenrollment removes public block registrations only
 and retains the logical name as disabled; all affected hosts require review
-and safe cleanup. Encrypted Vault publication, interactive device selection,
-and full migration/activation remain pending. Do not deploy the incomplete
+and safe cleanup. Encrypted Vault publication and interactive device selection are now implemented; see the later setup sections. Do not deploy the incomplete
 feature branch.
 
 Run `python3 scripts/test-storage-enroll.py -v` for synthetic tests.
@@ -303,8 +308,7 @@ plaintext test file); host-key trust must still be established by the
 operator. The Ansible preflight passes runtime identity and credential
 mappings via stdin under no_log, validates the selected host and renders
 the candidate in memory, without writing credentials or mounting.
-The publication primitive is not yet connected to the privileged
-transaction. Run `python3 -B scripts/test-storage-credentials.py -v`
+The publication primitive is connected to the initial privileged transaction. Run `python3 -B scripts/test-storage-credentials.py -v`
 for disposable fixtures including a generated test-only SSH key.
 
 ### Network activation orchestration (mock fixtures, not connected to apply)
@@ -352,7 +356,7 @@ No real storage has been enrolled; do not deploy enabled examples yet.
 
 ### Vault-backed drive enrollment
 
-Use the pinned development shell and `./scripts/storage-enroll enroll NAME --internal --vault --dry-run` (or --portable). Select the partition interactively or pass --device. After reviewing the preview, omit --dry-run and confirm. The helper uses ansible-vault view/encrypt, with the existing ~/.ansible/vault_pass or ANSIBLE_VAULT_PASSWORD_FILE, optional --vault-password-file, otherwise an interactive password prompt. Plaintext YAML is parsed in memory only. The encrypted candidate is roundtrip-validated and published before the manifest; unrelated YAML values are preserved, but formatting/comments may change. Review only encrypted ciphertext and the public manifest. If interrupted between renames, an unused Vault reference may remain; inspect locally and reconcile before retrying. Never commit a decrypted file. Vault-backed unenrollment and privileged cleanup remain pending. Do not deploy real registrations until the acceptance gate passes.
+Use the pinned development shell and `./scripts/storage-enroll enroll NAME --internal --vault --dry-run` (or --portable). Select the partition interactively or pass --device. After reviewing the preview, omit --dry-run and confirm. The helper uses ansible-vault view/encrypt, with the existing ~/.ansible/vault_pass or ANSIBLE_VAULT_PASSWORD_FILE, optional --vault-password-file, otherwise an interactive password prompt. Plaintext YAML is parsed in memory only. The encrypted candidate is roundtrip-validated and published before the manifest; unrelated YAML values are preserved, but formatting/comments may change. Review only encrypted ciphertext and the public manifest. If interrupted between renames, an unused Vault reference may remain; inspect locally and reconcile before retrying. Never commit a decrypted file. Vault-backed unenrollment retains unused identities until all hosts are cleaned up; see the reviewed cleanup section. Do not deploy real registrations until the acceptance gate passes.
 
 ### Safe eject and remount
 
@@ -369,4 +373,27 @@ the reviewed unit. On-demand policy does not access the target. The
 helper is local administrator-only; no new sudoers policy is installed.
 Unenrollment removes the public registration only; retain encrypted
 identity references until all affected hosts have safely removed their
-owned entries. The privileged cleanup workflow remains pending.
+owned entries. The reviewed inactive cleanup workflow is described below.
+
+### Reviewed migration and inactive cleanup
+
+For a registered source with an existing fstab entry, close consumers and
+stop the old mount/automount normally. Never move data or force unmount.
+Use `./scripts/apply HOST --check --diff -e storage_migration_name=NAME`.
+The redacted preview reports old/new targets and an approval digest.
+After reviewing, use `./scripts/apply HOST --skip-system-upgrade -e storage_migration_name=NAME -e storage_migration_approval=DIGEST`.
+The digest binds the original/candidate fstab and observed mount targets;
+changes invalidate it. This initial executor requires all Storage mounts
+inactive and an exact canonical entry for adoption. Alias or policy
+reconciliation requires separate administrator review. The transaction
+backs up fstab and restores it when safe; inspect partial state if rollback
+fails. No automatic unmount or data relocation occurs.
+
+For removal, eject while the registration is still present, then unenroll
+or disable it and distribute the reviewed manifest. With all Storage units
+inactive, run `sudo ./scripts/storage-control cleanup NAME` and confirm.
+Only the inactive owned fstab entry is removed, with backup and reload.
+Anchors and data are retained. Review unused root-only credential bundles
+and encrypted identity references separately after all affected hosts are
+cleaned up; never remove a credential still used by any mount. Reapply to
+refresh runtime metadata. These paths remain subject to CI and live gates.

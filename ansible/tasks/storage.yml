@@ -26,9 +26,18 @@
     argv: >-
       {{ ['/usr/bin/python3', '-B', playbook_dir ~ '/../storage/provision.py',
           '--manifest', playbook_dir ~ '/../storage/locations.json',
-          '--host', inventory_hostname] + (['--check'] if ansible_check_mode else []) }}
+          '--host', inventory_hostname] + (['--check'] if ansible_check_mode else [])
+          + (['--migration', storage_migration_name] if storage_migration_name is defined else [])
+          + (['--approval', storage_migration_approval] if storage_migration_approval is defined else []) }}
     stdin: "{{ {'identities': storage_identities | default({}), 'credentials': storage_credentials | default({})} | to_json }}"
   register: storage_result
   no_log: true
   changed_when: storage_result.rc == 0 and (storage_result.stdout | from_json).changed
   check_mode: false
+
+- name: Display redacted local storage migration preview
+  ansible.builtin.debug:
+    msg: "{{ (storage_result.stdout | from_json).migration }}"
+  when:
+    - ansible_check_mode
+    - storage_migration_name is defined

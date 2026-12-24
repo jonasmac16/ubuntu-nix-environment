@@ -27,6 +27,12 @@ jobs:
           done
           bash -n scripts/storage-enroll
 
+      - name: Verify encrypted Vault CLI roundtrip
+        if: success() || failure()
+        env:
+          NIX_CONFIG: accept-flake-config = true
+        run: nix develop --no-update-lock-file --command python3 -B scripts/check-storage-vault-roundtrip.py
+
       - name: Check repository formatting
         if: success() || failure()
         env:

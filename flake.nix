@@ -562,7 +562,7 @@
           shfmt
           nixfmt-tree
           yamllint
-          python3
+          (python3.withPackages (ps: [ ps.pyyaml ]))
         ];
       };
     };

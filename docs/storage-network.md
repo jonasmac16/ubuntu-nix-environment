@@ -1,6 +1,6 @@
 # Unified storage: network share setup
 
-**Implementation status:** NFS, SMB3 and SSHFS manifest validation, fstab
+**Implementation status:** initial privileged integration is connected; enabled-backend CI and live verification remain outstanding. Do not configure real shares yet. NFS, SMB3 and SSHFS manifest validation, fstab
 candidate rendering, credential serialization and migration preview are
 implemented. Read-only Ansible runtime validation and a root-only new credential
 bundle publication primitive are also implemented. Network systemd activation/rollback orchestration is implemented with
@@ -175,8 +175,7 @@ without logging them, check existing fstab/mounts/units and anchors,
 stage and verify the candidate, install only needed packages and
 credential files, then reload systemd and mount/arm only the selected
 units. Existing entries require explicit adoption/migration; routine
-apply must never relocate a live mount. The current feature deliberately
-refuses enabled mount backends. Do not manually uncomment the old
+apply must never relocate a live mount. The current feature supports fresh enabled mount backends through Ansible, pending verification. Do not manually uncomment the old
 network-shares tasks or run mount -a.
 
 After implementation verification and separate live authorization, review
@@ -186,8 +185,7 @@ and encrypted ciphertext, distribute to the intended hosts, and run
 apply. Confirm no writable fallback when offline. Use the local
 `storage status`, `findmnt` and `systemctl status` for diagnostics;
 the storage require command checks exact network source/type against a
-root-owned runtime identity projection when available. Its privileged
-publisher is pending, so network identities still fail closed by default. Never publish endpoint or credential details from logs.
+root-owned runtime identity projection when available. Its privileged publisher is connected; absent or stale metadata fails closed. Never publish endpoint or credential details from logs.
 
 ## 4. Rotation, removal and recovery
 
@@ -199,8 +197,7 @@ busy share. SSH host-key changes require independent re-verification;
 do not automatically accept a replacement. On removal, disable the
 registration and clean up only the feature-owned mount and credential
 files after safe unmount; preserve unrelated configuration and data.
-The final privileged transaction/rollback and cleanup workflow is
-pending. Root-only files remain sensitive at rest; exclude them from
+The initial privileged transaction/rollback and inactive cleanup are implemented; rotation and live verification remain pending. Root-only files remain sensitive at rest; exclude them from
 unencrypted backups and protect the host and Vault password. Bitwarden
 may remain the human password authority, but no interactive secret
 retrieval occurs during boot or automount.
