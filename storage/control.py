@@ -139,6 +139,20 @@ def main():
                 eject(account.pw_dir, action, systemd)
                 print('Mount and trigger inactive. For portable drives, verify no other partition is mounted before disconnecting.')
             else:
+                from anchors import account_home, directory, inspect, mount_table, no_storage_mounts
+                state, _ = classify(account.pw_dir + '/Storage', action.name, action.backend,
+                                    read_mounts(), read_devices() if action.backend['kind'] in BLOCK else [])
+                require(state in ('absent', 'automount armed', 'mounted expected source'),
+                        'unexpected mount identity')
+                if state == 'absent':
+                    target = account.pw_dir + '/Storage/' + action.name
+                    require(not any(t == target or t.startswith(target + '/') or
+                                    (fs == 'autofs' and target.startswith(t + '/'))
+                                    for t, fs in mount_table()), 'unsafe remount ancestry')
+                    with account_home(account.pw_dir, account.pw_uid) as fd:
+                        require(inspect(fd, 'Storage', 0o755, (0, 0), False), 'missing protected root')
+                        with directory('Storage', fd) as root:
+                            require(inspect(root, action.name, 0o555, (0, 0), True), 'unsafe remount anchor')
                 activate(account.pw_dir, [action], systemd)
                 print('Reviewed unit start attempted; inspect storage status. On-demand mounts arm without accessing the share.')
         return 0

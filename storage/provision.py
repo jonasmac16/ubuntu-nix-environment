@@ -281,6 +281,7 @@ def main():
             result, active, absent = inspect_state(home, effective, entries, planned_text, systemd,
                                                    initial_mounts, initial_tree)
             require(result == text or not active, 'stop all existing storage units before fstab changes')
+            anchors_ready = False
             def revalidate():
                 current_mounts = read_mounts()
                 # Compare relevant mount table entries without probing targets.
@@ -291,6 +292,11 @@ def main():
                 if any(b and b['kind'] in BLOCK for b in effective.values()):
                     require(discover() == initial_tree, 'device state changed; repeat review')
                 require(load(args.manifest) == manifest, 'manifest changed; repeat review')
+                if anchors_ready:
+                    with account_home(home, uid) as current_fd:
+                        require(not provision(current_fd, home, list(effective), check=True,
+                                              sync_names=sync_names, sync_owner=(uid, gid),
+                                              mounted_names=active), 'protected anchor changed; repeat review')
                 if args.migration:
                     require(current_mounts == initial_mounts, 'migration mount state changed; repeat preview')
                     require(reviewed_migration(home, args.migration, entries, text, systemd,
@@ -338,6 +344,8 @@ def main():
                 require(snapshot(FSTAB) == expected, 'fstab changed; repeat review')
                 provision(fd, home, list(effective), sync_names=sync_names,
                           sync_owner=(uid, gid), mounted_names=active)
+                anchors_ready = True
+                revalidate()
                 ensure_dir(ROOT, 0o755, False)
                 ensure_dir(cred_root, 0o700, False)
                 ensure_dir(backups, 0o700, False)
