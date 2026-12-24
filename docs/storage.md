@@ -333,3 +333,19 @@ package installation and full privileged preflight remain the caller's
 responsibility; this helper is not yet invoked by the playbook. Run
 `python3 -B scripts/test-storage-network-transaction.py -v` for disposable
 fstab and mocked systemd tests.
+
+### Privileged convergence (initial integration)
+
+Ansible now validates runtime input, selects distro packages and invokes
+`storage/provision.py` for fresh NFS/SMB/SSHFS and ext4/exFAT/NTFS registrations.
+It refuses existing managed entry changes/removal, foreign entries and
+unsupported Btrfs. It publishes protected anchors and private credential
+bundles before the fstab transaction, then publishes runtime identity
+metadata after activation. A failed apply can leave safe anchors or private
+credential bundles for review; never remove them while a mount might use
+them. Check mode performs structural preflight without creating anchors;
+full distro candidate verification occurs after protected anchor creation.
+Absent optional UUIDs are parsed in the complete candidate, then only those
+entries are omitted from the distro verification pass. This behavior and
+actual systemd activation require disposable VM validation before real use.
+No real storage has been enrolled; do not deploy enabled examples yet.

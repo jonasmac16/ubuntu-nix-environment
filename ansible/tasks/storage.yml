@@ -10,18 +10,25 @@
       - --host
       - "{{ inventory_hostname }}"
     stdin: "{{ {'identities': storage_identities | default({}), 'credentials': storage_credentials | default({})} | to_json }}"
+  register: storage_preflight
   no_log: true
   changed_when: false
   check_mode: false
 
-# Protected anchors and explicitly assigned local sync roots need no identities.
-# Enabled mount backends fail closed until the transaction layer is complete.
-- name: Validate and provision protected storage anchors and local sync roots
+- name: Install distro storage helpers for assigned backends
+  ansible.builtin.apt:
+    name: "{{ (storage_preflight.stdout | from_json).packages }}"
+    state: present
+  when: (storage_preflight.stdout | from_json).packages | length > 0
+
+- name: Converge reviewed storage configuration without logging identities or credentials
   ansible.builtin.command:
     argv: >-
-      {{ ['/usr/bin/python3', '-B', playbook_dir ~ '/../storage/anchors.py',
+      {{ ['/usr/bin/python3', '-B', playbook_dir ~ '/../storage/provision.py',
           '--manifest', playbook_dir ~ '/../storage/locations.json',
           '--host', inventory_hostname] + (['--check'] if ansible_check_mode else []) }}
-  register: storage_anchor_result
-  changed_when: storage_anchor_result.rc == 0 and (storage_anchor_result.stdout | from_json).changed
+    stdin: "{{ {'identities': storage_identities | default({}), 'credentials': storage_credentials | default({})} | to_json }}"
+  register: storage_result
+  no_log: true
+  changed_when: storage_result.rc == 0 and (storage_result.stdout | from_json).changed
   check_mode: false

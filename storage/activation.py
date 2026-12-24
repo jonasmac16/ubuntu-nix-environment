@@ -12,7 +12,8 @@ import subprocess
 
 from fstab import source_key, unit_name
 from manifest import require
-from status import classify, read_mounts
+from status import classify, read_mounts, read_devices
+from manifest import BLOCK, NETWORK
 
 
 class ActivationError(RuntimeError):
@@ -33,7 +34,8 @@ def actions(home, desired, effective, escape=unit_name):
     result = []
     for name, entry in desired.items():
         backend = effective[name]
-        require(backend['kind'] in ('nfs', 'smb', 'sshfs'), 'unsupported activation backend')
+        require(backend["kind"] in NETWORK | BLOCK and backend.get("filesystem") != "btrfs",
+                "unsupported activation backend")
         require(entry.target == home + '/Storage/' + name, 'unexpected activation target')
         mount = escape(entry.target, 'mount')
         auto = escape(entry.target, 'automount') if backend['mountPolicy'] == 'on-demand' else None
@@ -56,7 +58,24 @@ class Systemd:
 
     def show(self, unit):
         output = self.call('show', '--no-pager', '--property=LoadState,ActiveState,FragmentPath,SourcePath,DropInPaths,Where,What,Type,Options', unit)
-        return dict(line.split('=', 1) for line in output.splitlines() if '=' in line)
+        info = dict(line.split('=', 1) for line in output.splitlines() if '=' in line)
+        # Active mount properties may describe kernel-normalized options.
+        # Read the exact generated configuration for the ownership check.
+        fragment = info.get('FragmentPath', '')
+        if unit.endswith('.mount') and info.get('SourcePath') == '/etc/fstab' and fragment in (
+                str(Path('/run/systemd') / d / unit) for d in ('generator', 'generator.early', 'generator.late')):
+            section = None
+            values = {}
+            for line in Path(fragment).read_text().splitlines():
+                if line.startswith('[') and line.endswith(']'):
+                    section = line
+                elif section == '[Mount]' and '=' in line:
+                    key, value = line.split('=', 1)
+                    if key in ('What', 'Where', 'Type', 'Options'):
+                        require(key not in values, 'ambiguous generated mount configuration')
+                        values[key] = value.replace('%%', '%')
+            info.update(values)
+        return info
 
     def reload(self):
         self.call('daemon-reload')
@@ -81,7 +100,10 @@ def generated(info, unit, entry, automount=False):
     require(info.get('Type') == entry.filesystem, 'unexpected generated filesystem type')
     from fstab import Entry
     observed = Entry(info.get('What', ''), entry.target, entry.filesystem, '')
-    require(source_key(observed, lambda _: None) == source_key(entry, lambda _: None),
+    def alias(source):
+        prefix = '/dev/disk/by-uuid/'
+        return source[len(prefix):] if source.startswith(prefix) else None
+    require(source_key(observed, alias) == source_key(entry, alias),
             'unexpected generated mount source')
     # Generator may strip its own x-systemd options and fstab-only flags.
     # All actual mount options must remain, including security controls.
@@ -92,7 +114,7 @@ def generated(info, unit, entry, automount=False):
     require(expected == observed, 'generated mount options differ from reviewed candidate')
 
 
-def activate(home, plan, systemd, mounts=read_mounts, changed=False):
+def activate(home, plan, systemd, mounts=read_mounts, changed=False, devices=read_devices):
     """Arm/start only reviewed units, returning units started by this call.
 
     A failure raises ActivationError with a list of attempted units for
@@ -108,7 +130,7 @@ def activate(home, plan, systemd, mounts=read_mounts, changed=False):
             generated(systemd.show(action.mount), action.mount, action.entry)
             if action.automount:
                 generated(systemd.show(action.automount), action.automount, action.entry, automount=True)
-            state, _ = classify(home + '/Storage', action.name, action.backend, mounts(), [])
+            state, _ = classify(home + '/Storage', action.name, action.backend, mounts(), devices() if action.backend['kind'] in BLOCK else [])
             unit = action.automount or action.mount
             active = systemd.show(unit).get('ActiveState')
             if active == 'active':
@@ -117,9 +139,15 @@ def activate(home, plan, systemd, mounts=read_mounts, changed=False):
                 continue
             require(active in ('inactive', 'failed') and state == 'absent',
                     'unexpected active mount or unit state; review manually')
+            if action.backend['kind'] in BLOCK and not action.automount:
+                matches = [d for d in devices() if isinstance(d.get('uuid'), str)
+                           and d['uuid'].lower() == action.backend['source'].lower()]
+                require(len(matches) <= 1, 'duplicate filesystem UUID')
+                if not matches:
+                    continue  # absent optional always drive; explicit start after reconnect
             attempted.append(action)
             systemd.start(unit)
-            state, _ = classify(home + '/Storage', action.name, action.backend, mounts(), [])
+            state, _ = classify(home + '/Storage', action.name, action.backend, mounts(), devices() if action.backend['kind'] in BLOCK else [])
             require(systemd.show(unit).get('ActiveState') == 'active'
                     and state in (('automount armed', 'mounted expected source') if action.automount
                                   else ('mounted expected source',)),
@@ -131,7 +159,7 @@ def activate(home, plan, systemd, mounts=read_mounts, changed=False):
         raise failure from None
 
 
-def stop_attempted(home, attempted, systemd, mounts=read_mounts):
+def stop_attempted(home, attempted, systemd, mounts=read_mounts, devices=read_devices):
     """Stop only units this transaction attempted to start, never force.
 
     If a newly armed automount has been accessed, stop its trigger first,
@@ -140,7 +168,7 @@ def stop_attempted(home, attempted, systemd, mounts=read_mounts):
     fstab. Any unexpected mount identity also requires manual recovery.
     """
     for action in reversed(attempted):
-        state, _ = classify(home + '/Storage', action.name, action.backend, mounts(), [])
+        state, _ = classify(home + '/Storage', action.name, action.backend, mounts(), devices() if action.backend['kind'] in BLOCK else [])
         require(state in ('absent', 'automount armed', 'mounted expected source'),
                 'unexpected mount during rollback; manual recovery required')
         if action.automount:
@@ -149,12 +177,12 @@ def stop_attempted(home, attempted, systemd, mounts=read_mounts):
                 systemd.stop(action.automount)
             require(systemd.show(action.automount).get('ActiveState') == 'inactive',
                     'automount rollback incomplete')
-            state, _ = classify(home + '/Storage', action.name, action.backend, mounts(), [])
+            state, _ = classify(home + '/Storage', action.name, action.backend, mounts(), devices() if action.backend['kind'] in BLOCK else [])
             require(state == 'absent', 'automount was accessed; safe unmount and manual recovery required')
         else:
             generated(systemd.show(action.mount), action.mount, action.entry)
             if systemd.show(action.mount).get('ActiveState') != 'inactive':
                 systemd.stop(action.mount)
-            state, _ = classify(home + '/Storage', action.name, action.backend, mounts(), [])
+            state, _ = classify(home + '/Storage', action.name, action.backend, mounts(), devices() if action.backend['kind'] in BLOCK else [])
             require(systemd.show(action.mount).get('ActiveState') == 'inactive' and state == 'absent',
                     'mount rollback incomplete; manual recovery required')

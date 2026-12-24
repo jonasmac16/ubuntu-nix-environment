@@ -158,7 +158,7 @@ def prepare_sync(parent, name, state, owner, sync_owner):
 
 
 def provision(home_fd, home, names, check=False, read_mounts=mount_table, owner=(0, 0),
-              sync_names=(), sync_owner=None):
+              sync_names=(), sync_owner=None, mounted_names=()):
     """Provision protected placeholders and explicitly enabled local sync roots.
 
     The caller supplies validated names and has already checked persistent
@@ -168,17 +168,28 @@ def provision(home_fd, home, names, check=False, read_mounts=mount_table, owner=
     require(all(isinstance(n, str) and re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,63}', n)
                 for n in names) and len(names) == len(set(names)), 'unsafe storage names')
     sync_names = set(sync_names)
+    mounted_names = set(mounted_names)
+    require(mounted_names <= set(names) - sync_names, 'invalid mounted anchor selection')
+    # Caller must verify exact active source and unit ownership before
+    # supplying mounted_names. Never open an active target.
+    original_mounts = read_mounts
+    def read_mounts():
+        return [(target, fs) for target, fs in original_mounts()
+                if target not in {home + '/Storage/' + name for name in mounted_names}]
     require(sync_names <= set(names) and (not sync_names or sync_owner is not None),
             'invalid sync directory selection')
     root = home + '/Storage'
     no_storage_mounts(root, read_mounts)
     exists = inspect(home_fd, 'Storage', 0o755, owner, False)
+    require(exists or not mounted_names, 'mounted target without protected Storage root')
     pending = {name: 'missing' for name in names}
     if exists:
         with directory('Storage', home_fd) as fd:
             require(mount_id(fd) == mount_id(home_fd), 'unexpected Storage mount')
             for name in names:
-                if name in sync_names:
+                if name in mounted_names:
+                    pending[name] = 'ready'
+                elif name in sync_names:
                     pending[name] = sync_state(fd, name, owner, sync_owner)
                 else:
                     pending[name] = 'ready' if inspect(fd, name, 0o555, owner, True) else 'missing'

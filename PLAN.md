@@ -318,3 +318,7 @@ formatting remains delegated to owner. Local anonymous-memory ssh-keygen
 probe with a generated test key returned exit 0 for private/public host
 key checks; no production key or network connection used. Full CI and
 real systemd mount behavior remain unverified.
+
+### 2026-12-24 privileged convergence increment
+
+Prior run 51408249964: focused storage tests, targeted Nix evaluations and disposable Kubuntu Ansible integration PASS; formatting FAIL (owner handles formatting). Added Ansible package selection and privileged convergence for fresh network and ext4/exFAT/NTFS registrations, protected anchors, private credential bundles, fstab transaction, selected unit activation and runtime metadata publication. Existing managed changes/removal and foreign entries fail closed pending reviewed cleanup/migration. Missing optional UUIDs are parsed in the full candidate and excluded only from the subsequent distro verify pass; actual absent-device behavior needs VM validation. Check mode does not write or activate. Four new pure tests added; NOT RUN locally; CI pending. No real storage enrollment or Vault change. Btrfs, encrypted enrollment, explicit migration/cleanup and safe eject still pending. No Nix formatting changes.

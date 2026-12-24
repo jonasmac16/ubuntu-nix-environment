@@ -49,9 +49,11 @@ def main():
         account = pwd.getpwnam('jonas')
         data = json.load(sys.stdin, object_pairs_hook=unique_object)
         fields(data, {'identities', 'credentials'}, set(), 'runtime storage input')
-        prepare(load(args.manifest), args.host, account.pw_dir, account.pw_uid, account.pw_gid,
+        manifest = load(args.manifest)
+        prepare(manifest, args.host, account.pw_dir, account.pw_uid, account.pw_gid,
                 data['identities'], data['credentials'])
-        print('storage runtime input validated')
+        from provision import packages
+        print(json.dumps({'packages': packages(validate(manifest, data['identities'])[args.host])}))
         return 0
     except (ManifestError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         # No exception details: even a parser or subprocess error could

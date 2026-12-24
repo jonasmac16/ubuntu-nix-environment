@@ -204,3 +204,11 @@ pending. Root-only files remain sensitive at rest; exclude them from
 unencrypted backups and protect the host and Vault password. Bitwarden
 may remain the human password authority, but no interactive secret
 retrieval occurs during boot or automount.
+
+### Integration progress (2026-12-24)
+
+The Ansible playbook now calls the initial privileged convergence helper
+for fresh registrations. The earlier preview-only status is superseded for
+this path, but live enabled-backend verification, migration, rotation and
+cleanup remain outstanding. Do not enable real shares until these gates
+are reviewed and the enrollment-ready status is confirmed.

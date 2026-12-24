@@ -434,7 +434,7 @@
       no_log: true
       tags: [vault_ssh]
 
-    - name: Provision the disabled personal storage namespace
+    - name: Provision the personal storage namespace
       ansible.builtin.import_tasks: tasks/storage.yml
 
     - name: Configure the vault-backed Cachix substituter
