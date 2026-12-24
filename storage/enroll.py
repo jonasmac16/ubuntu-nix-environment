@@ -1,8 +1,6 @@
-"""Read-only device discovery and public-UUID registration planning.
+"""Read-only device discovery and encrypted/public registration planning.
 
-No filesystem writes, mount operations or automatic deployment. Vault-backed
-registration is intentionally not published until its encrypted transaction
-is implemented. The manifest is the only registration inventory.
+No device writes, mount operations or automatic deployment. The manifest is the only registration inventory.
 """
 
 import argparse
@@ -153,7 +151,7 @@ def plan_enrollment(manifest, name, device, host, home, kind, policy=None, hosts
     location = updated['locations'].setdefault(name, {'backupExclude': True, 'backends': []})
     existing = location['backends']
     if existing:
-        require(public and existing == [backend], 'existing registration; explicit replacement required')
+        require(existing == [backend], 'existing registration; explicit replacement required')
     else:
         existing.append(backend)
     validate(updated)
@@ -234,7 +232,8 @@ def main():
     identity = enroll.add_mutually_exclusive_group()
     identity.add_argument('--public-uuid', action='store_true')
     identity.add_argument('--vault', action='store_true')
-    enroll.add_argument('--device', required=True)
+    enroll.add_argument('--device')
+    enroll.add_argument('--vault-password-file', type=Path)
     enroll.add_argument('--host', action='append', choices=HOSTS)
     enroll.add_argument('--mount', choices=['always', 'on-demand'])
     enroll.add_argument('--probe-with-sudo', action='store_true',
@@ -268,6 +267,15 @@ def main():
                                         for b in location['backends']]))
             return 0
         if args.command == 'enroll':
+            if args.device is None:
+                require(sys.stdin.isatty(), 'select --device in noninteractive mode')
+                devices, _ = flatten(discover())
+                choices = [d for d in devices.values() if d.get('type') == 'part']
+                for index, d in enumerate(choices, 1):
+                    print(f"{index}: {d.get('name')} {d.get('size')} {d.get('fstype')}")
+                index = int(input('Select partition number: '))
+                require(1 <= index <= len(choices), 'invalid selection')
+                args.device = choices[index - 1]['name']
             device = os.path.realpath(args.device)
             require(device.startswith('/dev/'), 'select a device under /dev')
             def inspect():
@@ -281,7 +289,7 @@ def main():
             print(json.dumps(preview, indent=2))
             if args.dry_run:
                 return 0
-            require(args.public_uuid, 'Vault publication is not implemented; no registration written')
+
             def recheck():
                 current, current_conflict = inspect()
                 require(current == selected and current_conflict == conflict, 'device state changed; repeat preview')
@@ -299,12 +307,40 @@ def main():
                 pass
         require(args.yes or (sys.stdin.isatty() and input('Type yes to confirm configuration-only change: ') == 'yes'),
                 'not confirmed; no registration written')
-        changed = publish_manifest(path, expected, updated, recheck)
+        if args.command == 'enroll':
+            from vault_enroll import Vault, update_identity, publish_pair
+            private_refs = any('identityRef' in b or 'sourceRef' in b
+                               for loc in updated['locations'].values() for b in loc['backends'])
+            if private_refs:
+                vault_path = path.parent.parent / 'ansible/vault/secrets.vault'
+                vault_before = snapshot(vault_path, os.getuid())
+                require(vault_before.content.startswith(b'$ANSIBLE_VAULT;'), 'expected encrypted Vault')
+                vault = Vault(args.vault_password_file)
+                data = vault.read(vault_path)
+                require(snapshot(vault_path, os.getuid()) == vault_before, 'Vault changed while reading')
+                if args.public_uuid:
+                    validate(updated, data.get('storage_identities', {}))
+                    def checked():
+                        recheck()
+                        require(snapshot(vault_path, os.getuid()) == vault_before, 'Vault changed; repeat preview')
+                    changed = publish_manifest(path, expected, updated, checked)
+                else:
+                    new_data = update_identity(manifest, updated, data, args.name, selected['uuid'])
+                    if new_data == data:
+                        changed = publish_manifest(path, expected, updated, recheck)
+                    else:
+                        changed = publish_pair(vault_path, vault_before, vault, new_data,
+                                               lambda: publish_manifest(path, expected, updated, recheck), recheck,
+                                               lambda: snapshot(path, os.getuid()) == expected)
+            else:
+                changed = publish_manifest(path, expected, updated, recheck)
+        else:
+            changed = publish_manifest(path, expected, updated, recheck)
         print('Manifest updated.' if changed else 'No change.')
         print('Review and commit the manifest locally; distribute to affected hosts.')
         print('Do not deploy this incomplete feature yet. Adoption/migration and safe cleanup require separate review.')
         return 0
-    except (ManifestError, TransactionError, OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+    except (ManifestError, TransactionError, OSError, ValueError, KeyError, ImportError, subprocess.SubprocessError) as error:
         print(str(error) if isinstance(error, (ManifestError, TransactionError))
               else 'storage enrollment refused; inspect local device and configuration state', file=sys.stderr)
         return 1

@@ -349,3 +349,7 @@ Absent optional UUIDs are parsed in the complete candidate, then only those
 entries are omitted from the distro verification pass. This behavior and
 actual systemd activation require disposable VM validation before real use.
 No real storage has been enrolled; do not deploy enabled examples yet.
+
+### Vault-backed drive enrollment
+
+Use the pinned development shell and `./scripts/storage-enroll enroll NAME --internal --vault --dry-run` (or --portable). Select the partition interactively or pass --device. After reviewing the preview, omit --dry-run and confirm. The helper uses ansible-vault view/encrypt, with the existing ~/.ansible/vault_pass or ANSIBLE_VAULT_PASSWORD_FILE, optional --vault-password-file, otherwise an interactive password prompt. Plaintext YAML is parsed in memory only. The encrypted candidate is roundtrip-validated and published before the manifest; unrelated YAML values are preserved, but formatting/comments may change. Review only encrypted ciphertext and the public manifest. If interrupted between renames, an unused Vault reference may remain; inspect locally and reconcile before retrying. Never commit a decrypted file. Vault-backed unenrollment and privileged cleanup remain pending. Do not deploy real registrations until the acceptance gate passes.
