@@ -165,8 +165,8 @@ def plan_unenroll(manifest, name):
     updated = copy.deepcopy(manifest)
     require(name in updated['locations'], 'unknown location')
     location = updated['locations'][name]
-    require(all(b['kind'] in BLOCK and 'uuid' in b for b in location['backends']),
-            'only public block registrations can be removed by this workflow')
+    require(all(b['kind'] in BLOCK for b in location['backends']),
+            'only block registrations can be removed by this workflow')
     affected = [b['hosts'] for b in location['backends']]
     location['backends'] = []
     validate(updated)
@@ -300,7 +300,7 @@ def main():
         else:
             updated, affected = plan_unenroll(manifest, args.name)
             print(json.dumps({'name': args.name, 'affectedHostScopes': affected,
-                              'operation': 'remove registration only; safe cleanup still required'}, indent=2))
+                              'operation': 'remove registration only; retain Vault identity until all hosts are safely cleaned up'}, indent=2))
             if args.dry_run:
                 return 0
             def recheck():

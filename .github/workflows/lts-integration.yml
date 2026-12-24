@@ -201,3 +201,51 @@ jobs:
       - name: Verify Kubuntu baseline after Ansible convergence
         run: sudo bash scripts/check-kubuntu --preflight
 
+
+      - name: Exercise synthetic enabled storage on disposable runner
+        run: |
+          set -euo pipefail
+          repo=/home/jonas/ubuntu-nix-environment
+          sudo hostnamectl set-hostname workstation-orcrb
+          fixture=$(mktemp)
+          input=$(mktemp)
+          before=$(mktemp)
+          sudo cp /etc/fstab "$before"
+          # Only the throwaway VM is changed. No real share or disk is used.
+          cleanup() {
+            sudo systemctl stop home-jonas-Storage-NAS.automount home-jonas-Storage-ExternalSSD.automount || true
+            sudo cp "$before" /etc/fstab
+            sudo systemctl daemon-reload
+            rm -f "$fixture" "$input" "$before"
+          }
+          trap cleanup EXIT
+          python3 - "$repo/storage/locations.json" "$fixture" "$input" <<'PY'
+          import json, sys
+          from pathlib import Path
+          manifest = json.loads(Path(sys.argv[1]).read_text())
+          manifest['locations']['NAS']['backends'] = [{
+              'kind': 'nfs', 'hosts': ['workstation-orcrb'],
+              'sourceRef': 'ci-nas', 'nfsVersion': '4.2'}]
+          manifest['locations']['ExternalSSD']['backends'] = [{
+              'kind': 'portable', 'hosts': ['workstation-orcrb'],
+              'filesystem': 'ext4', 'uuid': '11111111-1111-4111-8111-111111111111'}]
+          Path(sys.argv[2]).write_text(json.dumps(manifest))
+          Path(sys.argv[3]).write_text(json.dumps({
+              'identities': {'ci-nas': '127.0.0.1:/storage-ci-nonexistent'},
+              'credentials': {}}))
+          PY
+          sudo apt-get install -y nfs-common
+          apply_storage() {
+            sudo /usr/bin/python3 -B "$repo/storage/provision.py" --manifest "$fixture" --host workstation-orcrb "$@" < "$input"
+          }
+          apply_storage --check | grep -Fx '{"changed": true}'
+          sudo cmp "$before" /etc/fstab
+          apply_storage | grep -Fx '{"changed": true}'
+          sudo systemctl is-active home-jonas-Storage-NAS.automount
+          sudo systemctl is-active home-jonas-Storage-ExternalSSD.automount
+          # Do not stat or access either automount target.
+          ! sudo systemctl is-active --quiet home-jonas-Storage-NAS.mount
+          ! sudo systemctl is-active --quiet home-jonas-Storage-ExternalSSD.mount
+          apply_storage --check | grep -Fx '{"changed": false}'
+          apply_storage | grep -Fx '{"changed": false}'
+          sudo test -f /etc/unified-storage/identities.json

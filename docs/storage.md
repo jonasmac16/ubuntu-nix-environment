@@ -353,3 +353,20 @@ No real storage has been enrolled; do not deploy enabled examples yet.
 ### Vault-backed drive enrollment
 
 Use the pinned development shell and `./scripts/storage-enroll enroll NAME --internal --vault --dry-run` (or --portable). Select the partition interactively or pass --device. After reviewing the preview, omit --dry-run and confirm. The helper uses ansible-vault view/encrypt, with the existing ~/.ansible/vault_pass or ANSIBLE_VAULT_PASSWORD_FILE, optional --vault-password-file, otherwise an interactive password prompt. Plaintext YAML is parsed in memory only. The encrypted candidate is roundtrip-validated and published before the manifest; unrelated YAML values are preserved, but formatting/comments may change. Review only encrypted ciphertext and the public manifest. If interrupted between renames, an unused Vault reference may remain; inspect locally and reconcile before retrying. Never commit a decrypted file. Vault-backed unenrollment and privileged cleanup remain pending. Do not deploy real registrations until the acceptance gate passes.
+
+### Safe eject and remount
+
+From a trusted checkout on the selected personal host, close all files,
+terminals, backup jobs and other consumers. Use
+`sudo ./scripts/storage-control eject ExternalSSD` and confirm. The helper
+verifies the manifest, runtime identity and owned fstab entry, stops the
+automount trigger first and then stops only the intended mount normally.
+If busy or identity is wrong, stop and inspect local state; never force
+or lazy unmount. It does not power off the device. Check all partitions
+of the physical drive before disconnecting. After reconnect, run
+`sudo ./scripts/storage-control remount ExternalSSD` to rearm or start
+the reviewed unit. On-demand policy does not access the target. The
+helper is local administrator-only; no new sudoers policy is installed.
+Unenrollment removes the public registration only; retain encrypted
+identity references until all affected hosts have safely removed their
+owned entries. The privileged cleanup workflow remains pending.
