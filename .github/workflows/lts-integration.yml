@@ -249,3 +249,16 @@ jobs:
           apply_storage --check | grep -Fx '{"changed": false}'
           apply_storage | grep -Fx '{"changed": false}'
           sudo test -f /etc/unified-storage/identities.json
+
+  storage-integration:
+    name: Exercise all storage automount protocols on disposable LTS VM
+    needs: settings
+    runs-on: ${{ needs.settings.outputs.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source_ref }}
+          persist-credentials: false
+      - name: Verify synthetic enabled storage and credential permissions
+        run: bash scripts/check-storage-enabled-ci

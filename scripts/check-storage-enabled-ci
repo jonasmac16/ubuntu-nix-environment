@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Only for a disposable GitHub-hosted Ubuntu VM. Never run on a real host.
+set -euo pipefail
+test "${GITHUB_ACTIONS:-}" = true
+test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+repo=$(pwd -P)
+sudo hostnamectl set-hostname workstation-orcrb
+sudo useradd --create-home --shell /bin/bash jonas
+sudo apt-get update
+sudo apt-get install -y nfs-common cifs-utils sshfs
+tmp=$(mktemp -d)
+chmod 0700 "$tmp"
+sudo cp /etc/fstab "$tmp/fstab.before"
+cleanup() {
+  for name in NAS Research Remote ExternalSSD; do
+    sudo systemctl stop "home-jonas-Storage-$name.automount" || true
+  done
+  sudo cp "$tmp/fstab.before" /etc/fstab
+  sudo systemctl daemon-reload
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+ssh-keygen -q -t ed25519 -N '' -f "$tmp/fixture-key"
+python3 - "$repo/storage/locations.json" "$tmp" <<'PY'
+import json, sys
+from pathlib import Path
+manifest = json.loads(Path(sys.argv[1]).read_text())
+tmp = Path(sys.argv[2])
+for name, backend in (
+    ('NAS', {'kind': 'nfs', 'sourceRef': 'ci-nas', 'nfsVersion': '4.2'}),
+    ('Research', {'kind': 'smb', 'sourceRef': 'ci-smb', 'credentialRef': 'ci-login', 'smbVersion': '3.1.1'}),
+    ('Remote', {'kind': 'sshfs', 'sourceRef': 'ci-ssh', 'credentialRef': 'ci-key'}),
+    ('ExternalSSD', {'kind': 'portable', 'filesystem': 'ext4', 'uuid': '11111111-1111-4111-8111-111111111111'}),
+):
+    manifest['locations'][name] = {'backupExclude': True, 'backends': [dict(backend, hosts=['workstation-orcrb'])]}
+(tmp / 'manifest.json').write_text(json.dumps(manifest))
+public = (tmp / 'fixture-key.pub').read_text().split()
+(tmp / 'input.json').write_text(json.dumps({
+    'identities': {'ci-nas': '127.0.0.1:/ci-nonexistent', 'ci-smb': '//127.0.0.1/ci-nonexistent',
+                   'ci-ssh': 'reader@127.0.0.1:/ci-nonexistent'},
+    'credentials': {'ci-login': {'username': 'fixture', 'password': 'fixture-only-password'},
+                    'ci-key': {'privateKey': (tmp / 'fixture-key').read_text(),
+                               'knownHosts': '127.0.0.1 ' + ' '.join(public[:2]) + '\n'}}
+}))
+PY
+apply_storage() {
+  sudo /usr/bin/python3 -B "$repo/storage/provision.py" --manifest "$tmp/manifest.json" --host workstation-orcrb "$@" < "$tmp/input.json"
+}
+apply_storage --check | grep -Fx '{"changed": true}'
+sudo cmp "$tmp/fstab.before" /etc/fstab
+test ! -e /home/jonas/Storage
+apply_storage | grep -Fx '{"changed": true}'
+for name in NAS Research Remote ExternalSSD; do
+  sudo systemctl is-active --quiet "home-jonas-Storage-$name.automount"
+  ! sudo systemctl is-active --quiet "home-jonas-Storage-$name.mount"
+done
+for file in Research/smb Remote/identity Remote/known_hosts; do
+  test "$(sudo stat -c %u:%g:%a "/etc/unified-storage/credentials/$file")" = 0:0:600
+done
+! sudo grep -Fq 'fixture-only-password' /etc/fstab
+! sudo grep -Fq 'PRIVATE KEY' /etc/fstab
+test "$(sudo stat -c %u:%g:%a /etc/unified-storage/identities.json)" = 0:0:644
+apply_storage --check | grep -Fx '{"changed": false}'
+apply_storage | grep -Fx '{"changed": false}'
+# No access to any automount target; no actual network connection or disk.

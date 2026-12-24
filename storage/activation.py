@@ -57,8 +57,15 @@ class Systemd:
             raise ActivationError('systemd storage operation failed; inspect local unit state') from None
 
     def show(self, unit):
-        output = self.call('show', '--no-pager', '--property=LoadState,ActiveState,FragmentPath,SourcePath,DropInPaths,Where,What,Type,Options', unit)
-        info = dict(line.split('=', 1) for line in output.splitlines() if '=' in line)
+        try:
+            result = subprocess.run(['/usr/bin/systemctl', 'show', '--no-pager',
+                                     '--property=LoadState,ActiveState,FragmentPath,SourcePath,DropInPaths,Where,What,Type,Options', unit],
+                                    capture_output=True, text=True, timeout=15)
+        except (OSError, subprocess.SubprocessError):
+            raise ActivationError('systemd unit inspection failed') from None
+        info = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
+        require(result.returncode == 0 or info.get('LoadState') == 'not-found',
+                'systemd unit inspection failed')
         # Active mount properties may describe kernel-normalized options.
         # Read the exact generated configuration for the ownership check.
         fragment = info.get('FragmentPath', '')
