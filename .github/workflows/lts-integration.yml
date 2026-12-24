@@ -260,5 +260,16 @@ jobs:
         with:
           ref: ${{ inputs.source_ref }}
           persist-credentials: false
-      - name: Verify synthetic enabled storage and credential permissions
-        run: bash scripts/check-storage-enabled-ci
+      - name: Prepare synthetic storage fixture and distro packages
+        run: bash scripts/check-storage-enabled-ci setup
+      - name: Verify read-only storage preflight
+        run: bash scripts/check-storage-enabled-ci check
+      - name: Apply synthetic storage registration
+        run: bash scripts/check-storage-enabled-ci apply
+      - name: Verify generated automounts and credential permissions
+        run: bash scripts/check-storage-enabled-ci verify
+      - name: Verify repeat storage convergence
+        run: bash scripts/check-storage-enabled-ci repeat
+      - name: Restore disposable runner fstab
+        if: always()
+        run: bash scripts/check-storage-enabled-ci cleanup

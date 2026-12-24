@@ -4,22 +4,19 @@ set -euo pipefail
 test "${GITHUB_ACTIONS:-}" = true
 test "${RUNNER_ENVIRONMENT:-}" = github-hosted
 repo=$(pwd -P)
-sudo hostnamectl set-hostname workstation-orcrb
-sudo useradd --create-home --shell /bin/bash jonas
-sudo apt-get update
-sudo apt-get install -y nfs-common cifs-utils sshfs
-tmp=$(mktemp -d)
-chmod 0700 "$tmp"
-sudo cp /etc/fstab "$tmp/fstab.before"
-cleanup() {
-  for name in NAS Research Remote ExternalSSD; do
-    sudo systemctl stop "home-jonas-Storage-$name.automount" || true
-  done
-  sudo cp "$tmp/fstab.before" /etc/fstab
-  sudo systemctl daemon-reload
-  rm -rf "$tmp"
+tmp="$RUNNER_TEMP/storage-enabled-fixture"
+phase=${1:?select CI phase}
+apply_storage() {
+  sudo /usr/bin/python3 -B "$repo/storage/provision.py" --manifest "$tmp/manifest.json" --host workstation-orcrb "$@" < "$tmp/input.json"
 }
-trap cleanup EXIT
+case "$phase" in
+setup)
+  sudo hostnamectl set-hostname workstation-orcrb
+  sudo useradd --create-home --shell /bin/bash jonas
+  sudo apt-get update
+  sudo apt-get install -y nfs-common cifs-utils sshfs
+  mkdir -m 0700 "$tmp"
+  sudo cp /etc/fstab "$tmp/fstab.before"
 ssh-keygen -q -t ed25519 -N '' -f "$tmp/fixture-key"
 python3 - "$repo/storage/locations.json" "$tmp" <<'PY'
 import json, sys
@@ -43,23 +40,41 @@ public = (tmp / 'fixture-key.pub').read_text().split()
                                'knownHosts': '127.0.0.1 ' + ' '.join(public[:2]) + '\n'}}
 }))
 PY
-apply_storage() {
-  sudo /usr/bin/python3 -B "$repo/storage/provision.py" --manifest "$tmp/manifest.json" --host workstation-orcrb "$@" < "$tmp/input.json"
-}
-apply_storage --check | grep -Fx '{"changed": true}'
-sudo cmp "$tmp/fstab.before" /etc/fstab
-test ! -e /home/jonas/Storage
-apply_storage | grep -Fx '{"changed": true}'
-for name in NAS Research Remote ExternalSSD; do
-  sudo systemctl is-active --quiet "home-jonas-Storage-$name.automount"
-  ! sudo systemctl is-active --quiet "home-jonas-Storage-$name.mount"
-done
-for file in Research/smb Remote/identity Remote/known_hosts; do
-  test "$(sudo stat -c %u:%g:%a "/etc/unified-storage/credentials/$file")" = 0:0:600
-done
-! sudo grep -Fq 'fixture-only-password' /etc/fstab
-! sudo grep -Fq 'PRIVATE KEY' /etc/fstab
-test "$(sudo stat -c %u:%g:%a /etc/unified-storage/identities.json)" = 0:0:644
-apply_storage --check | grep -Fx '{"changed": false}'
-apply_storage | grep -Fx '{"changed": false}'
-# No access to any automount target; no actual network connection or disk.
+
+  ;;
+check)
+  apply_storage --check | grep -Fx '{"changed": true}'
+  sudo cmp "$tmp/fstab.before" /etc/fstab
+  test ! -e /home/jonas/Storage
+  ;;
+apply)
+  apply_storage | grep -Fx '{"changed": true}'
+  ;;
+verify)
+  for name in NAS Research Remote ExternalSSD; do
+    sudo systemctl is-active --quiet "home-jonas-Storage-$name.automount"
+    ! sudo systemctl is-active --quiet "home-jonas-Storage-$name.mount"
+  done
+  for file in Research/smb Remote/identity Remote/known_hosts; do
+    test "$(sudo stat -c %u:%g:%a "/etc/unified-storage/credentials/$file")" = 0:0:600
+  done
+  ! sudo grep -Fq 'fixture-only-password' /etc/fstab
+  ! sudo grep -Fq 'PRIVATE KEY' /etc/fstab
+  test "$(sudo stat -c %u:%g:%a /etc/unified-storage/identities.json)" = 0:0:644
+  ;;
+repeat)
+  apply_storage --check | grep -Fx '{"changed": false}'
+  apply_storage | grep -Fx '{"changed": false}'
+  ;;
+cleanup)
+  if [[ -f "$tmp/fstab.before" ]]; then
+    for name in NAS Research Remote ExternalSSD; do
+      sudo systemctl stop "home-jonas-Storage-$name.automount" || true
+    done
+    sudo cp "$tmp/fstab.before" /etc/fstab
+    sudo systemctl daemon-reload
+  fi
+  if [[ -d "$tmp" ]]; then rm -rf "$tmp"; fi
+  ;;
+*) exit 2 ;;
+esac
