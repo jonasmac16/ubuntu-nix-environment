@@ -17,16 +17,16 @@ import subprocess
 import sys
 import tempfile
 
-from activation import Systemd, actions, generated
-from anchors import account_home, provision, mount_table
+from activation import ActivationError, Systemd, actions, generated
+from anchors import AnchorError, account_home, provision, mount_table
 from credential_store import inspect_bundle, publish_bundle
 from enroll import alias_matches, discover, flatten, select
 from fstab import candidate, parse, source_key, unit_name
-from manifest import BLOCK, NETWORK, HOSTS, fields, load, require, unique_object, validate
-from network_transaction import converge
+from manifest import BLOCK, NETWORK, HOSTS, ManifestError, fields, load, require, unique_object, validate
+from network_transaction import ApplyError, converge
 from preflight import prepare
 from status import classify, read_mounts
-from transaction import snapshot, sync_directory, trusted_directory
+from transaction import TransactionError, snapshot, sync_directory, trusted_directory
 
 ROOT = Path('/etc/unified-storage')
 FSTAB = Path('/etc/fstab')
@@ -362,6 +362,11 @@ def main():
                 metadata_state(ROOT / 'identities.json', meta_bytes, False)
                 print(json.dumps({'changed': bool(changed)}))
                 return 0
+    except (ManifestError, AnchorError, ActivationError, ApplyError, TransactionError) as error:
+        # These domain exceptions are intentionally redacted. Never print
+        # arbitrary subprocess, parser or OS exceptions containing inputs.
+        print(f'storage provisioning refused: {error}', file=sys.stderr)
+        return 1
     except Exception:
         print('storage provisioning refused or incomplete; inspect local state and private backups; see docs/storage.md',
               file=sys.stderr)
