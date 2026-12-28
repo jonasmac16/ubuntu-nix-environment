@@ -1,221 +1,141 @@
-# PLAN.md — Desktop immediate paste (Klipper, Emojier and Vicinae/rbw)
+# PLAN.md — KDE Connect and host-specific Wi-Fi hotspot
 
 ## Status and scope
 
 - Base branch: `kubuntu`
-- Base commit: `d7f837f1fe18c6c5378b263fdad2256bd0016a96`
-- Feature branch: `feat/desktop-auto-paste`
-- Owner approved the requirements and creation of this feature branch and plan. Implementation was explicitly authorized on 2026-12-22; merge and live deployment remain separately unauthorized.
-- Replace the inherited root plan on this feature branch only; preserve the prior plan and history on kubuntu.
+- Base commit: `29b6adf9736203056c319f933f9cf514d242fba3`
+- Feature branch: `feat/kde-connect-hotspot`
+- Owner approved the requirements and creation of this branch and plan on 2026-12-28.
+- Implementation, merge and live deployment are not authorized by this approval.
+- Replace the inherited root plan on this feature branch only. Preserve the previous plan and history on kubuntu.
 
-## Approved behavior
+## Approved requirements
 
-1. Selecting an entry in KDE Klipper immediately pastes it into the intended application without an additional manual paste shortcut.
-2. Selecting an emoji in KDE Emojier closes the picker and pastes the selection into the intended application.
-3. Use vasi/kde-auto-paste for these two sources only. Retain its upstream Shift+Insert keyboard mechanism through the RemoteDesktop portal, including explicit first-use keyboard approval and persistent approval where supported.
-4. Independently enable or configure the existing Vicinae Bitwarden (rbw) "Paste to Frontmost App" functionality using native Vicinae and extension settings/options where available. Do not route Vicinae or credentials through kde-auto-paste, add Vicinae to its source detection, or introduce a new clipboard watcher or keyboard injection mechanism for Vicinae.
-5. Apply to workstation-orcrb, laptop-xps and laptop-xps-2in1; exclude bmrc-hpc.
-6. Preserve ordinary copy-only actions, clipboard privacy, existing shortcuts, window management and desktop ownership. Never auto-submit credentials or paste on ordinary clipboard changes.
+| Host | KDE Connect | Hotspot activation | Supported modes |
+| --- | --- | --- | --- |
+| workstation-orcrb | Enabled | Automatic at graphical session startup | Local-only and internet sharing |
+| laptop-xps | Enabled | Manual | Local-only and internet sharing |
+| laptop-xps-2in1 | Enabled | Manual | Local-only and internet sharing |
+| bmrc-hpc | Excluded | Excluded | Neither |
+
+- Enable native KDE Connect for communication with paired devices even when the upstream Wi-Fi isolates clients, by connecting the peer to a host-provided access point.
+- Preserve the host's existing Wi-Fi connection while hosting the access point. Never silently disconnect it, replace its default route, or switch to AP-only mode.
+- Prefer 5 GHz where hardware, upstream channel, regulatory domain and peer compatibility permit. A documented 2.4 GHz fallback is acceptable if it preserves upstream connectivity.
+- Separate SSID and strong password for each host; never commit plaintext credentials.
+- Prefer native Plasma networking controls, with a guarded launcher/shortcut if native controls cannot enforce the safety requirements. CLI diagnostics are secondary.
+- Support both local-only and explicitly selected internet-sharing modes. Local-only is the proposed safe default, including automatic startup; no automatic internet forwarding unless separately configured and approved.
+- Keep normal KDE Connect pairing and user-controlled plugin preferences. Preserve existing desktop and networking behaviour.
 
 ## Repository findings
 
-- AGENTS.md defines Kubuntu 26.04 LTS (Resolute), distro-owned Plasma/KWin/Qt/KF6/portals and Home Manager ownership of user applications, declarative preferences and services. No additional Nix-built native extension may be loaded into distro Plasma; Panel Colorizer is the sole existing exception. A standalone Python process and data-only KWin JavaScript communicating over the session bus are compatible in principle, subject to runtime verification.
-- flake.nix composes all three desktop hosts through home/common.nix and home/desktop/default.nix. bmrc-hpc is separately composed and must not acquire the service, package or graphical dependencies.
-- home/desktop/default.nix enables plasma-manager with overrideConfig=false. The recently merged native focus policy is FocusFollowsMouse, DelayFocusInterval=0, AutoRaise=false, SeparateScreenFocus=true, ActiveMouseScreen=false. Preserve it; it makes correct destination tracking particularly important.
-- home/desktop/extensions.nix and flake.nix establish pinned data-only extension patterns. home/desktop/startup.nix owns a narrow Plasma environment exception and a distro qdbus shim; do not extend either to introduce new runtime paths.
-- home/desktop/vicinae.nix already enables the NixGL-wrapped Vicinae package, graphical-session.target user service, rbw, extension provider preference rbwPath, and clipboard preference ignorePasswords=true. Preserve the SSH agent setup and VICINAE_WL_COPY environment.
-- Vicinae is pinned at ed0e22a9e3466d5fb8020d53b408cbe2ec183184; vicinae-extensions at c27cc657ec6a16f24c8b202bfbd3d9c600fdf632.
-- patches/vicinae-bitwarden-sensitive-clipboard.patch changes copy actions to a single wl-copy --sensitive offer, passing credentials over stdin rather than command arguments. It deliberately avoids an intermediate unmarked offer. It does NOT change the native paste branch (Clipboard.paste(value)). Therefore copy privacy cannot be assumed to prove paste privacy.
-- scripts/check runs scripts/check-static in the pinned dev shell and nix flake check, with lock-file immutability and git diff --check. The flake builds all selected host configurations. scripts/check-kubuntu is the read-only on-host checker. Do not revive the deprecated configuration snapshot checks or scripts/check-home-config.py.
+- [AGENTS.md](AGENTS.md) and [docs/architecture.md](docs/architecture.md) assign NetworkManager, system services, KDE applications, Plasma, Qt and KF6 to Kubuntu 26.04 LTS. Ansible verifies the baseline and provisions minimal host extras; Home Manager owns user preferences and user services. Do not install a Nix KDE Connect or NetworkManager runtime, change Netplan's renderer, introduce another desktop runtime or extend the sole Panel Colorizer native QML exception.
+- [ansible/site.yml](ansible/site.yml) verifies NetworkManager.service is enabled in its read-only baseline play. Its later provisioning tasks already use community.general.nmcli for Home-WiFi and Work-WiFi, with vault-backed WPA-PSK, autoconnect, Home-WiFi priority 10, no_log and diff suppression. It also provisions AnyConnect and Tailscale. Preserve these profiles, credentials, routing and VPN policies.
+- [ansible/inventory/hosts.yml](ansible/inventory/hosts.yml) contains all three desktop hosts and their system capabilities. Use it as the authoritative source for system-side hotspot host policy. [home/hosts](home/hosts) and [home/desktop/default.nix](home/desktop/default.nix) provide host overrides and shared desktop composition. Avoid duplicated divergent host policy; if a session unit needs a Nix-side switch, validate consistency across both layers or consume a nonsecret provisioned policy.
+- [flake.nix](flake.nix) composes the three desktops through home/common.nix; bmrc-hpc is a separate rootless composition. No graphical or privileged dependencies may reach it.
+- [home/desktop/klipper-auto-paste.nix](home/desktop/klipper-auto-paste.nix) demonstrates a graphical-session-bound user service. Its Plasma target and ordering are a reference, not a reason to modify that service. [home/desktop/startup.nix](home/desktop/startup.nix) is a narrowly scoped compatibility module; do not extend its environment injection.
+- [scripts/apply](scripts/apply) performs preflight, Ansible, pinned Home Manager activation and read-only postflight. Check mode does not activate Home Manager. Full apply is required for new system provisioning; home-only cannot provision packages or AP profiles.
+- [scripts/check-static](scripts/check-static), [scripts/check](scripts/check), [scripts/check-kubuntu](scripts/check-kubuntu) and the disposable Kubuntu integration inventory provide the existing validation framework. The checker rejects Nix KDE binaries and D-Bus activation services; extend checks narrowly as appropriate.
+- No dedicated KDE Connect or hotspot implementation was found in the inspected tree/search. Existing on-host installation, firewall configuration, wireless capabilities and upstream network policy are not established by repository inspection.
 
-## Upstream findings and source pin
+## Phase 1 — Mandatory feasibility investigation
 
-kde-auto-paste: https://github.com/vasi/kde-auto-paste
+Do not implement speculative hardware assumptions. Collect read-only evidence on each real host (or request it from the owner) before enabling AP activation. Record sanitized outputs, not real SSIDs, MACs, credentials or institutional identifiers in public Git.
 
-Pinned vendored revision: 0bab93dfe231b79fb53ad913020de76e00473112. BSD-2-Clause license. The exact upstream revision is preserved under home/desktop/kde-auto-paste with provenance in UPSTREAM.md; no moving branch or login-time network fetch is used.
+- Check Kubuntu package candidates and installed versions for kdeconnect, NetworkManager, iw and any strictly necessary DHCP/firewall components. Inspect package-owned executables, D-Bus activation and Plasma integration; verify native KDE Connect startup and avoid duplicate daemon instances. Inspect the installed NetworkManager and community.general.nmcli capabilities and upstream documentation for the exact version. Check existing firewall manager (UFW, nftables or other), forwarding, VPN routes and policy.
+- Inspect `nmcli device status`, `iw dev`, `iw list` (or per-phy info), `iw reg get`, `rfkill list` and active connection/default-route state. Verify AP mode, valid interface combinations allowing simultaneous managed + AP, maximum interfaces and channels, permitted 5 GHz channels, no-IR/DFS restrictions, firmware/driver constraints and whether the device can create a separately managed AP virtual interface. A driver advertising AP support alone is insufficient.
+- Establish whether workstation-orcrb has an independent AP-capable adapter, wired upstream, or a single concurrent-capable radio. Do not infer this from its GPU profile. Verify both laptop adapters separately. With single-channel concurrency, the AP may have to use the upstream channel; a 2.4 GHz upstream can preclude a 5 GHz AP. Never override the regulatory domain, force a channel switch or disconnect the upstream to meet the band preference.
+- Prefer a dedicated AP-capable radio when available. Otherwise validate simultaneous managed/AP virtual interfaces under NetworkManager, including lifecycle, suspend/resume and roaming. Do not use an unguarded `nmcli device wifi hotspot` on the active station interface: it may replace the station connection. If concurrency cannot be proven, leave the hotspot inactive and report the hardware blocker; propose a second adapter only with owner approval.
+- Confirm native KDE Connect discovery and pairing on the AP subnet and verify the version's required TCP/UDP port range (commonly 1714–1764). Confirm mobile platform compatibility, discovery broadcasts and optional manual IP entry. Do not assume a successful association implies KDE Connect reachability.
+- Verify that the upstream network permits personal access points and, separately, internet sharing. Do not circumvent institutional restrictions, captive portals, VPN policies or managed firewall rules. Local-only operation must remain independent of upstream reachability.
 
-- [README](https://github.com/vasi/kde-auto-paste/blob/0bab93dfe231b79fb53ad913020de76e00473112/README.md): Plasma Wayland, dbus-python, PyGObject, first-use consent, Klipper and Emojier support.
-- [auto_paste.py](https://github.com/vasi/kde-auto-paste/blob/0bab93dfe231b79fb53ad913020de76e00473112/auto_paste.py): subscribes to org.kde.klipper /klipper clipboardHistoryUpdated; recognizes org.kde.plasmashell with localized Clipboard Popup caption and org.kde.plasma.emojier; uses asyncio and GLibEventLoop; handles one pending paste at a time. Waits for a non-source window, obtains keyboard permission, waits for the selected target to settle for 100 ms, sends Shift+Insert with 30 ms intervals and checks target identity before each event; releases held keys on interruption.
-- [support/focus.js](https://github.com/vasi/kde-auto-paste/blob/0bab93dfe231b79fb53ad913020de76e00473112/support/focus.js) and [support/kwin_scripts.py](https://github.com/vasi/kde-auto-paste/blob/0bab93dfe231b79fb53ad913020de76e00473112/support/kwin_scripts.py): load a data-only focus watcher through org.kde.KWin /Scripting and unload it on shutdown. The watcher reports window class, caption, identity and window flags to ca.vasilevsky.AutoPaste. Emojier uses a separate temporary close script.
-- [support/keyboard_portal.py](https://github.com/vasi/kde-auto-paste/blob/0bab93dfe231b79fb53ad913020de76e00473112/support/keyboard_portal.py): requests keyboard-only RemoteDesktop access, persist_mode=2, caches the restore token at `$XDG_CACHE_HOME/kde-auto-paste/restore_token` (default ~/.cache), writes it via a temporary file and atomic replacement, and handles portal session closure. Permission denial is a failure, not authorization to bypass the portal.
-- [install.py](https://github.com/vasi/kde-auto-paste/blob/0bab93dfe231b79fb53ad913020de76e00473112/install.py): imperatively writes auto-paste.service, PartOf=graphical-session.target, After=plasma-kwin_wayland.service plasma-plasmashell.service, WantedBy=plasma-workspace.target, Restart=on-failure, RestartSec=3. Do not run this installer.
+Record the exact verified APIs and chosen implementation before coding. If the owner cannot provide real-host evidence, implement only safely testable scaffolding with activation fail-closed and mark hardware acceptance pending; do not claim feature completion.
 
-Vicinae/rbw pinned source:
-- [Extension manifest](https://github.com/vicinaehq/extensions/blob/c27cc657ec6a16f24c8b202bfbd3d9c600fdf632/extensions/bitwarden/package.json) exposes only rbwPath as an extension-level preference. There is no verified extension setting to make paste the default action.
-- [Browse Vault](https://github.com/vicinaehq/extensions/blob/c27cc657ec6a16f24c8b202bfbd3d9c600fdf632/extensions/bitwarden/src/browse-vault.tsx) already exposes a "Paste to Frontmost App" section with Paste Password, Paste Username and Paste TOTP Code. performAction(..., "paste") calls Clipboard.paste(value) then closeMainWindow(). The Copy to Clipboard section is currently first. Do not assume a native setting exists to reorder actions or set the default; investigate the pinned Vicinae application.
+## Phase 2 — Native KDE Connect provisioning
 
-## Implementation design and feasibility gates
+- Add a narrowly scoped distro APT task in the system extras portion of ansible/site.yml or a dedicated imported task file (proposed ansible/tasks/kde-connect-hotspot.yml). Verify the package name and dependencies against Resolute before adding it. Keep the baseline play verification-only; do not make preflight require a package that a first full apply has yet to install.
+- Use packaged daemon, System Settings, tray integration and native activation mechanism. No second service or Nix Qt/KF runtime. If native Plasma configuration is necessary, add a focused home/desktop/kde-connect.nix module with verified preference keys only; do not manage writable pairing state, certificates, device IDs or plugin secrets declaratively.
+- Preserve existing paired devices and clipboard privacy settings, including the guarded Klipper/Emojier and Vicinae integrations. No automatic pairing, blanket plugin enablement or new clipboard watchers. Verify remote clipboard behaviour does not trigger unintended paste.
+- Extend postflight/runtime ownership checks to verify distro package ownership and absence of Nix KDE Connect binaries if appropriate. Keep preflight and postflight read-only.
 
-### 1. Verify native interfaces and runtime compatibility
+## Phase 3 — Host policy and secure NetworkManager profiles
 
-- Inspect the pinned Nixpkgs and Home Manager sources and the Kubuntu 26.04 packages/Plasma 6.6 interfaces. Verify the Python version, dbus-python, PyGObject including gi.events.GLibEventLoop and GLibUnix, GLib typelib availability and isolated runtime closure. Test imports with the exact interpreter used by the service.
-- Verify distro KWin's loadScript/unloadScript/run and windowActivated/activeWindow/internalId APIs, localized Klipper popup detection and clipboardHistoryUpdated behavior (including selecting the first/current item). Verify the KDE RemoteDesktop backend supports keyboard-only SelectDevices, Start, NotifyKeyboardKeysym and restoration on the actual Wayland session. Inspect portal versions and existing systemd targets, not guessed service names.
-- Check whether a package already exists at the pinned Nixpkgs revision. If appropriate, use it only after confirming equivalent upstream source, runtime and license. Otherwise package the exact approved source with a dedicated Nix Python environment and preserve support/ layout including JS assets. No pip install, mutable checkout, network fetch at login, global GI/Qt paths, sudo, ydotool, kdotool, uinput or replacement desktop stack.
-- Verify that focus follows mouse, Krohnkite and popup dismissal do not cause wrong-window paste. Upstream selects the first non-source window after the popup; it does not explicitly remember the pre-popup destination and waits without a timeout. It also relies on clipboard-history notifications while the source is focused. These are potential races, not proven guarantees. Verify cancellation, first-use permission dialog focus, changed clipboard contents, rapid selections, target closure, lock/logout and failure recovery. A delayed or wrong-window paste is not acceptable. If upstream cannot meet safe behavior, report the exact failure and propose a minimal upstream-compatible guard or alternative for owner approval before changing semantics.
-- Do not silently substitute Ctrl+V for Shift+Insert or promise universal app compatibility. Test terminal and GUI applications separately.
+- Define validated host-scoped policy in ansible/inventory/hosts.yml (proposed hotspot activation enum automatic/manual/disabled; default mode local-only; preferred band 5 GHz; optional explicit AP interface selector). Use explicit host entries and reject invalid values. Ensure CI inventory uses safe disposable values and never starts a physical hotspot.
+- Provision distinct stable profile IDs for local-only and sharing modes per host, bound to the verified AP interface, with mutually exclusive activation and autoconnect disabled. Use one stable host-specific SSID (proposed KDE-Connect-<hostname>) and password per host across its two modes unless a verified native UI constraint requires a different naming convention. Never expose passwords through profile names, logs, diffs, command arguments, environment dumps or Nix derivations.
+- Verify the exact NetworkManager keyfile/nmcli or supported Ansible module settings before selecting implementation. Prefer native idempotent profile provisioning; use narrowly scoped, root-owned 0600 NetworkManager keyfiles or a supported secret-safe interface if the module cannot represent AP mode and security. Do not overwrite unrelated profiles or restart NetworkManager. Use a scoped reload only when necessary and verify it preserves the station connection.
+- Respect AGENTS.md and docs/vault.md: Bitwarden is the authority for new application credentials, with encrypted legacy Ansible Vault permitted for explicitly scoped network provisioning. Determine whether new hotspot PSKs should be retrieved from Bitwarden at provisioning time or stored in the existing encrypted network Vault; do not expand the legacy exception without owner confirmation if required. Generate separate strong random PSKs using a secure runtime method if absent; persist only in the approved secret authority and NetworkManager's protected local storage. Never rotate on routine apply. Suppress sensitive task output and diffs, including check mode. Use synthetic CI credentials, never production secrets. Document retrieval, rotation and recovery without printing passwords.
+- Use WPA2-Personal with AES/CCMP at minimum; prefer WPA3-SAE or a compatible transition mode only if the installed AP implementation and peer devices support it. No open, WEP or TKIP fallback. Verify actual negotiated security and regulatory-compliant band selection.
+- Allocate a dedicated non-overlapping IPv4 subnet per host; verify against active upstream, VPN, Tailscale and local routes. Use a stable gateway and DHCP for peer addressing, without changing the host's upstream default route. Choose and document actual subnet values after checking collisions. IPv6 must either have equivalent local-only/forwarding protections or be disabled on the AP profile; do not change upstream IPv6.
+- Local-only: supply local addressing and DHCP without forwarding, NAT, DNS proxy to upstream or an advertised internet path where feasible. Do not assume ipv4.method=shared is local-only: NetworkManager's shared mode normally provides NAT/forwarding. Verify whether native settings can implement local-only; otherwise use a narrowly scoped AP-only DHCP/forwarding policy integrated with the existing firewall. Do not introduce a global DHCP server or conflicting DNS listener. Prove no routed internet, VPN or other LAN access from the peer, including IPv6.
+- Sharing: use verified NetworkManager shared mode or equivalent native capability with forwarding/NAT limited to the AP subnet and approved upstream egress. Verify DNS, route selection and VPN interaction. Do not expose corporate/VPN/Tailscale subnets or bridge isolated upstream clients; if safe egress cannot be constrained, fail closed. Do not globally enable forwarding or flush firewall tables as a shortcut.
+- Apply only necessary interface/subnet-scoped firewall permissions for DHCP, DNS where required, and KDE Connect TCP/UDP ports. Preserve ordinary trusted-LAN KDE Connect operation without opening those ports globally on untrusted interfaces. Restrict peer access to other host services and other networks; assess AP client isolation separately from host-to-peer connectivity. Use existing firewall ownership and avoid competing managers or blanket UFW changes.
 
-### 2. Declarative kde-auto-paste integration
+## Phase 4 — Activation and native desktop controls
 
-- Prefer a native Home Manager module if one exists at the pin; otherwise add home/desktop/klipper-auto-paste.nix, imported by home/desktop/default.nix. Keep both Klipper and Emojier enabled. Do not change their global shortcuts, KConfig history settings or normal clipboard behavior.
-- Prefer the repository's existing explicit pinned non-flake input pattern for the upstream source (flake.nix plus the minimal corresponding flake.lock addition), or a fixed-output fetch in the dedicated module if that avoids unnecessary flake inputs. Record the choice, revision and hash. Only add the dependency needed for this feature; no unrelated lock refresh or stateVersion change.
-- Package the helper and its Python dependencies in a self-contained Nix closure, with JS assets available beside the support modules. Include the license and retain upstream provenance. Do not put Python/GLib paths into Plasma's global environment or modify the native extension startup script.
-- Declare one Home Manager systemd user unit (prefer upstream name auto-paste.service), mirroring verified Plasma startup and shutdown ordering. Use an absolute ExecStart pointing to the pinned interpreter and packaged entry point. Tie the service to the graphical session and Plasma workspace target, and ensure it is not started on HPC or non-Wayland sessions. Verify the exact Home Manager unit option syntax and target semantics. Use bounded failure handling; avoid repeated permission dialogs or restart storms. Ensure stop/restart/logout unloads the named KWin scripts and releases keys.
-- Do not invoke install.py, run systemctl enable from activation scripts, overwrite an unmanaged unit silently, or create a second instance. Check for an existing manual installation and document migration/recovery if present.
-- Portal approval must remain user-controlled. Keep the token in private writable cache, never Nix store, Git, logs or declarative settings. Verify permissions, revocation and behavior when a token expires, is absent or is rejected. No credentials or clipboard payloads in logs. No new system-level services or APT changes are expected; report any verified missing distro prerequisite before proposing a narrowly scoped Ansible change.
+- Implement a single guarded lifecycle path for start(local-only/shared), stop and status. Prefer NetworkManager's native interfaces; use a small auditable helper only for verified gaps (capability checks, AP interface lifecycle, safe mode switching). No second networking daemon, custom GUI or polling for client isolation.
+- Pre-start checks: policy enabled, NetworkManager ready, AP interface identified and managed, radio unblocked, valid concurrency/channel, no subnet conflict, protected profile present, safe firewall policy, existing upstream preserved. Capture nonsecret upstream connection/interface and default route before activation. Refuse unsupported or ambiguous conditions with actionable diagnostics; do not fall back to disrupting Wi-Fi.
+- If a virtual interface is required, create and remove only the feature-owned interface, with a narrowly scoped system-side mechanism and verified permissions. Do not grant blanket sudo, broad polkit authorization or use setuid helpers. Prefer existing NetworkManager authorization for active local users. If privileged operations are unavoidable, document the exact minimal authorization boundary and seek approval before introducing it.
+- After activation verify the original station connection and routes remain intact, AP is on the expected interface, and correct firewall/mode state is active. If activation partially fails or upstream is lost, tear down only the feature AP and its owned rules/interface, preserve station profiles and report failure. Serialize concurrent start/stop/mode-switch requests; make operations idempotent and bounded. Avoid repeated retries or restart storms.
+- Automatic host: start the selected default mode at graphical session startup on workstation-orcrb only, via a verified graphical-session-bound user unit or equivalent native session mechanism. Respect NetworkManager readiness, active local session and manual stop; stop the automatically managed AP on session termination, unless owner explicitly requests persistence. Handle logout, reboot, suspend/resume and upstream roaming without surprise reactivation or route loss. Do not start before login or during Ansible convergence.
+- Manual hosts: provision profiles but never activate at boot, login, apply or resume without user action. Prefer the Plasma network applet if it can safely activate the correct interface and enforce guards. If direct native activation can bypass safety, expose clearly named native desktop launchers (start local-only, start sharing, stop, status) or optional non-conflicting shortcuts invoking the guarded path. Verify Plasma/KRunner discovery and notification behaviour. Do not bind a new global shortcut without checking existing assignments and obtaining approval for the chosen key.
+- Mode switching must stop only the current feature AP, transition firewall and addressing safely, and start the selected mode; a brief peer reconnect is acceptable, upstream disruption is not. If transition fails, leave the AP stopped or restore a verified safe local-only state, never unintended sharing.
+- On all hosts retain native KDE Connect device discovery, pairing, reconnection and file transfer. Document joining the hotspot from the peer, handling mobile no-internet warnings, and selecting the host IP manually if discovery fails. Do not require disabling the peer's mobile data or security controls globally.
 
-### 3. Native Vicinae/rbw integration (independent of kde-auto-paste)
+## Phase 5 — Documentation and regression tests
 
-- Inspect Vicinae at its pinned revision: settings schema, provider/action preferences, native Clipboard.paste implementation and Wayland backend, frontmost-window restoration, any native permission prompts and action ordering/shortcut support. Confirm exact preference keys and value types before adding settings to home/desktop/vicinae.nix. Do not invent a setting, update Vicinae or extension pins without approval, or change the extension's action code to emulate a nonexistent preference.
-- If an existing native setting enables or prioritizes "Paste to Frontmost App", use it declaratively, with explicit paste actions for password, username and TOTP and copy-only actions still available. If no setting is available, document the existing native actions and how to select them. Report the limitation if making paste the default is not possible with supported settings; do not implement a custom fallback.
-- Verify the existing Clipboard.paste path works on Kubuntu Wayland, restores the intended frontmost application (including the rbw unlock/pinentry flow), and never auto-submits. The existing sensitive-copy patch does not cover this path. Inspect whether native paste creates an unmarked clipboard offer, retains the secret in Klipper or Vicinae history, or exposes it in logs/arguments. Test with disposable dummy credentials, never a real vault secret. Preserve wl-copy --sensitive, VICINAE_WL_COPY, providers.clipboard.preferences.ignorePasswords and rbwPath. If the native paste path cannot meet the existing privacy boundary, stop that portion and report the blocker; do not bypass privacy with another injection or clipboard mechanism.
-- Do not connect Vicinae to kde-auto-paste, extend the helper's clipboard-source recognition, add new credential monitoring, or alter the existing sensitive-copy patch merely to force paste. Confirm no duplicate paste when both applications are running.
+Proposed files (final names depend on feasibility; avoid unnecessary abstraction):
+- ansible/inventory/hosts.yml and .github/kubuntu-integration-inventory.yml: host policy and safe CI fixtures.
+- ansible/site.yml and a focused ansible/tasks/ task file, templates or files only as needed: package, profiles and system-side policy.
+- home/desktop/default.nix and a focused desktop module, plus host overrides only if necessary: native session integration and controls.
+- scripts/test-kde-connect-hotspot.py (or equivalent existing test pattern), scripts/check-static, scripts/check-kubuntu and relevant runtime ownership checks.
+- README.md, docs/architecture.md, docs/validation.md, docs/vault.md and a focused runbook if necessary: operation, prerequisites, secret handling, diagnostics and rollback.
+- No unrelated flake.lock changes, stateVersion changes, KDE runtime paths, TLP changes, NAS activation, existing VPN/Wi-Fi modifications or HPC changes.
 
-### 4. Documentation and scope
-
-- Update README.md and relevant docs/validation.md or the existing desktop runbook with feature behavior, first-use portal consent, Shift+Insert limitations, service diagnostics, disable/revoke/rollback steps, native Vicinae action usage and any unsupported default-action setting.
-- Keep host-specific changes, Plasma settings, existing shortcuts, launcher behavior, native KDE binaries, SSH agent configuration and HPC composition unchanged unless a verified conflict is separately approved.
-- Review the diff for the smallest coherent change and document the exact pin, package/runtime choice and native Vicinae setting (if any).
+Add tests for policy matrix, invalid policy, missing/unsupported adapter, station/AP interface separation, channel constraints, 5 GHz fallback, blocked radio, missing credentials, subnet conflict, no upstream, route loss, firewall failure, repeated start/stop, mode switching, logout, check-mode no mutation, secret redaction and exclusion of HPC. Use command stubs or isolated network namespaces where suitable; do not manipulate real Wi-Fi in CI. Verify first-run check mode works without installed optional packages or real AP hardware and repeated provisioning converges.
 
 ## Validation
 
-### Static and build checks
+### Static, build and integration
 
-- Inspect pinned source and service unit; verify Python import and syntax checks, packaged support JS and license, and source hash. Add focused tests for any new packaging or logic using the existing supported test infrastructure; mocks do not certify Wayland behavior.
-- Verify generated unit and its session ordering, ExecStart, restart behavior and desktop-only scope with targeted Nix evaluation and unit inspection. Verify no service/package in bmrc-hpc, no extra native Plasma runtime paths, no unrelated lock changes and no duplicate desktop service.
-- Verify native Vicinae configuration against its actual pinned schema and preserve existing sensitive-copy patch and tests. Do not add a preference that the application ignores.
-- Run nix fmt (or nix fmt -- --ci for checking), git diff --check and ./scripts/check after the deliberate dependency addition. The latter runs static checks and nix flake check without changing the lock; all host activation packages must build. Do not revive scripts/check-home-config.py or deprecated preference snapshot checks.
-- If any system prerequisite changes are approved, also run the applicable Ansible syntax/lint/check-mode checks. Do not claim a live test from static or mocked results.
+- Inspect verified upstream interfaces and exact package versions; record evidence and any unverified assumptions.
+- Run nix fmt (or nix fmt -- --ci for verification), git diff --check and ./scripts/check, which runs static checks in the pinned dev shell and nix flake check without updating the lock. Build all host activation packages, including HPC, and verify the latter has no new graphical/network dependencies.
+- Run existing Ansible syntax/lint/inventory checks and targeted regression tests through scripts/check-static. Exercise check-mode and convergence using disposable CI inventory/credentials. Do not start a real AP in generic CI; VM success is not proof of physical wireless concurrency.
+- Inspect final diff, confirm only intended files changed, confirm no plaintext secrets in Git or Nix store, and report all checks not run.
 
-### Live acceptance (separately authorized deployment)
+### Live acceptance — separately authorized
 
-Use a provisioned Kubuntu Plasma Wayland host or VM; record actual Plasma/KWin/portal versions. If no system changes are needed, use `./scripts/apply HOST --home-only` only after deployment authorization and prerequisite verification. Otherwise use the normal apply workflow. Fresh login, run `./scripts/check-kubuntu`, inspect `systemctl --user status auto-paste.service` and `journalctl --user -u auto-paste.service -b` without logging clipboard data.
+Use real Kubuntu hosts with a fallback local login and recovery path. Record actual hardware, driver, NetworkManager, KDE Connect and Plasma versions, regulatory/channel evidence and sanitized results. Verify institutional permission for testing. Run full apply check/diff first, then full apply only after deployment approval. Test on all three desktop hosts, not just one.
 
-| Scenario | Expected result |
+| Scenario | Acceptance criterion |
 | --- | --- |
-| Klipper history via existing keyboard shortcut; select by keyboard and mouse | Exactly one paste into intended application; no extra paste key |
-| First/current and older history entries; Unicode and multiline text | Correct selected content, including repeated selection where upstream supports it |
-| Emojier selection by keyboard/mouse | Picker closes and selected emoji is pasted once |
-| Open and cancel either picker; ordinary copy/paste | No unsolicited paste; clipboard history behavior unchanged |
-| Initial portal consent, approval, denial/cancel, revocation | Explicit user control; no bypass, unexpected delayed paste or prompt loop |
-| Restart, logout/login, reboot, token restore | One session-bound helper; remembered permission where supported; no stale scripts or held keys |
-| Rapid selection, target closes, focus changes, lock/unlock, clipboard changes | No wrong-window or stale paste; no stuck modifiers; report upstream limitations |
-| Focus-follows-mouse, tiled/floating windows, multi-output and mixed scaling | Correct target; no change to KWin focus or layout policy |
-| Kate, Firefox, Konsole and other representative Wayland/XWayland clients | Verify Shift+Insert compatibility; document exceptions rather than silently changing key sequence |
-| Vicinae native Paste Password/Username/TOTP with disposable credentials | Intended frontmost app receives field once, no auto-submit, no kde-auto-paste involvement |
-| Vicinae native copy actions and paste privacy | Sensitive copies remain marked; neither history retains dummy secrets; no secret in logs/arguments |
-| Vicinae rbw locked vault, unlock/pinentry, cancel, focus change | No paste to pinentry, launcher or unintended app; normal unlock flow |
-| Repeated activation and both helpers running | Idempotent service configuration; no duplicate pastes or regressions |
-| bmrc-hpc | No desktop helper, graphical service or dependency introduced |
+| Fresh login on workstation-orcrb | One guarded local-only AP starts if supported; original Wi-Fi and route remain usable |
+| Boot/login/apply on both laptops | No AP starts automatically; native control available |
+| Manual start/stop on all hosts | Correct profile/interface, no duplicate AP, no upstream interruption |
+| 5 GHz supported / unavailable | Prefer valid 5 GHz; safe 2.4 GHz fallback or clear refusal, no forced channel changes |
+| Single radio lacks concurrency / radio blocked | AP remains off, station remains connected, useful diagnostic |
+| Client-isolated upstream Wi-Fi | Peer cannot reach host via upstream but can discover/pair over feature AP and exchange test files |
+| Local-only mode | DHCP and KDE Connect work; no upstream internet, VPN/LAN forwarding or unintended IPv6 path |
+| Sharing mode | Peer gets internet only via approved egress; protected host/network services remain inaccessible |
+| Mode switch / repeated activation | Correct mode and firewall, no unintended forwarding, upstream preserved |
+| Upstream roaming/loss, suspend/resume | Safe teardown or verified recovery; no station takeover or unrequested manual-host activation |
+| Logout/login and reboot | Automatic policy respected; manual stop and session lifecycle documented and tested |
+| Firewall enabled and VPN/Tailscale active | No broad ingress or unauthorized forwarding; existing network behaviour preserved |
+| Existing trusted LAN and KDE Connect pairing | Existing device identity, pairings and normal operation preserved |
+| Repeat apply and check mode | Convergent provisioning, no credentials exposed, no unexpected AP activation |
+| HPC | No package, service, desktop or inventory change |
 
-Test on all three desktop hosts where available, including touchscreen selection on laptop-xps-2in1 where applicable. Record unavailable host/VM tests as unverified. CI cannot certify portal approval, focus, clipboard privacy or real keyboard injection.
+A successful pairing on ordinary Wi-Fi does not satisfy the client-isolation acceptance gate. Physical tests and network-policy approval remain mandatory; mark any unrun scenarios unverified.
 
-## Rollback and completion
+## Rollback and recovery
 
-- Before activation, record any pre-existing auto-paste unit and portal permission state, and the effective Vicinae settings without secret values.
-- Stop/disable the feature user service for immediate recovery; use the normal Home Manager rollback or revert the feature configuration to remove its managed unit and source. Verify the KWin focus/emoji-close scripts are unloaded (only remove feature-owned scripts if cleanup failed). Log out/in if needed; do not alter native KWin packages.
-- Revoke the helper's keyboard permission through the supported portal controls where available; remove only its cached restore token if explicitly desired. Deleting the token alone is not proof of portal revocation.
-- Revert only feature-specific Vicinae settings, preserving the existing sensitive-copy patch, provider preferences, rbw and SSH agent integration. Do not clear the user's vault or unrelated clipboard state.
-- Verify ordinary Klipper/Emojier selection, manual paste, Vicinae copy actions and desktop focus still work.
-- Report source-level evidence, implementation changes, executed/unexecuted checks, live results and any blockers. No merge or live deployment without separate authorization.
+- Stop only the feature-owned AP via its native control/guarded helper. Verify station connectivity and original routes; reconnect the existing station profile through native Plasma controls if necessary.
+- Disable automatic session activation, remove only feature-owned profiles, virtual interface and firewall rules, and reload only affected configuration without restarting the whole networking stack. Preserve existing Home-WiFi, Work-WiFi, VPN, Tailscale and user-created connections.
+- Revert the feature commit(s) and restore the previous Home Manager generation; explicitly undo system-side artifacts because Home Manager rollback alone does not reverse Ansible provisioning. Do not automatically purge distro KDE Connect or delete pairing certificates/configuration; package removal and secret deletion are separate explicit decisions.
+- Document recovery from a partial provisioning or activation failure, including how to identify the owned profile IDs and units without displaying credentials.
 
-## Execution record
+## Open feasibility gates and decisions
 
-Implementation authorized 2026-12-22. The following changes were made on this feature branch only; no merge or deployment was performed.
-
-### Owner-approved clarification
-
-- The owner approved a fail-closed destination guard that remembers the pre-picker application and cancels instead of selecting another window if that exact destination is unavailable.
-- The owner requested Vicinae to close on Escape and focus loss. The pinned settings keys are `escape_key_behavior = "close_window"` and `close_on_focus_loss = true`. Because the pinned Vicinae documentation says focus-loss closing is ineffective with exclusive layer-shell keyboard interactivity, `launcher_window.layer_shell.keyboard_interactivity = "on_demand"` is also set.
-- This Vicinae launcher behavior does not resolve the separate credential-paste clipboard privacy gate. The native Bitwarden paste action remains explicit; no unsupported default-action preference or custom credential injection was introduced.
-
-### Implementation checklist
-
-| Step | Status | Evidence |
-| --- | --- | --- |
-| Pin upstream source and retain license | VERIFIED (source inspection) | Vendored revision 0bab93dfe231b79fb53ad913020de76e00473112; BSD-2-Clause license and provenance record. |
-| Add fail-closed destination guard | IMPLEMENTED — UNVERIFIED | New FocusGuard captures pre-picker target by KWin internal ID; bounded five-second focus return; no fallback to another window; five unit tests included. |
-| Package Python/GLib runtime | IMPLEMENTED — UNVERIFIED | Nix Python environment uses pinned Nixpkgs dbus-python and pygobject3; package build includes import, py_compile and unittest checks. Those package checks have not been executed here. |
-| Add declarative desktop service | IMPLEMENTED — UNVERIFIED | Home Manager user unit scoped to shared desktop module, Wayland condition, Plasma ordering, graphical-session lifecycle and restart rate limit. |
-| Configure Vicinae close behavior | IMPLEMENTED — UNVERIFIED | Escape closes launcher; focus loss closes launcher; layer-shell keyboard interactivity set to on_demand as required by pinned config documentation. |
-| Certify native Bitwarden paste privacy | BLOCKED | Native Clipboard.paste path temporarily offers unmarked clipboard content; sensitive-copy patch does not cover it. Requires separate privacy-preserving fix/evidence. |
-| Document feature and recovery | IMPLEMENTED — UNVERIFIED | README and docs/validation.md updated. |
-| Static/build verification | FAILED | Push-triggered Native validation workflow #615 ran `bash scripts/check` in `Lint and build every host` and returned failure. The connector exposed job-level conclusion but not the detailed log; root cause remains undetermined. |
-| Live acceptance | BLOCKED | No deployment authorization or live Kubuntu session test. |
-| HPC exclusion | VERIFIED (composition inspection) | The desktop module is not imported by the separate bmrc-hpc composition. |
-
-### Repository changes
-
-- Added `home/desktop/kde-auto-paste/` with the pinned upstream helper, support assets, license, provenance note, fail-closed guard and unit tests.
-- Added `home/desktop/klipper-auto-paste.nix` and imported it from `home/desktop/default.nix`.
-- Updated `home/desktop/vicinae.nix` with the approved Escape and focus-loss settings and the required on-demand layer-shell mode.
-- Updated README.md and docs/validation.md with operation, limitations, diagnostics and rollback.
-- No flake input or lock-file change, Ansible change, HPC change, or live deployment was made.
-
-### Verification record
-
-| Check | Expected | Actual | Result |
-| --- | --- | --- | --- |
-| Upstream source/license inspection | Exact pinned revision and valid BSD-2-Clause retention | Verified from upstream repository files | PASS (source inspection) |
-| Focus-guard unit tests | Original target retained; no target or different picker fails closed | Five tests passed in a temporary local validation copy; the package-build invocation itself remains unrun | PASS (isolated unit tests) |
-| Focus-guard/test syntax | Guard and tests compile | `python3 -m py_compile` completed successfully for FocusGuard and its test module in the temporary validation copy | PASS |
-| Exact packaged Python/GLib imports | dbus, GLibEventLoop, GLib and GLibUnix import in service interpreter | Package build check authored; no Nix build run | NOT RUN |
-| Helper/support Python syntax | All packaged helper and support modules compile | Package build check authored; auto_paste.py and portal modules not compiled here | NOT RUN |
-| Home Manager unit and host scope | Wayland-only desktop unit; no HPC service | Source composition reviewed; Nix evaluation not run | NOT RUN |
-| Vicinae setting schema | Exact enum and boolean values accepted by pinned build | Names/options confirmed in pinned config docs; Nix evaluation and live behavior not run | NOT RUN |
-| Credential paste privacy | No unmarked clipboard offer retained by history or logs | Source inspection shows temporary ordinary clipboard offer; unresolved | BLOCKED |
-| nix fmt -- --ci | No formatting changes | Not run | NOT RUN |
-| git diff --check | No whitespace errors | Not run | NOT RUN |
-| `bash scripts/check` (GitHub Actions Native validation #615) | Static checks and all host activation builds pass with lock unchanged | Step `Lint and build every host` failed; underlying log was not retrievable through the connector | FAIL |
-| Live Klipper/Emojier/Vicinae tests | Acceptance matrix passes on three hosts | No deployment performed | BLOCKED |
-
-Executed local checks against a temporary validation copy of the authored guard and tests:
-
-```sh
-python3 -m unittest discover -s /tmp/desktop-auto-paste-check/home/desktop/kde-auto-paste/tests -v
-python3 -m py_compile /tmp/desktop-auto-paste-check/home/desktop/kde-auto-paste/support/focus_guard.py /tmp/desktop-auto-paste-check/home/desktop/kde-auto-paste/tests/test_focus_guard.py
-```
-
-All five unit tests passed; the syntax check passed. These checks do not certify the Nix-packaged interpreter or a live Wayland session.
-
-Run from repository root after fetching the branch:
-```sh
-nix fmt -- --ci
-git diff --check
-./scripts/check
-```
-
-The package build also runs the exact-interpreter import check, Python compilation and FocusGuard unit tests. Live tests must remain separate and require deployment authorization.
-
-### Final outcome
-
-FAILED VERIFICATION. The declarative KDE helper and requested Vicinae launcher behavior are implemented in source but remain unverified. The required `scripts/check` CI step failed and the detailed diagnostic was unavailable through the connector. Native credential-paste privacy is BLOCKED. Live acceptance has not been performed. No merge, pull request or deployment has occurred.
-
-### Owner-approved follow-up — Krohnkite minimum-size rule (2026-12-22)
-
-The owner requested the Krohnkite global Window Rule workaround and specified
-that the forced minimum size must be `1 × 1` (not `0 × 0`). Added a final
-declarative Plasma Window Rule in `home/desktop/default.nix`:
-
-- Window class: Unimportant (the `window-class` matcher is omitted, allowing
-  KWin's default `UnimportantMatch`).
-- Window types: Normal Window.
-- Property: Minimum Size.
-- Mode: Force.
-- Value: `1,1` pixels.
-
-The rule uses the existing pinned plasma-manager `programs.plasma.window-rules`
-interface. Its serializer accepts scalar string values for KWin properties;
-KWin's pinned `rulesettings.kcfg` declares `minsize` as QSize and
-`minsizerule` as an integer rule mode. The generated KConfig serialization
-and actual tiling behavior still require Nix evaluation and live acceptance.
-
-Files changed by this follow-up:
-- `home/desktop/default.nix`: appended global normal-window forced minimum
-  size `1,1`.
-- `README.md`: documented declarative rule and equivalent manual UI steps.
-- `docs/validation.md`: recorded upstream/pinned-source evidence and remaining
-  validation.
-
-Status: IMPLEMENTED — UNVERIFIED. The existing CI failure #615 is unresolved;
-this follow-up has not been built or independently validated. No merge or
-deployment was performed.
+- Actual workstation upstream medium and all three adapters' concurrent AP/station support are unknown. No live hardware, package, firewall, regulatory or network policy checks were executed during planning.
+- Local-only as the default, per-host SSID naming, 2.4 GHz fallback, stopping automatic AP at logout and profile-based mode selection are proposed design defaults, not independently verified capabilities. Confirm any required deviation before implementation.
+- Confirm the precise approved secret authority for new hotspot credentials if the existing encrypted network Vault exception does not cover them. Do not request plaintext credentials in Git or chat.
+- If native NetworkManager/Plasma cannot safely satisfy concurrency, local-only isolation, or guarded activation, report the exact blocker and propose the smallest compatible alternative for owner approval. Do not silently weaken the requirements.
+- Implementation, PR creation/merge and live deployment require separate explicit authorization.
