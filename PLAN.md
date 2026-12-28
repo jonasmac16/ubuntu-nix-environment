@@ -1,4 +1,4 @@
-# PLAN.md — KDE Connect and host-specific Wi-Fi hotspot
+# PLAN.md — KDE Connect via LAN, tailnet and host-specific Wi-Fi hotspot
 
 ## Status and scope
 
@@ -6,6 +6,7 @@
 - Base commit: `29b6adf9736203056c319f933f9cf514d242fba3`
 - Feature branch: `feat/kde-connect-hotspot`
 - Owner approved the requirements and creation of this branch and plan on 2026-12-28.
+- Owner subsequently approved adding the existing tailnet as an alternative KDE Connect transport on 2026-12-28.
 - Implementation, merge and live deployment are not authorized by this approval.
 - Replace the inherited root plan on this feature branch only. Preserve the previous plan and history on kubuntu.
 
@@ -18,7 +19,8 @@
 | laptop-xps-2in1 | Enabled | Manual | Local-only and internet sharing |
 | bmrc-hpc | Excluded | Excluded | Neither |
 
-- Enable native KDE Connect for communication with paired devices even when the upstream Wi-Fi isolates clients, by connecting the peer to a host-provided access point.
+- Enable native KDE Connect for communication with paired devices even when upstream Wi-Fi isolates clients. Support three alternative transports: ordinary trusted LAN, existing Tailscale tailnet, and host-provided access point.
+- Prefer ordinary LAN when reachable, then tailnet when available, then hotspot as an independent fallback. This is a recommended usage order, not a requirement to implement automatic transport detection or routing. Preserve the approved automatic workstation hotspot and manual laptop policies; do not suppress automatic startup merely because Tailscale is connected.
 - Preserve the host's existing Wi-Fi connection while hosting the access point. Never silently disconnect it, replace its default route, or switch to AP-only mode.
 - Prefer 5 GHz where hardware, upstream channel, regulatory domain and peer compatibility permit. A documented 2.4 GHz fallback is acceptable if it preserves upstream connectivity.
 - Separate SSID and strong password for each host; never commit plaintext credentials.
@@ -35,6 +37,7 @@
 - [home/desktop/klipper-auto-paste.nix](home/desktop/klipper-auto-paste.nix) demonstrates a graphical-session-bound user service. Its Plasma target and ordering are a reference, not a reason to modify that service. [home/desktop/startup.nix](home/desktop/startup.nix) is a narrowly scoped compatibility module; do not extend its environment injection.
 - [scripts/apply](scripts/apply) performs preflight, Ansible, pinned Home Manager activation and read-only postflight. Check mode does not activate Home Manager. Full apply is required for new system provisioning; home-only cannot provision packages or AP profiles.
 - [scripts/check-static](scripts/check-static), [scripts/check](scripts/check), [scripts/check-kubuntu](scripts/check-kubuntu) and the disposable Kubuntu integration inventory provide the existing validation framework. The checker rejects Nix KDE binaries and D-Bus activation services; extend checks narrowly as appropriate.
+- Existing inventory enables Tailscale for the desktop hosts and Ansible provisions it; this provides a candidate alternative transport without changing the Wi-Fi radio mode. Actual enrollment, peer OS, tailnet access policy and reachability remain unverified.
 - No dedicated KDE Connect or hotspot implementation was found in the inspected tree/search. Existing on-host installation, firewall configuration, wireless capabilities and upstream network policy are not established by repository inspection.
 
 ## Phase 1 — Mandatory feasibility investigation
@@ -56,6 +59,18 @@ Record the exact verified APIs and chosen implementation before coding. If the o
 - Use packaged daemon, System Settings, tray integration and native activation mechanism. No second service or Nix Qt/KF runtime. If native Plasma configuration is necessary, add a focused home/desktop/kde-connect.nix module with verified preference keys only; do not manage writable pairing state, certificates, device IDs or plugin secrets declaratively.
 - Preserve existing paired devices and clipboard privacy settings, including the guarded Klipper/Emojier and Vicinae integrations. No automatic pairing, blanket plugin enablement or new clipboard watchers. Verify remote clipboard behaviour does not trigger unintended paste.
 - Extend postflight/runtime ownership checks to verify distro package ownership and absence of Nix KDE Connect binaries if appropriate. Keep preflight and postflight read-only.
+
+## Phase 2a — Alternative transport through the existing tailnet
+
+- Reuse the existing distro-managed Tailscale provisioning and enrolled identities on all three desktop hosts. Inspect the existing inventory, Tailscale enrollment tasks, service state and installed client version. Do not add a second Tailscale installation, re-enroll machines, change their node identities, expose auth keys, or add Tailscale to bmrc-hpc.
+- Require the peer device to have KDE Connect and Tailscale installed, be enrolled in the authorized tailnet, and have usable connectivity. No hotspot is required for this path. Direct WireGuard connectivity or DERP relay may be used transparently by Tailscale; neither is a guarantee of reachability on every restricted network.
+- Verify KDE Connect's installed desktop and mobile versions support manual discovery by IP. Broadcast/multicast LAN discovery must not be assumed to traverse Tailscale. Document adding the desktop's stable Tailscale IPv4 address in the peer's native KDE Connect custom-device interface, and reciprocal manual discovery if required and supported. Verify IPv6 and MagicDNS support before offering them as alternatives; do not depend on them. Keep addresses and pairing state in writable local configuration, not public Git or the Nix store.
+- Verify the KDE Connect daemon listens on the relevant tailnet interface/address and that discovery, pairing and subsequent connections work over unicast. Confirm the actual required TCP/UDP ports (commonly 1714–1764) against the installed versions. Do not add a broadcast relay, subnet router, exit node, proxy, public port forwarding, or custom KDE Connect protocol implementation.
+- Restrict access using existing tailnet grants/ACLs and host firewall rules to explicitly authorized peer identities/devices and the required KDE Connect traffic. Account for connection initiation in either direction where necessary; do not assume a new narrow grant overrides existing broader grants. Inspect effective policy with the owner, and use tailnet policy tests where supported. Do not modify the tailnet policy, assign tags, broaden existing access, or grant new devices enrollment without separate authorization. Do not commit private tailnet identifiers, IPs, policy exports or secrets.
+- Scope any necessary host firewall allowances to the verified Tailscale interface and authorized peer addresses, using the existing firewall manager and respecting Tailscale's own netfilter integration. Verify effective rule ordering and unauthorized-peer denial; do not globally expose KDE Connect ports, disable the firewall or enable IP forwarding for this transport. KDE Connect pairing remains mandatory even within the tailnet.
+- Preserve existing Wi-Fi, DNS, default routes, AnyConnect, Tailscale exit-node preferences and VPN policies. Test coexistence with other VPNs and mobile OS VPN restrictions; do not silently disconnect another VPN. Respect institutional network rules.
+- Validate Android/iOS support on the actual peer OS, including background execution, local-network permissions, lock/sleep, reconnection, and file transfer. Document platform-specific limitations rather than promising continuous background reachability. If Tailscale is offline, blocked, or the peer cannot use it, retain the hotspot and normal LAN alternatives.
+- Provide native KDE Connect setup instructions and read-only diagnostics (e.g. tailscale status, tailscale ip -4, tailscale ping, and native KDE Connect device status, with sanitized output). No automatic peer enumeration, new daemon, persistent polling, or automatic switching of network modes is required. Do not alter the approved hotspot activation policies.
 
 ## Phase 3 — Host policy and secure NetworkManager profiles
 
@@ -112,6 +127,11 @@ Use real Kubuntu hosts with a fallback local login and recovery path. Record act
 | Manual start/stop on all hosts | Correct profile/interface, no duplicate AP, no upstream interruption |
 | 5 GHz supported / unavailable | Prefer valid 5 GHz; safe 2.4 GHz fallback or clear refusal, no forced channel changes |
 | Single radio lacks concurrency / radio blocked | AP remains off, station remains connected, useful diagnostic |
+| Tailnet on client-isolated Wi-Fi, hotspot off | Authorized paired peer reaches KDE Connect via manual tailnet IP discovery; original Wi-Fi remains connected |
+| Tailnet across separate networks | Pairing/reconnection and test file transfer work without a hotspot, subject to peer platform support |
+| Unauthorized tailnet peer | Effective tailnet policy and host firewall deny KDE Connect access as intended |
+| Tailnet unavailable or mobile VPN conflict | No unwanted route/VPN changes; LAN or hotspot remains available under existing host policy |
+| Tailnet and hotspot simultaneously available | Both transports remain usable where supported; no duplicate pairing, unintended forwarding or altered startup policy |
 | Client-isolated upstream Wi-Fi | Peer cannot reach host via upstream but can discover/pair over feature AP and exchange test files |
 | Local-only mode | DHCP and KDE Connect work; no upstream internet, VPN/LAN forwarding or unintended IPv6 path |
 | Sharing mode | Peer gets internet only via approved egress; protected host/network services remain inaccessible |
@@ -123,10 +143,11 @@ Use real Kubuntu hosts with a fallback local login and recovery path. Record act
 | Repeat apply and check mode | Convergent provisioning, no credentials exposed, no unexpected AP activation |
 | HPC | No package, service, desktop or inventory change |
 
-A successful pairing on ordinary Wi-Fi does not satisfy the client-isolation acceptance gate. Physical tests and network-policy approval remain mandatory; mark any unrun scenarios unverified.
+A successful pairing on ordinary Wi-Fi does not satisfy the client-isolation acceptance gate. Test tailnet connectivity with the hotspot explicitly off, and test hotspot connectivity with Tailscale unavailable to prove independent fallback. Neither transport's success substitutes for the other's acceptance test. Physical tests and network-policy approval remain mandatory; mark any unrun scenarios unverified.
 
 ## Rollback and recovery
 
+- Remove only feature-specific tailnet firewall allowances and manually added KDE Connect discovery addresses if rollback requires it; preserve Tailscale enrollment, daemon, existing grants, VPN configuration and pairing identity. Any separately approved tailnet policy change must have its own reviewed rollback.
 - Stop only the feature-owned AP via its native control/guarded helper. Verify station connectivity and original routes; reconnect the existing station profile through native Plasma controls if necessary.
 - Disable automatic session activation, remove only feature-owned profiles, virtual interface and firewall rules, and reload only affected configuration without restarting the whole networking stack. Preserve existing Home-WiFi, Work-WiFi, VPN, Tailscale and user-created connections.
 - Revert the feature commit(s) and restore the previous Home Manager generation; explicitly undo system-side artifacts because Home Manager rollback alone does not reverse Ansible provisioning. Do not automatically purge distro KDE Connect or delete pairing certificates/configuration; package removal and secret deletion are separate explicit decisions.
@@ -134,6 +155,7 @@ A successful pairing on ordinary Wi-Fi does not satisfy the client-isolation acc
 
 ## Open feasibility gates and decisions
 
+- Tailnet peer platform, enrollment, effective grants/ACLs, firewall ordering and KDE Connect unicast discovery remain unverified. Tailnet policy edits require separate authorization. No live tailnet connectivity tests were performed during planning.
 - Actual workstation upstream medium and all three adapters' concurrent AP/station support are unknown. No live hardware, package, firewall, regulatory or network policy checks were executed during planning.
 - Local-only as the default, per-host SSID naming, 2.4 GHz fallback, stopping automatic AP at logout and profile-based mode selection are proposed design defaults, not independently verified capabilities. Confirm any required deviation before implementation.
 - Confirm the precise approved secret authority for new hotspot credentials if the existing encrypted network Vault exception does not cover them. Do not request plaintext credentials in Git or chat.
