@@ -21,8 +21,8 @@
 7. Prefer a declarative Home Manager option for the writable model directory, using Yogurt's supported `YOGURT_MODELS_DIR` environment variable. A reasonable default is `${XDG_DATA_HOME:-~/.local/share}/Yogurt/models`. Verify how the desktop launcher receives the environment; use an application-local wrapper if that is more reliable than session-wide variables.
 8. Investigate whether the existing application-local nixGL Mesa wrapper is required. Do not wrap speculatively and do not introduce graphics paths into the Kubuntu Plasma session.
 9. Preserve Kubuntu ownership of Plasma, KWin, Qt, KF6, portals, PipeWire and system services. No Nix-built KDE runtime, native Plasma plugin, system service, privileged installer, or duplicate APT application installation.
-11. Provide an optional, user-scoped PipeWire null sink for hybrid meetings. When explicitly selected, conference output is routed to a silent virtual sink whose monitor Yogurt captures as the `them` track; default microphone input can be set to that silent monitor so it does not capture the room. Do not change the normal audio defaults or install the sink on BMRC.
 10. Preserve Yogurt's writable profile, meeting database, recordings, settings, logs, native helper binaries and desktop integration.
+11. Provide an optional, user-scoped PipeWire null sink for hybrid meetings. When explicitly selected, conference output is routed to a silent virtual sink whose monitor Yogurt captures as the `them` track; default microphone input can be set to that silent monitor so it does not capture the room. Do not change the normal audio defaults or install the sink on BMRC.
 
 ## Repository findings
 
