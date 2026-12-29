@@ -13,6 +13,7 @@
     ./theme.nix
     ./vicinae.nix
     ./klipper-auto-paste.nix
+    ./yogurt-hybrid-audio.nix
     ./appearance.nix
     ./krunner.nix
     ./kde-theme.nix

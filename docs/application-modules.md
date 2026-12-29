@@ -61,6 +61,61 @@ scripts/apply --check on each actual host. Verify PWA launches, Firefox
 extension installation, QuPath JavaFX launch, Fiji, VS Code Sync and VPN
 connectivity in a real session. No live host checks were run for this change.
 
+## Yogurt Hybrid Meeting silent audio
+
+All three Kubuntu desktop hosts receive a user-scoped PipeWire Pulse drop-in
+from `home/desktop/yogurt-hybrid-audio.nix`. Kubuntu still owns the PipeWire
+binaries, services and hardware. The drop-in only loads PipeWire's built-in
+`module-null-sink` as `yogurt_hybrid_silent`, with monitor source
+`yogurt_hybrid_silent.monitor`. A null sink has no connection to physical
+speaker hardware, so audio sent to it is available on its monitor without
+being played by the laptop speakers.
+
+The virtual sink is created at PipeWire Pulse startup but is **not** made the
+normal default. For a hybrid meeting, save the current defaults first:
+
+```sh
+pactl get-default-sink
+pactl get-default-source
+```
+
+Then switch both defaults for the meeting:
+
+```sh
+pactl set-default-sink yogurt_hybrid_silent
+pactl set-default-source yogurt_hybrid_silent.monitor
+```
+
+Start the conferencing application after switching where possible. Existing
+playback streams may stay connected to their previous sink; inspect
+`pactl list short sink-inputs` and move the meeting application's stream to
+`yogurt_hybrid_silent` with `pactl move-sink-input <ID> yogurt_hybrid_silent`.
+Yogurt's Linux recorder captures the default output's monitor as its
+`them` track. Its upstream recorder tests verify that when a monitor is the
+default input it does not mis-record that monitor as the `me` microphone
+track. The meeting application's microphone must use the silent monitor or
+be muted in the conferencing app; apps explicitly bound to a physical
+microphone can bypass the default-source setting. Also keep Yogurt's own
+microphone control muted for this workflow.
+
+At the end of the meeting, restore the exact sink and source names recorded
+before switching:
+
+```sh
+pactl set-default-sink <previous-sink-name>
+pactl set-default-source <previous-source-name>
+```
+
+Move any remaining meeting playback stream back to the restored sink if
+needed. This is a per-meeting routing choice, not a permanent system mute.
+No microphone hardware, system-wide PipeWire policy, APT package, or
+BMRC HPC configuration is changed. The drop-in takes effect when
+`pipewire-pulse` starts; after Home Manager activation, restart the user
+`pipewire-pulse.service` or log out and back in, then verify the sink with
+`pactl list short sinks` and the monitor with `pactl list short sources`.
+Do not also run `pactl load-module` manually when the persistent drop-in
+has loaded, as that would create a duplicate sink.
+
 ## Firefox customization
 
 Edit home/applications/firefox/userChrome.css for browser UI styles and

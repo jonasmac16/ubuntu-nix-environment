@@ -21,6 +21,7 @@
 7. Prefer a declarative Home Manager option for the writable model directory, using Yogurt's supported `YOGURT_MODELS_DIR` environment variable. A reasonable default is `${XDG_DATA_HOME:-~/.local/share}/Yogurt/models`. Verify how the desktop launcher receives the environment; use an application-local wrapper if that is more reliable than session-wide variables.
 8. Investigate whether the existing application-local nixGL Mesa wrapper is required. Do not wrap speculatively and do not introduce graphics paths into the Kubuntu Plasma session.
 9. Preserve Kubuntu ownership of Plasma, KWin, Qt, KF6, portals, PipeWire and system services. No Nix-built KDE runtime, native Plasma plugin, system service, privileged installer, or duplicate APT application installation.
+11. Provide an optional, user-scoped PipeWire null sink for hybrid meetings. When explicitly selected, conference output is routed to a silent virtual sink whose monitor Yogurt captures as the `them` track; default microphone input can be set to that silent monitor so it does not capture the room. Do not change the normal audio defaults or install the sink on BMRC.
 10. Preserve Yogurt's writable profile, meeting database, recordings, settings, logs, native helper binaries and desktop integration.
 
 ## Repository findings
@@ -156,6 +157,17 @@ Potential additional files only if needed:
 - A dedicated model-storage runbook if the final option requires a documented external filesystem path.
 
 Do not edit Ansible, system packages, Plasma plugins, HPC modules, HPC scripts or unrelated applications unless a verified runtime blocker is found and explicitly approved.
+
+
+### Hybrid-meeting silent output mode
+
+- Provide a Home Manager-managed user drop-in under `~/.config/pipewire/pipewire-pulse.conf.d/` that loads PipeWire's built-in `module-null-sink` as `yogurt_hybrid_silent`. It creates the monitor source `yogurt_hybrid_silent.monitor`.
+- Keep this as an optional route, not the normal default. The user selects it for a hybrid meeting using `pactl set-default-sink yogurt_hybrid_silent`; route any already-running conference playback stream to that sink as needed.
+- For a meeting in which another laptop provides the room microphone/speaker, set the default source to `yogurt_hybrid_silent.monitor` or explicitly choose that silent source in the conferencing application, and mute Yogurt's own microphone control. Apps explicitly pinned to a hardware microphone can bypass the default source and must be muted in their own controls.
+- Yogurt's Linux recorder captures the default sink monitor as the `them` track. Its upstream smoke test confirms that a monitor used as the default source is not mis-recorded as the `me` track. Confirm this against the exact pinned Yogurt release at implementation time.
+- Document how to save and restore the exact pre-meeting default sink/source and how to move existing sink-input streams. Switching the default sink does not necessarily move already-connected streams.
+- This is a user-level PipeWire Pulse config drop-in only. Kubuntu continues to own PipeWire binaries, system services, hardware devices and session manager. Do not modify system PipeWire/WirePlumber policy or permanently change ordinary audio defaults.
+- Verify that the virtual sink has no physical output connection, appears in `pactl list short sinks`, exposes the monitor source, and that Yogurt records its monitor while the laptop's hardware speakers remain silent.
 
 ## Implementation phases
 
