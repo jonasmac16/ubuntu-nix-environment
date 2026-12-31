@@ -346,6 +346,48 @@ else
   warn "kpackagetool6 is not available; extension discovery was not verified"
 fi
 
+# The headphone EQ fragment is optional and may contain no registered devices.
+# Check only the deployed configuration and distro module, never change routing.
+eq_conf=${XDG_CONFIG_HOME:-$HOME/.config}/pipewire/pipewire.conf.d/90-headphone-eq.conf
+if [[ -e $eq_conf ]]; then
+  if eq_count=$(/usr/bin/python3 - "$eq_conf" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+modules = json.loads(Path(sys.argv[1]).read_text())["context.modules"]
+if not isinstance(modules, list):
+    raise ValueError("invalid headphone EQ modules")
+for module in modules:
+    if module["name"] != "libpipewire-module-parametric-equalizer":
+        raise ValueError("unexpected headphone EQ module")
+    if not Path(module["args"]["equalizer.filepath"]).is_file():
+        raise ValueError("missing headphone EQ profile")
+print(len(modules))
+PY
+  ); then
+    ok "headphone EQ fragment is readable ($eq_count registered filters)"
+    if ((eq_count > 0)); then
+      eq_module=$(find /usr/lib -name libpipewire-module-parametric-equalizer.so -print -quit)
+      if [[ -n $eq_module ]] && dpkg-query -S "$eq_module" >/dev/null 2>&1; then
+        ok "the parametric EQ module is distro-owned"
+      else
+        fail "the distro parametric EQ module is missing; see docs/headphone-eq.md"
+      fi
+      for service in pipewire.service wireplumber.service; do
+        if systemctl --user is-active --quiet "$service"; then
+          ok "$service is active"
+        else
+          warn "$service is not active; verify inside the graphical session"
+        fi
+      done
+      warn "headphone EQ routing and headroom require live acceptance; see docs/headphone-eq.md"
+    fi
+  else
+    fail "the managed headphone EQ fragment or profile is invalid"
+  fi
+fi
+
 if ((failures)); then
   printf 'check-kubuntu: failed with %d failure(s).\n' "$failures" >&2
   exit 1

@@ -104,7 +104,8 @@ References:
 - [PipeWire parametric EQ module](https://docs.pipewire.org/1.2/page_module_parametric_equalizer.html)
 
 After separate deployment authorization, activate via the normal repository
-workflow and start a fresh session. Inspect `wpctl status`, `pw-link -l`,
+workflow and start a fresh session. Run `./scripts/check-kubuntu` to check
+the installed fragment, profile paths and distro module. Inspect `wpctl status`, `pw-link -l`,
 `pw-dump` and `journalctl --user -u pipewire -u wireplumber -b`. Confirm
 the actual graph: application -> EQ sink -> EQ output -> Q45, with no link
 to other sinks. Test stereo, preamp/headroom, normal playback, disconnect

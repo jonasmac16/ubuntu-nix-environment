@@ -208,3 +208,10 @@ CI cannot certify real Bluetooth hardware, a live PipeWire graph or WirePlumber 
 - Candidate routing uses the upstream WirePlumber 0.5.13 smart filter policy and PipeWire parametric-equalizer module. It does not force the default output. Exact installed versions, graph lifecycle, and automatic routing safety remain unverified.
 - Q45 registration is intentionally absent: actual A2DP node identity and an exported AutoEq oratory1990 ANC-on profile with provenance are required. Do not publish a real Bluetooth address without owner review.
 - See docs/headphone-eq.md for the read-only discovery and enrollment steps. No activation, merge or live testing performed.
+
+### Verification record
+
+- PASS: Python compilation, offline enrollment regression suite and empty-registry validation executed in a temporary local copy. The two Python files' Git blob hashes matched the branch exactly (helper `11c8e8627e3f291563e5d35ffe68a8725897d6d0`, tests `ac4ccf5ed8b9c3be4ddfda21fffb60b273454eb8`). Tests use synthetic profiles/identities only.
+- Added a flake check rendering a synthetic filter and asserting its address/profile match, stereo mapping and no fallback. Added a read-only activated-config check in scripts/check-kubuntu.
+- NOT RUN locally: Nix formatter, full scripts/check and all host activation builds; the execution environment has no Nix and cannot clone the repository. Push-triggered GitHub Actions checks are the remaining static/build gate.
+- BLOCKED: initial Q45 profile generation/import and device registration require the approved AutoEq export and real A2DP discovery. No actual Bluetooth identity or generated coefficients have been committed. Live acceptance and any manual fallback decision remain pending.
