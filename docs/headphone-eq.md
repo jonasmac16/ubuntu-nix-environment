@@ -22,7 +22,7 @@ python3 scripts/enroll-headphones discover
 Connect the already-paired headphones using KDE's normal Bluetooth UI and
 select the stereo A2DP profile first. The helper lists only observed
 `Audio/Sink` nodes with `api.bluez5.profile=a2dp-sink` and an address-bearing
-BlueZ node name. If no node appears, inspect `wpctl status` and the relevant
+BlueZ node name consistent with its `api.bluez5.address` property. If no node appears, inspect `wpctl status` and the relevant
 node's `wpctl inspect ID` locally; do not guess a name or weaken the match.
 The output includes the Bluetooth address: redact it before sharing publicly.
 
@@ -88,7 +88,9 @@ The candidate uses PipeWire's parametric-equalizer module (available upstream
 since 1.0.6) and WirePlumber 0.5.13's built-in smart filter policy, not a
 custom daemon. The EQ sink is a virtual graph node; select the **physical**
 headphone output in KDE, not the internal EQ sink. WirePlumber should insert
-the filter when a stream targets the exact registered A2DP node. It does not
+the filter when a stream targets the registered Bluetooth address and A2DP sink profile. The observed node name
+is retained for audit but is not used as the routing key, so a changed node
+suffix does not silently select a different device. It does not
 force the headphones to become the default or override deliberate output
 selection. The playback side is passive, refuses fallback and lingers for
 reconnection. The filter has a low session priority and is not directly

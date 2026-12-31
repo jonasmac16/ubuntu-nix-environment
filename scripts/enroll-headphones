@@ -10,7 +10,6 @@ import os
 from pathlib import Path
 import re
 import subprocess
-import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1] / "home/desktop/headphones"
@@ -38,7 +37,10 @@ def require(condition, message):
 def validate_profile(data):
     """Reject unsupported syntax and values rather than letting SPA skip lines."""
     require(0 < len(data) <= 16384, "profile must be 1–16384 bytes")
-    lines = data.decode("ascii").splitlines()
+    text = data.decode("ascii").replace("\r\n", "\n")
+    require(all(c in "\n\t" or 32 <= ord(c) <= 126 for c in text),
+            "profile contains unsupported control characters")
+    lines = text.removesuffix("\n").split("\n")
     require(2 <= len(lines) <= 21, "expected preamp and 1–20 active filters")
     match = PREAMP.fullmatch(lines[0])
     require(match is not None, "first line must be Preamp: ... dB")
@@ -72,12 +74,14 @@ def validate_metadata(model, meta):
     require(meta["source_url"].startswith("https://"), "source URL must use HTTPS")
     if "q45" in model.casefold():
         require(meta["measurement"] == Q45, "Q45 requires the ANC-on measurement")
-        require(meta["source_url"].startswith(
-            "https://github.com/jaakkopasanen/AutoEq/")
-            and "oratory1990" in meta["source_url"],
-            "Q45 requires the AutoEq oratory1990 source URL")
         require(re.fullmatch(r"[0-9a-f]{40}", meta["source_revision"]) is not None,
                 "Q45 requires an exact AutoEq Git revision")
+        expected_url = ("https://github.com/jaakkopasanen/AutoEq/blob/"
+                        + meta["source_revision"]
+                        + "/measurements/oratory1990/data/over-ear/"
+                        + "Anker%20Soundcore%20Space%20Q45%20%28ANC%20on%29.csv")
+        require(meta["source_url"] == expected_url,
+                "Q45 requires the exact revision-pinned oratory1990 ANC-on URL")
         require("anc on" in meta["mode"].casefold(), "Q45 requires ANC on mode notes")
 
 
@@ -100,12 +104,15 @@ def discover():
         node = props.get("node.name", "")
         if (props.get("media.class") == "Audio/Sink"
                 and props.get("api.bluez5.profile") == "a2dp-sink"
-                and NODE.fullmatch(node)):
+                and NODE.fullmatch(node)
+                and props.get("api.bluez5.address") == address_for(node)):
             nodes.append({
                 "node": node,
                 "address": address_for(node),
                 "description": props.get("node.description", node),
             })
+    require(len({item["address"] for item in nodes}) == len(nodes),
+            "multiple A2DP sinks share an address; inspect the graph manually")
     return sorted(nodes, key=lambda item: item["node"])
 
 

@@ -45,6 +45,7 @@ for bad in (
     profile.replace(b"Filter 1", b"Filter 2"),
     profile.replace(b"ON", b"OFF"),
     profile + b"invalid\n",
+    profile.replace(b"\n", b"\x0b"),
 ):
     rejects(lambda: validate(bad))
 rejects(lambda: helper["validate_metadata"]("Soundcore Q45", meta))
@@ -54,7 +55,8 @@ rejects(lambda: helper["no_duplicates"]([("a", 1), ("a", 2)]))
 graph = [{
     "type": "PipeWire:Interface:Node",
     "info": {"props": {"node.name": node, "media.class": "Audio/Sink",
-                       "api.bluez5.profile": "a2dp-sink"}},
+                       "api.bluez5.profile": "a2dp-sink",
+                       "api.bluez5.address": "02:00:00:00:00:01"}},
 }, {
     "type": "PipeWire:Interface:Node",
     "info": {"props": {"node.name": node + "hfp", "media.class": "Audio/Sink",

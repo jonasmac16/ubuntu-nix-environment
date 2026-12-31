@@ -1,4 +1,7 @@
-{ devices }:
+{
+  devices,
+  profileFor ? (digest: ./profiles + "/${digest}.txt"),
+}:
 let
   moduleFor =
     address:
@@ -7,7 +10,7 @@ let
       digest = device.sha256;
       identity = builtins.replaceStrings [ ":" ] [ "_" ] address;
       name = "headphone-eq." + identity;
-      profile = ./profiles + "/${digest}.txt";
+      profile = profileFor digest;
     in
     assert builtins.match "[0-9A-F]{2}(:[0-9A-F]{2}){5}" address != null;
     assert builtins.match "bluez_output[.]${identity}[.][A-Za-z0-9_-]+" device.node != null;
@@ -37,7 +40,7 @@ let
           "filter.smart.name" = name;
           "filter.smart.targetable" = false;
           "filter.smart.target" = {
-            "node.name" = device.node;
+            "api.bluez5.address" = address;
             "media.class" = "Audio/Sink";
             "api.bluez5.profile" = "a2dp-sink";
           };

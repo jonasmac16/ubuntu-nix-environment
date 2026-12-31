@@ -190,6 +190,47 @@
             assert hasAudio == (hostname != "bmrc-hpc");
             self.homeConfigurations.${hostname}.activationPackage;
         }) (hosts ++ [ "bmrc-hpc" ])
+        ++ [
+          {
+            name = "headphone-eq-render";
+            value =
+              let
+                fixture = ./scripts/fixtures/headphone-eq.txt;
+                digest = builtins.hashFile "sha256" fixture;
+                modules = import ./home/desktop/headphones/modules.nix {
+                  profileFor = _: fixture;
+                  devices."02:00:00:00:00:01" = {
+                    model = "Synthetic test headphone";
+                    node = "bluez_output.02_00_00_00_00_01.1";
+                    sha256 = digest;
+                  };
+                };
+                module = builtins.head modules;
+                capture = module.args."capture.props";
+                playback = module.args."playback.props";
+              in
+              assert builtins.length modules == 1;
+              assert module.name == "libpipewire-module-parametric-equalizer";
+              assert module.args."audio.position" == [
+                "FL"
+                "FR"
+              ];
+              assert capture."filter.smart";
+              assert !capture."filter.smart.targetable";
+              assert capture."filter.smart.target" == {
+                "api.bluez5.address" = "02:00:00:00:00:01";
+                "api.bluez5.profile" = "a2dp-sink";
+                "media.class" = "Audio/Sink";
+              };
+              assert capture."node.name" != playback."node.name";
+              assert playback."node.dont-fallback";
+              assert playback."node.linger";
+              assert !(playback ? "target.object");
+              pkgs.writeText "headphone-eq-render.json" (builtins.toJSON {
+                "context.modules" = modules;
+              });
+          }
+        ]
         ++ builtins.concatLists (
           map (
             hostname:
