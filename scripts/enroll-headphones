@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Enroll connected Bluetooth A2DP sinks and local parametric EQ exports."""
+
+import argparse
+import difflib
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1] / "home/desktop/headphones"
+NODE = re.compile(r"bluez_output\.([0-9A-F]{2}(?:_[0-9A-F]{2}){5})\.[A-Za-z0-9_-]+")
+ADDRESS = re.compile(r"[0-9A-F]{2}(?::[0-9A-F]{2}){5}")
+DIGEST = re.compile(r"[0-9a-f]{64}")
+NUMBER = r"[+-]?\d+(?:\.\d+)?"
+PREAMP = re.compile(rf"Preamp:\s+({NUMBER})\s+dB")
+FILTER = re.compile(
+    rf"Filter\s+(\d+):\s+ON\s+(PK|LSC|HSC)\s+Fc\s+({NUMBER})\s+Hz"
+    rf"\s+Gain\s+({NUMBER})\s+dB\s+Q\s+({NUMBER})"
+)
+FIELDS = {
+    "measurement", "source_url", "source_revision", "target",
+    "generation", "mode", "attribution_license",
+}
+Q45 = "Anker Soundcore Space Q45 (ANC on)"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def validate_profile(data):
+    """Reject unsupported syntax and values rather than letting SPA skip lines."""
+    require(0 < len(data) <= 16384, "profile must be 1–16384 bytes")
+    lines = data.decode("ascii").splitlines()
+    require(2 <= len(lines) <= 21, "expected preamp and 1–20 active filters")
+    match = PREAMP.fullmatch(lines[0])
+    require(match is not None, "first line must be Preamp: ... dB")
+    preamp = match[1]
+    require(len(preamp) <= 6 and -30 <= float(preamp) <= 0,
+            "preamp must be between -30 and 0 dB (max six characters)")
+    for i, line in enumerate(lines[1:], 1):
+        match = FILTER.fullmatch(line)
+        require(match is not None, f"invalid or unsupported filter line {i}")
+        index, _, freq, gain, q = match.groups()
+        require(int(index) == i, "filter numbers must be consecutive")
+        require(len(freq) <= 8 and 20 <= float(freq) <= 20000,
+                "frequency must be 20–20000 Hz")
+        require(len(gain) <= 6 and -18 <= float(gain) <= 18,
+                "gain must be between -18 and 18 dB")
+        require(len(q) <= 6 and 0.1 <= float(q) <= 20,
+                "Q must be between 0.1 and 20")
+        require(float(gain) <= 0 or float(preamp) < 0,
+                "positive gain requires negative preamp")
+    return hashlib.sha256(data).hexdigest()
+
+
+def validate_metadata(model, meta):
+    require(isinstance(model, str) and 0 < len(model.strip()) <= 120
+            and model.isprintable(), "invalid model")
+    require(isinstance(meta, dict) and set(meta) == FIELDS,
+            "metadata must contain exactly: " + ", ".join(sorted(FIELDS)))
+    for key, value in meta.items():
+        require(isinstance(value, str) and 0 < len(value.strip()) <= 2000
+                and value.isprintable(), f"invalid metadata field: {key}")
+    require(meta["source_url"].startswith("https://"), "source URL must use HTTPS")
+    if "q45" in model.casefold():
+        require(meta["measurement"] == Q45, "Q45 requires the ANC-on measurement")
+        require(meta["source_url"].startswith(
+            "https://github.com/jaakkopasanen/AutoEq/")
+            and "oratory1990" in meta["source_url"],
+            "Q45 requires the AutoEq oratory1990 source URL")
+        require(re.fullmatch(r"[0-9a-f]{40}", meta["source_revision"]) is not None,
+                "Q45 requires an exact AutoEq Git revision")
+        require("anc on" in meta["mode"].casefold(), "Q45 requires ANC on mode notes")
+
+
+def address_for(node):
+    match = NODE.fullmatch(node)
+    require(match is not None, "expected an observed bluez_output node name")
+    return match[1].replace("_", ":")
+
+
+def discover():
+    """Only read the existing PipeWire graph; never call Bluetooth mutation tools."""
+    result = subprocess.run(
+        ["/usr/bin/pw-dump"], check=True, capture_output=True, text=True, timeout=15
+    )
+    nodes = []
+    for obj in json.loads(result.stdout):
+        if obj.get("type") != "PipeWire:Interface:Node":
+            continue
+        props = obj.get("info", {}).get("props", {})
+        node = props.get("node.name", "")
+        if (props.get("media.class") == "Audio/Sink"
+                and props.get("api.bluez5.profile") == "a2dp-sink"
+                and NODE.fullmatch(node)):
+            nodes.append({
+                "node": node,
+                "address": address_for(node),
+                "description": props.get("node.description", node),
+            })
+    return sorted(nodes, key=lambda item: item["node"])
+
+
+def no_duplicates(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def load_json(path):
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=no_duplicates)
+
+
+def serialize(value):
+    return json.dumps(value, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
+
+
+def safe_paths(root):
+    registry = root / "devices.json"
+    profiles = root / "profiles"
+    require(not registry.is_symlink() and registry.is_file(), "invalid registry path")
+    require(not profiles.is_symlink() and profiles.is_dir(), "invalid profiles directory")
+    return registry, profiles
+
+
+def validate_registry(root):
+    registry, profiles = safe_paths(root)
+    devices = load_json(registry)
+    require(isinstance(devices, dict), "registry must be an object")
+    for address, entry in devices.items():
+        require(ADDRESS.fullmatch(address) is not None, "invalid device address")
+        require(isinstance(entry, dict) and set(entry) == {"model", "node", "sha256", "metadata"},
+                "invalid device entry")
+        require(address_for(entry["node"]) == address, "node/address mismatch")
+        validate_metadata(entry["model"], entry["metadata"])
+        digest = entry["sha256"]
+        require(isinstance(digest, str) and DIGEST.fullmatch(digest), "invalid profile digest")
+        path = profiles / (digest + ".txt")
+        require(not path.is_symlink() and path.is_file(), "missing or unsafe profile")
+        require(validate_profile(path.read_bytes()) == digest, "profile checksum mismatch")
+    return devices
+
+
+def atomic_write(path, data):
+    fd, name = tempfile.mkstemp(prefix=".enroll-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(name, 0o644)
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+
+
+def enroll(root, node, model, profile, meta, *, replace=False, dry_run=False,
+           confirm=input):
+    address = address_for(node)
+    validate_metadata(model, meta)
+    data = profile.read_bytes()
+    digest = validate_profile(data)
+    registry, profiles = safe_paths(root)
+    # Lock the directory, not the registry inode that is atomically replaced.
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        devices = validate_registry(root)
+        entry = {"model": model, "node": node, "sha256": digest, "metadata": meta}
+        if devices.get(address) == entry:
+            print("Already enrolled; no changes.")
+            return False
+        require(address not in devices or replace,
+                "address already registered; use --replace to request replacement")
+        updated = dict(devices)
+        updated[address] = entry
+        before, after = registry.read_text(encoding="utf-8"), serialize(updated)
+        target = profiles / (digest + ".txt")
+        require(not target.is_symlink(), "refusing symlink profile destination")
+        if target.exists():
+            require(target.is_file() and target.read_bytes() == data,
+                    "existing profile content differs")
+        print("".join(difflib.unified_diff(
+            before.splitlines(True), after.splitlines(True),
+            fromfile="devices.json", tofile="devices.json (proposed)"
+        )), end="")
+        print(f"Profile: {target.relative_to(root)} (SHA-256 {digest})")
+        if dry_run:
+            print("Dry run: no changes.")
+            return False
+        print("The registry includes a Bluetooth address; review before publishing.")
+        if confirm("Type YES to write this registration: ") != "YES":
+            print("Cancelled; no changes.")
+            return False
+        created = not target.exists()
+        if created:
+            atomic_write(target, data)
+        try:
+            atomic_write(registry, after.encode("utf-8"))
+        except OSError:
+            if created:
+                target.unlink()
+            raise
+        print("Updated devices.json" + (f" and {target.relative_to(root)}" if created else ""))
+        print("Review git diff and untracked files; no activation or commit was performed.")
+        return True
+    finally:
+        os.close(fd)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("discover", help="list connected A2DP sinks (read-only)")
+    commands.add_parser("validate", help="validate all registered profiles (offline)")
+    add = commands.add_parser("enroll", help="import a local EQ profile")
+    add.add_argument("--node", required=True, help="exact node from discover")
+    add.add_argument("--model", required=True)
+    add.add_argument("--profile", type=Path, required=True)
+    add.add_argument("--metadata", type=Path, required=True, help="local provenance JSON")
+    add.add_argument("--replace", action="store_true")
+    add.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    try:
+        if args.command == "discover":
+            print(serialize(discover()), end="")
+        elif args.command == "validate":
+            print(f"Validated {len(validate_registry(ROOT))} registrations.")
+        else:
+            require(any(item["node"] == args.node for item in discover()),
+                    "selected A2DP node is not currently observed; connect it normally")
+            enroll(ROOT, args.node, args.model, args.profile, load_json(args.metadata),
+                   replace=args.replace, dry_run=args.dry_run)
+    except (ValueError, OSError, TypeError, subprocess.SubprocessError, EOFError) as exc:
+        parser.exit(1, f"enroll-headphones: {exc}\n")
+
+
+if __name__ == "__main__":
+    main()

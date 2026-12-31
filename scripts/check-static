@@ -5,6 +5,8 @@ python3 "$repo/scripts/test-deployment.py"
 python3 "$repo/scripts/test-system-upgrade.py"
 python3 "$repo/scripts/test-plasma-startup.py"
 python3 "$repo/scripts/test-runtime-ownership.py"
+python3 "$repo/scripts/test-headphone-enrollment.py"
+python3 "$repo/scripts/enroll-headphones" validate
 python3 "$repo/scripts/test-catppuccin-theme.py"
 python3 "$repo/scripts/test-kde-theme.py"
 python3 "$repo/scripts/test-browser-theming.py"

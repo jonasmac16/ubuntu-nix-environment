@@ -11,6 +11,7 @@
   # deliberately contains no KDE application, portal or session binaries.
   imports = [
     ./theme.nix
+    ./audio.nix
     ./vicinae.nix
     ./klipper-auto-paste.nix
     ./appearance.nix

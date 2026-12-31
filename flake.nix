@@ -182,7 +182,13 @@
       checks.${system} = builtins.listToAttrs (
         map (hostname: {
           name = hostname;
-          value = self.homeConfigurations.${hostname}.activationPackage;
+          value =
+            let
+              cfg = self.homeConfigurations.${hostname}.config;
+              hasAudio = cfg.xdg.configFile ? "pipewire/pipewire.conf.d/90-headphone-eq.conf";
+            in
+            assert hasAudio == (hostname != "bmrc-hpc");
+            self.homeConfigurations.${hostname}.activationPackage;
         }) (hosts ++ [ "bmrc-hpc" ])
         ++ builtins.concatLists (
           map (

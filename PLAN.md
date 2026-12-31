@@ -200,3 +200,11 @@ CI cannot certify real Bluetooth hardware, a live PipeWire graph or WirePlumber 
 - Rebuild/activate a previous Home Manager generation or the reviewed configuration without the feature.
 - Restore the normal output selection in the user session if needed.
 - Do not purge PipeWire/WirePlumber state, alter BlueZ pairing databases or reset system audio configuration as part of rollback.
+
+## Implementation record — 2026-12-31
+
+- Implementation authorized by the owner; merge and deployment remain separate.
+- Added shared desktop configuration, an empty declarative registry, a strict local profile enrollment helper, offline regression tests and a runbook. No lock or distro package changes.
+- Candidate routing uses the upstream WirePlumber 0.5.13 smart filter policy and PipeWire parametric-equalizer module. It does not force the default output. Exact installed versions, graph lifecycle, and automatic routing safety remain unverified.
+- Q45 registration is intentionally absent: actual A2DP node identity and an exported AutoEq oratory1990 ANC-on profile with provenance are required. Do not publish a real Bluetooth address without owner review.
+- See docs/headphone-eq.md for the read-only discovery and enrollment steps. No activation, merge or live testing performed.
